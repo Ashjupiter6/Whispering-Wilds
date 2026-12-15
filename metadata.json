@@ -1,0 +1,6 @@
+{
+  "name": "Whispering Wilds",
+  "description": "An atmospheric roguelike text-survival adventure where the wilds remember every choice you make.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

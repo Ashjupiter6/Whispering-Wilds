@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --wood-bg: #120d0a;
+    --wood-deep: #0b0806;
+    --parchment: #f4ead2;
+    --parchment-raised: #f8f0dc;
+    --parchment-well: #e9dcbe;
+    --parchment-press: #e2d2ae;
+    --ink: #241911;
+    --ink-muted: #65503e;
+    --ink-faint: rgba(36, 25, 17, 0.16);
+    --amber: #a85412;
+    --amber-dark: #853e0a;
+    --moss: #285935;
+    --crimson: #8f2424;
+  }
+
+  body {
+    font-family: "Lora", "Noto Serif SC", Georgia, serif;
+    background-color: var(--wood-bg);
+    background-image:
+      radial-gradient(ellipse at 50% 0%, rgba(168, 84, 18, 0.14) 0%, transparent 55%),
+      radial-gradient(ellipse at 50% 100%, rgba(10, 6, 4, 0.85) 0%, #120d0a 72%);
+    min-height: 100dvh;
+  }
+}
+
+.font-display {
+  font-family: "Fraunces", "Noto Serif SC", Georgia, serif;
+}
+
+.font-prose {
+  font-family: "Lora", "Noto Serif SC", Georgia, serif;
+}
+
+.font-ledger {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle tactile parchment grain surface */
+.parchment-sheet {
+  background-color: #f4ead2;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(255, 252, 240, 0.55) 0%, transparent 45%),
+    radial-gradient(circle at 86% 88%, rgba(168, 124, 68, 0.16) 0%, transparent 50%),
+    linear-gradient(180deg, rgba(255, 250, 238, 0.45) 0%, rgba(226, 207, 170, 0.22) 100%);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(244, 234, 210, 0.14),
+    inset 0 0 28px rgba(133, 94, 48, 0.18);
+}
+
+/* Tactile ink plate blending woodcut jpg seamlessly into parchment */
+.woodcut-plate {
+  mix-blend-mode: multiply;
+  filter: contrast(1.04) sepia(0.06);
+}
+
+@keyframes hitShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  45% { transform: translateX(4px); }
+  70% { transform: translateX(-2px); }
+}
+
+@keyframes memoryGlow {
+  0% { opacity: 0.72; transform: translateY(-1px); }
+  50% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes cardReveal {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-hit-shake {
+  animation: hitShake 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-memory-echo {
+  animation: memoryGlow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-card-reveal {
+  animation: cardReveal 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hit-shake,
+  .animate-memory-echo,
+  .animate-card-reveal {
+    animation: none !important;
+  }
+}
