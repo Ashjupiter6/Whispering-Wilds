@@ -1,0 +1,564 @@
+import { REPUTATION_CONFIG, WILDS_CALL_CONFIG } from '../config.ts';
+import type {
+  EnemyDefinition,
+  FactionId,
+  GameState,
+  ItemId,
+  LocalizedText,
+  NpcDefinition,
+  RaceId,
+  TradeItemOffer,
+  TradeSession,
+} from '../types.ts';
+import { ITEMS_CATALOG } from './items.ts';
+
+export const RACE_LABELS: Record<RaceId, LocalizedText> = {
+  human: { zh: '人族旅人', en: 'Human' },
+  fungoid: { zh: '菌裔', en: 'Fungoid' },
+  darkkin: { zh: '暗裔', en: 'Darkkin' },
+  frostborn: { zh: '霜裔', en: 'Frostborn' },
+  wildfolk: { zh: '荒野灵兽', en: 'Wildfolk' },
+};
+
+export const FACTION_LABELS: Record<FactionId, LocalizedText> = {
+  wanderers: { zh: '雪原流民', en: 'Wilds Wanderers' },
+  mycelium: { zh: '幽谷菌落', en: 'Mycelium Circle' },
+  darkkin_court: { zh: '暗裔低语庭', en: 'Darkkin Court' },
+  frost_kin: { zh: '北境霜裔', en: 'Frostborn Clan' },
+  wild_spirits: { zh: '林野古灵', en: 'Wild Spirits' },
+};
+
+/**
+ * 统一 NPC 数据库（区分唯一个体与可更替普通个体）
+ */
+export const NPCS_CATALOG: Record<string, NpcDefinition> = {
+  erin: {
+    id: 'erin',
+    name: { zh: '艾琳', en: 'Erin' },
+    title: { zh: '迷途测绘师', en: 'Lost Cartographer' },
+    race: 'human',
+    faction: 'wanderers',
+    isUnique: true,
+    role: 'companion',
+    artKey: 'erin',
+    description: {
+      zh: '握着半卷羊皮纸地图与铜壳罗盘的女测绘师，致力于记下每一寸未曾标注的荒野。',
+      en: 'Cartographer clutching rolled parchment and a brass compass, charting the uncharted.',
+    },
+    companionAbility: 'map_scout',
+    abilityDesc: {
+      zh: '【测绘师】移动探索体力消耗 -3；协助在迷雾中辨识路线。',
+      en: '[Cartographer] -3 Stamina cost on movement and assists route charting.',
+    },
+    combatEnemyId: 'enemy_npc_erin',
+  },
+  lin: {
+    id: 'lin',
+    name: { zh: '林', en: 'Lin' },
+    title: { zh: '荒原医师', en: 'Wilds Physician' },
+    race: 'human',
+    faction: 'wanderers',
+    isUnique: true,
+    role: 'companion',
+    artKey: 'clear',
+    description: {
+      zh: '背着满包草药与针线的女医师，能以冷敷针灸抑制成瘾冲动。',
+      en: 'Healer carrying herbal packs and needles; prevents tobacco addiction while traveling together.',
+    },
+    companionAbility: 'prevent_nicotine',
+    abilityDesc: {
+      zh: '【医师】同行时使用「烟草」不会获得烟瘾；可提供医疗物资交易。',
+      en: '[Physician] Prevents Nicotine Addiction when using Wild Tobacco; sells medical gear.',
+    },
+    baseStockIds: ['field_bandage', 'antidote', 'stamina_tonic', 'milk_mushroom'],
+    combatEnemyId: 'enemy_npc_lin',
+  },
+  kael: {
+    id: 'kael',
+    name: { zh: '凯德', en: 'Kael' },
+    title: { zh: '断矢猎手', en: 'Broken-Arrow Hunter' },
+    race: 'human',
+    faction: 'wanderers',
+    isUnique: true,
+    role: 'companion',
+    artKey: 'clear',
+    description: {
+      zh: '面颊带伤的沉默猎手，背着长弓与短矛，在战斗中每回合为你掩护补刀。',
+      en: 'Scarred hunter whose spear and bow deal extra damage each combat round.',
+    },
+    companionAbility: 'combat_assist',
+    abilityDesc: {
+      zh: '【猎人】每回合战斗额外造成 5 点辅助伤害。',
+      en: '[Hunter] Deals +5 assist damage every round in combat.',
+    },
+    baseStockIds: ['hunter_spear', 'whetstone', 'field_bandage'],
+    combatEnemyId: 'enemy_npc_kael',
+  },
+  marrow: {
+    id: 'marrow',
+    name: { zh: '马罗', en: 'Marrow' },
+    title: { zh: '提灯行商', en: 'Lantern Peddler' },
+    race: 'human',
+    faction: 'wanderers',
+    isUnique: true,
+    role: 'merchant',
+    artKey: 'marrow',
+    description: {
+      zh: '提着铜油灯在风雪中游走的精明行商，随身货箱随着荒野呼唤深化而摆出愈发稀有的兵器与法卷。',
+      en: 'Shrewd peddler carrying weapons, whetstones, forge stones, and arcane tomes.',
+    },
+    baseStockIds: [
+      'antidote',
+      'field_bandage',
+      'stamina_tonic',
+      'mana_elixir',
+      'pine_torch',
+      'whetstone',
+      'enhance_stone',
+      'rusty_dagger',
+      'ember_blade',
+      'ward_charm',
+      'tome_ember_bolt',
+      'tome_lucid_ward',
+      'tobacco',
+    ],
+    combatEnemyId: 'enemy_npc_marrow',
+  },
+  nyx: {
+    id: 'nyx',
+    name: { zh: '尼克斯', en: 'Nyx' },
+    title: { zh: '暗裔低语者', en: 'Darkkin Whisperer' },
+    race: 'darkkin',
+    faction: 'darkkin_court',
+    isUnique: true,
+    role: 'whisperer',
+    artKey: 'fog',
+    description: {
+      zh: '瞳孔如墨玉般的暗裔使者，唯有理智陷入深渊低谷或携带暗裔印记者才能清晰听见它的言辞。',
+      en: 'Darkkin emissary drawn to low-Sanity minds and Shadow-Meld bearers.',
+    },
+    maxSanity: 45,
+    companionAbility: 'darkkin_insight',
+    abilityDesc: {
+      zh: '【异常同行者】解锁暗裔回廊秘径与深渊仪典，大幅提高低理智收益。',
+      en: '[Anomaly Companion] Unlocks Darkkin secrets and amplifies low-Sanity mysteries.',
+    },
+    baseStockIds: ['tome_abyssal_gaze', 'mana_elixir', 'demon_flower', 'darkkin_relic_flower', 'enhance_stone'],
+    combatEnemyId: 'enemy_npc_nyx',
+  },
+  talking_mushroom: {
+    id: 'talking_mushroom',
+    name: { zh: '会说话的蘑菇', en: 'Talking Mushroom' },
+    title: { zh: '游荡菌株', en: 'Wandering Mycelium' },
+    race: 'fungoid',
+    faction: 'mycelium',
+    isUnique: true,
+    role: 'wanderer',
+    artKey: 'fog',
+    description: {
+      zh: '长着微弱人声腔调的硕大伞菌，总在不同的雾林之间挪动，渴望吞食生肉。',
+      en: 'A wandering mushroom speaking in wet whispers, hungering for Raw Meat.',
+    },
+    combatEnemyId: 'enemy_npc_mushroom',
+  },
+  giant_elk: {
+    id: 'giant_elk',
+    name: { zh: '荒野巨鹿', en: 'The Giant Elk' },
+    title: { zh: '林冠古兽', en: 'Sovereign of Antlers' },
+    race: 'wildfolk',
+    faction: 'wild_spirits',
+    isUnique: true,
+    role: 'boss',
+    artKey: 'clear',
+    description: {
+      zh: '双角挂满枯藤与冰凌的庞然神兽，只有击败它才能取得蕴含雄壮之力的麋鹿肉。',
+      en: 'Towering antlered boss; the sole source of Giant Elk Meat.',
+    },
+    combatEnemyId: 'boss_giant_elk',
+  },
+
+  // ===== 非唯一可更替普通NPC（死亡后出现新名字个体，绝不复活原死者）=====
+  wanderer_peddler: {
+    id: 'wanderer_peddler',
+    name: { zh: '荒原行商', en: 'Wayfarer Merchant' },
+    title: { zh: '雪原货郎', en: 'Trail Tinker' },
+    race: 'human',
+    faction: 'wanderers',
+    isUnique: false,
+    role: 'merchant',
+    artKey: 'marrow',
+    description: {
+      zh: '背着破旧行囊在边缘小径谋生的散商，补给有限但随路况变化。',
+      en: 'Drifting trail tinker trading basic tools and medicine.',
+    },
+    baseStockIds: ['field_bandage', 'antidote', 'pine_torch', 'whetstone', 'tome_whisper_mend', 'yellow_berry'],
+    combatEnemyId: 'enemy_npc_wanderer',
+  },
+  frost_scout: {
+    id: 'frost_scout',
+    name: { zh: '霜裔斥候', en: 'Frostborn Scout' },
+    title: { zh: '冰脊巡卫', en: 'Ice-Ridge Watcher' },
+    race: 'frostborn',
+    faction: 'frost_kin',
+    isUnique: false,
+    role: 'merchant',
+    artKey: 'blizzard',
+    description: {
+      zh: '身披冰晶骨甲的霜裔游骑兵，对染血之人极度警惕，若交好则愿出售霜铁重器。',
+      en: 'Frostborn patrol trading frost axes and spells to respected travelers.',
+    },
+    baseStockIds: ['frost_axe', 'tome_frost_needle', 'enhance_stone', 'stamina_tonic', 'edelweiss'],
+    combatEnemyId: 'enemy_frost_scout',
+  },
+  fungoid_forager: {
+    id: 'fungoid_forager',
+    name: { zh: '菌林采者', en: 'Fungoid Gatherer' },
+    title: { zh: '孢子行者', en: 'Spore Gatherer' },
+    race: 'fungoid',
+    faction: 'mycelium',
+    isUnique: false,
+    role: 'merchant',
+    artKey: 'fog',
+    description: {
+      zh: '浑身覆满湿润苔藓与菌褶的温和采摘者，对菌落声誉良好者敞开交易。',
+      en: 'Moss-cloaked fungoid trading antidotes, mushrooms, and botanical oddities.',
+    },
+    baseStockIds: ['antidote', 'milk_mushroom', 'chlorophyll_essence', 'mana_elixir', 'violet'],
+    combatEnemyId: 'enemy_fungoid_forager',
+  },
+  darkkin_drifter: {
+    id: 'darkkin_drifter',
+    name: { zh: '暗裔流民', en: 'Darkkin Drifter' },
+    title: { zh: '影隙行者', en: 'Shadow Drifter' },
+    race: 'darkkin',
+    faction: 'darkkin_court',
+    isUnique: false,
+    role: 'merchant',
+    artKey: 'fog',
+    description: {
+      zh: '面覆黑纱的暗裔流浪者，偏爱交易禁忌法卷与奇异花卉。',
+      en: 'Veiled Darkkin trading forbidden scrolls and strange blooms.',
+    },
+    baseStockIds: ['tome_abyssal_gaze', 'mana_elixir', 'altar_relic', 'fake_flower', 'enhance_stone'],
+    combatEnemyId: 'enemy_darkkin_drifter',
+  },
+};
+
+const EPHEMERAL_NAME_POOLS: Record<string, LocalizedText[]> = {
+  wanderer_peddler: [
+    { zh: '货郎维克', en: 'Vick the Tinker' },
+    { zh: '背篓老人托马', en: 'Old Toma' },
+    { zh: '流民货商伊莎', en: 'Isha the Peddler' },
+  ],
+  frost_scout: [
+    { zh: '霜裔哨兵卡恩', en: 'Frostborn Kaen' },
+    { zh: '冰脊巡者斯嘉', en: 'Frostborn Skja' },
+    { zh: '寒骨斥候奥尔', en: 'Frostborn Orl' },
+  ],
+  fungoid_forager: [
+    { zh: '菌林采者莫尔', en: 'Fungoid Mor' },
+    { zh: '孢囊行者苔丝', en: 'Fungoid Tess' },
+    { zh: '伞冠游者努姆', en: 'Fungoid Num' },
+  ],
+  darkkin_drifter: [
+    { zh: '暗裔流民墨影', en: 'Darkkin Shade' },
+    { zh: '黑纱行者夜瞳', en: 'Darkkin Vesper' },
+    { zh: '影隙客塞斯', en: 'Darkkin Seth' },
+  ],
+};
+
+export function resolveNpcDisplayName(npcId: string, state: GameState): LocalizedText {
+  const npc = NPCS_CATALOG[npcId];
+  if (!npc) return { zh: npcId, en: npcId };
+  if (npc.isUnique) return npc.name;
+  if (state.ephemeralNpcNames[npcId]) {
+    return state.ephemeralNpcNames[npcId];
+  }
+  const pool = EPHEMERAL_NAME_POOLS[npcId];
+  if (!pool || pool.length === 0) return npc.name;
+  const idx = (state.generation + state.turn) % pool.length;
+  return pool[idx];
+}
+
+/**
+ * 统一敌人与可战斗 NPC 数据库
+ */
+export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
+  snow_wolf: {
+    id: 'snow_wolf',
+    name: { zh: '雪原饥狼', en: 'Starving Snow Wolf' },
+    description: { zh: '毛皮结冰的饥饿灰狼，爪牙锋利且动作迅捷。', en: 'Gaunt frost-coated wolf lunging from the drifts.' },
+    race: 'wildfolk',
+    faction: 'wild_spirits',
+    baseHp: 18,
+    baseAtk: 4,
+    goldReward: 8,
+    lootItems: ['raw_meat'],
+    escapeAllowed: true,
+  },
+  wild_boar: {
+    id: 'wild_boar',
+    name: { zh: '狂暴霜獠野猪', en: 'Frost-Tusk Wild Boar' },
+    description: { zh: '皮糙肉厚的雪原野猪，撞击凶猛，击败可得野猪肉。', en: 'Armored mountain boar yielding Wild Boar Meat.' },
+    race: 'wildfolk',
+    faction: 'wild_spirits',
+    baseHp: 24,
+    baseAtk: 5,
+    goldReward: 10,
+    guaranteedDrop: 'boar_meat',
+    escapeAllowed: true,
+  },
+  hunting_yeti: {
+    id: 'hunting_yeti',
+    name: { zh: '狂怒雪人', en: 'Enraged Yeti' },
+    description: { zh: '循着同类血肉或雪绒花气息追来的巨型雪怪，双拳如砸落的冰岩。', en: 'Colossal Yeti drawn by Yeti flesh or Edelweiss scent.' },
+    race: 'frostborn',
+    faction: 'frost_kin',
+    baseHp: 34,
+    baseAtk: 7,
+    goldReward: 18,
+    guaranteedDrop: 'yeti_meat',
+    lootItems: ['enhance_stone'],
+    escapeAllowed: true,
+  },
+  boss_giant_elk: {
+    id: 'boss_giant_elk',
+    name: { zh: 'BOSS · 荒野巨鹿', en: 'BOSS · The Giant Elk' },
+    description: { zh: '冠绝群林的古神级巨鹿，每次冲撞都震落树梢积雪。击败它可获得唯一掉落「麋鹿肉」。', en: 'Ancient sovereign of the wilds. Drops Giant Elk Meat upon defeat.' },
+    race: 'wildfolk',
+    faction: 'wild_spirits',
+    npcId: 'giant_elk',
+    isUniqueNpc: true,
+    isBoss: true,
+    baseHp: 56,
+    baseAtk: 8,
+    goldReward: 38,
+    guaranteedDrop: 'elk_meat',
+    lootItems: ['ward_charm', 'enhance_stone'],
+    escapeAllowed: true,
+  },
+  enemy_frost_scout: {
+    id: 'enemy_frost_scout',
+    name: { zh: '敌对霜裔斥候', en: 'Hostile Frostborn Scout' },
+    description: { zh: '举起霜铁战斧拦路的霜裔战士，对你的杀意毫不掩饰。', en: 'Frostborn warrior barring the gorge with a frostiron axe.' },
+    race: 'frostborn',
+    faction: 'frost_kin',
+    npcId: 'frost_scout',
+    isUniqueNpc: false,
+    baseHp: 28,
+    baseAtk: 6,
+    goldReward: 16,
+    lootItems: ['whetstone', 'frost_axe'],
+    escapeAllowed: true,
+  },
+  enemy_fungoid_forager: {
+    id: 'enemy_fungoid_forager',
+    name: { zh: '狂躁菌林采者', en: 'Agitated Fungoid' },
+    description: { zh: '喷吐麻痹孢子的菌裔战士。', en: 'Fungoid releasing stinging spores in self-defense.' },
+    race: 'fungoid',
+    faction: 'mycelium',
+    npcId: 'fungoid_forager',
+    isUniqueNpc: false,
+    baseHp: 24,
+    baseAtk: 5,
+    goldReward: 14,
+    lootItems: ['milk_mushroom', 'antidote'],
+    escapeAllowed: true,
+  },
+  enemy_darkkin_drifter: {
+    id: 'enemy_darkkin_drifter',
+    name: { zh: '暗裔影卫', en: 'Darkkin Shadowblade' },
+    description: { zh: '从黑雾中现身的暗裔死士，刃尖缠绕精神寒意。', en: 'Veiled Darkkin assailant striking from cold mist.' },
+    race: 'darkkin',
+    faction: 'darkkin_court',
+    npcId: 'darkkin_drifter',
+    isUniqueNpc: false,
+    baseHp: 30,
+    baseAtk: 7,
+    goldReward: 20,
+    lootItems: ['tome_abyssal_gaze', 'mana_elixir'],
+    escapeAllowed: true,
+  },
+  enemy_npc_erin: {
+    id: 'enemy_npc_erin',
+    name: { zh: '测绘师艾琳（敌对）', en: 'Erin the Cartographer (Hostile)' },
+    description: { zh: '被逼入绝境的测绘师拔出防身短刃。', en: 'Cornered cartographer drawing her ranger blade.' },
+    race: 'human',
+    faction: 'wanderers',
+    npcId: 'erin',
+    isUniqueNpc: true,
+    baseHp: 24,
+    baseAtk: 5,
+    goldReward: 24,
+    guaranteedDrop: 'cracked_compass',
+    escapeAllowed: true,
+  },
+  enemy_npc_lin: {
+    id: 'enemy_npc_lin',
+    name: { zh: '医师林（敌对）', en: 'Lin the Physician (Hostile)' },
+    description: { zh: '荒原医师握紧手术银刀自卫。', en: 'The physician defends herself with a surgical blade.' },
+    race: 'human',
+    faction: 'wanderers',
+    npcId: 'lin',
+    isUniqueNpc: true,
+    baseHp: 26,
+    baseAtk: 5,
+    goldReward: 22,
+    guaranteedDrop: 'antidote',
+    lootItems: ['field_bandage'],
+    escapeAllowed: true,
+  },
+  enemy_npc_kael: {
+    id: 'enemy_npc_kael',
+    name: { zh: '猎手凯德（敌对）', en: 'Kael the Hunter (Hostile)' },
+    description: { zh: '经验丰富的断矢猎手，长矛刺击极准。', en: 'Seasoned hunter striking back with deadly precision.' },
+    race: 'human',
+    faction: 'wanderers',
+    npcId: 'kael',
+    isUniqueNpc: true,
+    baseHp: 32,
+    baseAtk: 7,
+    goldReward: 25,
+    guaranteedDrop: 'hunter_spear',
+    escapeAllowed: true,
+  },
+  enemy_npc_marrow: {
+    id: 'enemy_npc_marrow',
+    name: { zh: '行商马罗（敌对）', en: 'Marrow the Peddler (Hostile)' },
+    description: { zh: '油灯行商掀翻货箱，抽出藏在斗篷下的钢刃。', en: 'The peddler overturns his crate and draws concealed steel.' },
+    race: 'human',
+    faction: 'wanderers',
+    npcId: 'marrow',
+    isUniqueNpc: true,
+    baseHp: 30,
+    baseAtk: 6,
+    goldReward: 42,
+    guaranteedDrop: 'enhance_stone',
+    lootItems: ['whetstone', 'field_bandage'],
+    escapeAllowed: true,
+  },
+  enemy_npc_nyx: {
+    id: 'enemy_npc_nyx',
+    name: { zh: '尼克斯（敌对）', en: 'Nyx (Hostile)' },
+    description: { zh: '暗裔低语者撕开幽影帷幕，发动精神冲击。', en: 'The Darkkin emissary lashes out with psychic shadows.' },
+    race: 'darkkin',
+    faction: 'darkkin_court',
+    npcId: 'nyx',
+    isUniqueNpc: true,
+    baseHp: 36,
+    baseAtk: 8,
+    goldReward: 34,
+    guaranteedDrop: 'tome_abyssal_gaze',
+    escapeAllowed: true,
+  },
+  enemy_npc_mushroom: {
+    id: 'enemy_npc_mushroom',
+    name: { zh: '狂怒巨菇', en: 'Furious Mycelium' },
+    description: { zh: '被激怒的会说话蘑菇喷出浓烈毒雾。', en: 'Provoked Talking Mushroom spewing toxic clouds.' },
+    race: 'fungoid',
+    faction: 'mycelium',
+    npcId: 'talking_mushroom',
+    isUniqueNpc: true,
+    baseHp: 28,
+    baseAtk: 6,
+    goldReward: 15,
+    guaranteedDrop: 'milk_mushroom',
+    escapeAllowed: true,
+  },
+  enemy_npc_wanderer: {
+    id: 'enemy_npc_wanderer',
+    name: { zh: '绝望行商', en: 'Desperate Peddler' },
+    description: { zh: '拔出匕首拼死抵抗的雪原流民货商。', en: 'Trail tinker fighting desperately with a dagger.' },
+    race: 'human',
+    faction: 'wanderers',
+    npcId: 'wanderer_peddler',
+    isUniqueNpc: false,
+    baseHp: 22,
+    baseAtk: 5,
+    goldReward: 22,
+    guaranteedDrop: 'field_bandage',
+    escapeAllowed: true,
+  },
+};
+
+/**
+ * 动态生成 NPC 交易会话：商品池与价格随 NPC 身份、种族、阵营声誉、杀戮气息与荒野呼唤变化
+ */
+export function buildNpcTradeSession(npcId: string, state: GameState): TradeSession {
+  const npc = NPCS_CATALOG[npcId];
+  const displayName = resolveNpcDisplayName(npcId, state);
+  const factionRep = state.factionReputations[npc.faction] ?? 0;
+  const npcRel = state.npcRelations[npcId] ?? 0;
+  const hasRafflesiaHostility = state.worldMemory.some((m) => m.flag === 'rafflesia_hostile_all');
+  const hasShadowMeldHostility =
+    state.flowerLanguage.permanent.includes('shadow_meld') && npc.race !== 'darkkin';
+  const hasKillingAura = state.killingAuraRaces.includes(npc.race);
+
+  let refusedReason: LocalizedText | undefined;
+  if (hasKillingAura) {
+    refusedReason = {
+      zh: `你身上带着针对${RACE_LABELS[npc.race].zh}的杀戮气息，${displayName.zh}冷冷收起货箱拒绝与你交易！`,
+      en: `Sensing killing aura against ${RACE_LABELS[npc.race].en}, ${displayName.en} refuses to trade!`,
+    };
+  } else if (hasShadowMeldHostility) {
+    refusedReason = {
+      zh: `你身上的暗裔「融入暗影」花语令异族警惕万分，${displayName.zh}拒绝交易。`,
+      en: `Your Darkkin Shadow Meld alienates other races; ${displayName.en} refuses trade.`,
+    };
+  } else if (hasRafflesiaHostility || factionRep <= REPUTATION_CONFIG.hostileReputationThreshold || npcRel <= -20) {
+    refusedReason = {
+      zh: `${displayName.zh}对你充满敌意与厌恶，拒绝任何交易往来。`,
+      en: `${displayName.en} is hostile toward you and refuses all trade.`,
+    };
+  }
+
+  if (refusedReason) {
+    return {
+      npcId,
+      npcName: displayName,
+      race: npc.race,
+      faction: npc.faction,
+      refusedReason,
+      offers: [],
+    };
+  }
+
+  const priceFactor =
+    factionRep >= REPUTATION_CONFIG.friendlyReputationThreshold || npcRel >= 20
+      ? REPUTATION_CONFIG.friendlyPriceFactor
+      : factionRep < 0
+        ? REPUTATION_CONFIG.waryPriceFactor
+        : 1.0;
+
+  const baseList = npc.baseStockIds ?? ['field_bandage', 'antidote', 'whetstone'];
+  const offers: TradeItemOffer[] = [];
+
+  for (const itemId of baseList) {
+    const def = ITEMS_CATALOG[itemId];
+    // 高阶货物随荒野呼唤解锁
+    if (
+      (itemId === 'ember_blade' || itemId === 'frost_axe' || itemId === 'enhance_stone') &&
+      state.wildsCall < WILDS_CALL_CONFIG.highTierCallThreshold &&
+      npcId !== 'frost_scout'
+    ) {
+      continue;
+    }
+    if (itemId === 'tome_abyssal_gaze' && state.sanity >= 60 && npc.race !== 'darkkin') {
+      continue;
+    }
+    const price = Math.max(2, Math.round(def.basePrice * priceFactor));
+    offers.push({
+      itemId,
+      price,
+      stock: def.stackable ? 2 : 1,
+    });
+  }
+
+  return {
+    npcId,
+    npcName: displayName,
+    race: npc.race,
+    faction: npc.faction,
+    offers,
+  };
+}

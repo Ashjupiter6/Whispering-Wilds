@@ -1,0 +1,134 @@
+import { ShoppingBag, Coins, X, AlertOctagon } from 'lucide-react';
+import { ITEMS_CATALOG } from '../game/data/items.ts';
+import { FACTION_LABELS, RACE_LABELS } from '../game/data/npcs.ts';
+import type { GameState, ItemId, Language } from '../game/types.ts';
+
+interface TradePanelProps {
+  lang: Language;
+  state: GameState;
+  onBuy: (itemId: ItemId) => void;
+  onSell: (instanceId: string) => void;
+  onClose: () => void;
+}
+
+export function TradePanel({ lang, state, onBuy, onSell, onClose }: TradePanelProps) {
+  const trade = state.trade;
+  if (!trade) return null;
+
+  const npcRel = state.npcRelations[trade.npcId] ?? 0;
+  const facRep = state.factionReputations[trade.faction] ?? 0;
+
+  return (
+    <div className="animate-card-reveal flex flex-col gap-3.5 rounded-[5px] border border-[#241911]/25 bg-[#f7efdc] p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-2 border-b border-[#241911]/12 pb-2.5">
+        <div>
+          <h3 className="flex items-center gap-1.5 font-display text-base font-bold text-[#241911]">
+            <ShoppingBag className="h-4 w-4 text-[#a85412]" />
+            <span>{trade.npcName[lang]}</span>
+          </h3>
+          <p className="mt-0.5 font-ledger text-[11px] text-[#65503e]">
+            {RACE_LABELS[trade.race][lang]} · {FACTION_LABELS[trade.faction][lang]} (
+            {lang === 'zh' ? `声誉 ${facRep} / 关系 ${npcRel}` : `Rep ${facRep} / Rel ${npcRel}`})
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1 rounded-[3px] bg-[#efe4ca] px-2 py-1 font-ledger text-xs font-semibold text-[#853e0a]">
+            <Coins className="h-3.5 w-3.5" />
+            {state.gold}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[3px] border border-[#241911]/20 bg-[#efe4ca] text-[#241911] hover:bg-[#e2d0a8]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {trade.refusedReason ? (
+        <div className="flex items-start gap-2 rounded-[4px] border border-[#8f2424]/40 bg-[#8f2424]/10 p-3 text-xs text-[#7d1b1b]">
+          <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{trade.refusedReason[lang]}</span>
+        </div>
+      ) : (
+        <>
+          <div>
+            <div className="mb-1.5 font-ledger text-[11px] font-semibold text-[#65503e]">
+              {lang === 'zh' ? '对方出售（商品随种族、声誉与荒野呼唤变化）：' : 'Merchant Wares:'}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {trade.offers.map((offer) => {
+                const def = ITEMS_CATALOG[offer.itemId];
+                const canAfford = state.gold >= offer.price && offer.stock > 0;
+                return (
+                  <div
+                    key={offer.itemId}
+                    className="flex items-center justify-between gap-2 rounded-[3px] border border-[#241911]/14 bg-[#efe4ca]/70 px-2.5 py-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-display text-sm font-bold text-[#241911]">
+                          {def.name[lang]}
+                        </span>
+                        <span className="font-ledger text-[10px] text-[#65503e]">
+                          ×{offer.stock}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#4f3d2e]">{def.badge[lang]}</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!canAfford}
+                      onClick={() => onBuy(offer.itemId)}
+                      className={`min-h-[32px] shrink-0 rounded-[3px] px-2.5 py-1 font-ledger text-xs font-semibold ${
+                        canAfford
+                          ? 'bg-[#a85412] text-[#fdf8ec] hover:bg-[#89420c]'
+                          : 'cursor-not-allowed bg-[#dfd0ae] text-[#65503e]'
+                      }`}
+                    >
+                      {offer.price} {lang === 'zh' ? '金币购买' : 'Gold'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 出售玩家背包物品 */}
+          {state.inventory.length > 0 && (
+            <div className="border-t border-[#241911]/12 pt-2.5">
+              <div className="mb-1.5 font-ledger text-[11px] font-semibold text-[#65503e]">
+                {lang === 'zh' ? '出售随身物品 / 武器：' : 'Sell Carried Items / Weapons:'}
+              </div>
+              <div className="flex max-h-40 flex-col gap-1 overflow-y-auto">
+                {state.inventory.map((it) => {
+                  const def = ITEMS_CATALOG[it.itemId];
+                  const sellPrice = Math.max(1, Math.floor(def.basePrice * 0.55));
+                  return (
+                    <div
+                      key={it.instanceId}
+                      className="flex items-center justify-between gap-2 rounded-[3px] border border-[#241911]/12 bg-[#f4ead2] px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="truncate font-medium text-[#241911]">
+                        {def.name[lang]}
+                        {it.quantity > 1 ? ` ×${it.quantity}` : ''}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onSell(it.instanceId)}
+                        className="shrink-0 rounded-[2px] border border-[#241911]/20 bg-[#efe4ca] px-2 py-0.5 font-ledger text-[11px] font-semibold text-[#241911] hover:bg-[#e1d0a8]"
+                      >
+                        +{sellPrice} {lang === 'zh' ? '金币出售' : 'Gold'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

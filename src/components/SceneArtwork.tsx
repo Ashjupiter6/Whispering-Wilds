@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Compass, Flame, CloudFog, Snowflake, User } from 'lucide-react';
-import type { SceneArtKey } from '../game/events.ts';
-import type { Weather } from '../game/sharedCatalog.ts';
+import type { Weather } from '../game/types.ts';
+
+export type SceneArtKey = 'clear' | 'fog' | 'blizzard' | 'erin' | 'marrow' | 'beacon';
 
 export const SCENE_ART_URLS: Record<SceneArtKey, string> = {
   clear: '/src/assets/images/wilds_clear_trail_1797077356455.jpg',

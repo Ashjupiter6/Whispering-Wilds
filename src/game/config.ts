@@ -1,0 +1,294 @@
+/**
+ * Whispering Wilds V0.1 统一可配置游戏参数表
+ * 所有尚未固定死的数值与规则系数均集中在此配置，禁止在事件或组件中硬编码。
+ */
+
+export const RESOURCE_CONFIG = {
+  /** 默认参考上限 */
+  defaultMaxHp: 24,
+  defaultMaxStamina: 100,
+  defaultMaxSatiety: 100,
+  defaultMaxSanity: 100,
+  defaultMaxMana: 30,
+
+  /** 体力警告阈值与后台防卡档加权线 */
+  lowStaminaWarnThreshold: 25,
+  antiSoftlockStaminaThreshold: 30,
+  antiSoftlockWeightMultiplier: 2.5,
+
+  /** 移动、调查、休息等行动基础体力消耗 */
+  moveStaminaCost: 12,
+  investigateStaminaCost: 10,
+  restStaminaCost: 0,
+  restStaminaGain: 35,
+  restHpGain: 2,
+  restSanityGain: 5,
+  restSatietyCost: 6,
+
+  /** 饱食度过低时的生命惩罚 */
+  starvationMildThreshold: 15,
+  starvationMildHpLoss: 3,
+  starvationZeroHpLoss: 5,
+  actionBaseSatietyCost: 2,
+
+  /** 理智阈值（理智并非越高越好） */
+  lowSanityThreshold: 35, // < 35 无法正常睡眠、无法在世界地图留下新测绘、解锁低理智事件与NPC
+  highSanityThreshold: 65, // >= 65 更容易发现真实环境信息并测绘，但屏蔽部分异常事件
+  cannibalSanityThreshold: 20, // < 20 才能食用「自己的肉」
+  sanityMinCapFloor: 45, // 理智上限被永久降低后的最低保底上限
+} as const;
+
+/**
+ * 饱食度区间攻击伤害倍率（采用区间倍率，避免连续公式）
+ */
+export const SATIETY_MULTIPLIERS: ReadonlyArray<{
+  minSatiety: number;
+  multiplier: number;
+  labelZh: string;
+  labelEn: string;
+}> = [
+  { minSatiety: 80, multiplier: 1.35, labelZh: '饱腹充盈 (×1.35)', labelEn: 'Well-Fed (×1.35)' },
+  { minSatiety: 50, multiplier: 1.15, labelZh: '精力尚足 (×1.15)', labelEn: 'Steady (×1.15)' },
+  { minSatiety: 25, multiplier: 1.0, labelZh: '勉强果腹 (×1.00)', labelEn: 'Passable (×1.00)' },
+  { minSatiety: 10, multiplier: 0.8, labelZh: '饥肠辘辘 (×0.80)', labelEn: 'Hungry (×0.80)' },
+  { minSatiety: 0, multiplier: 0.6, labelZh: '濒临饿殍 (×0.60)', labelEn: 'Starving (×0.60)' },
+];
+
+/**
+ * 荒野呼唤配置（0 ~ 100）
+ * 严格仅影响 5 个方面：敌人/NPC强度、高级事件概率、低级事件概率、理智增减幅度放大、祝福/诅咒触发概率。
+ */
+export const WILDS_CALL_CONFIG = {
+  maxWildsCall: 100,
+  /** 1. 敌人和NPC强度倍率：1 + wildsCall * enemyScalePerPoint */
+  enemyScalePerPoint: 0.008,
+  /** 2 & 3. 高级事件阈值与权重倍率 / 低级事件权重衰减 */
+  highTierCallThreshold: 30,
+  highTierWeightBonusPerPoint: 0.02,
+  lowTierWeightPenaltyPerPoint: 0.012,
+  minLowTierWeightFactor: 0.25,
+  /** 4. 理智增减幅度同时放大系数 */
+  sanitySwingScalePerPoint: 0.008,
+  /** 5. 祝福/诅咒触发门槛与基础触发率 */
+  blessingCurseTriggerCallThreshold: 25,
+  blessingBaseChance: 0.16,
+  curseBaseChance: 0.16,
+  chanceScalePerPointAboveThreshold: 0.003,
+} as const;
+
+/**
+ * 同行者配置（集中参数，避免硬编码在各事件中）
+ */
+export const COMPANION_CONFIG = {
+  /** 同行者放大理智正向变化 */
+  positiveSanityMultiplier: 1.4,
+  /** 同行者降低理智负向变化 */
+  negativeSanityMultiplier: 0.65,
+  /** 招募/解散对理智的即时影响 */
+  recruitSanityBonus: 8,
+  dismissSanityPenalty: -6,
+  /** 猎人同行者每回合辅助攻击基础伤害 */
+  hunterAssistDamage: 5,
+  /** 测绘师同行者降低行动体力消耗 */
+  cartographerMoveStaminaDiscount: 3,
+} as const;
+
+/**
+ * 战斗配置
+ */
+export const COMBAT_CONFIG = {
+  attackStaminaCost: 8,
+  attackSatietyCost: 4,
+  retreatStaminaCost: 10,
+  /** 空手攻击时受到敌人反击的额外伤害倍率与基础风险 */
+  unarmedCounterDamageMultiplier: 1.35,
+  armedCounterDamageMultiplier: 0.85,
+  /** 甘蔗额外攻击基础伤害与生效剩余长度门槛（>50%） */
+  sugarcaneBonusBaseDamage: 6,
+  sugarcaneMinLengthRatioExclusive: 0.5,
+  /** 武器修复与强化参数 */
+  whetstoneRepairAmount: 4,
+  enhanceAtkBonusPerLevel: 2,
+  enhanceMaxLevel: 3,
+  /** 毒孢子中毒每回合伤害 */
+  poisonSporeEnemyDot: 3,
+} as const;
+
+/**
+ * 食物与特殊效果状态配置
+ */
+export const STATUS_CONFIG = {
+  /** 中毒：每次行动额外失去 1 生命和 1 体力 */
+  poisonHpLossPerAction: 1,
+  poisonStaminaLossPerAction: 1,
+  /** 反胃：持续 3 次行动，无法进食 */
+  nauseaActions: 3,
+  /** 振奋：下一次进食饱食度翻倍；接下来 5 次行动不降低理智 */
+  invigoratedSanityGuardActions: 5,
+  /** 流血：每次行动额外失去 1 生命，战斗中每回合额外失去 3 生命 */
+  bleedingActionHpLoss: 1,
+  bleedingCombatHpLoss: 3,
+  /** 奶白蘑菇：接下来 7 次行动不受中毒影响，并可延后烟瘾戒断 7 次行动 */
+  milkMushroomPoisonImmuneActions: 7,
+  milkMushroomDelayNicotineActions: 7,
+  /** 烟瘾：5 次行动后未再使用烟草则开始戒断，每次行动失去 30 体力与 30 理智 */
+  nicotineGraceActions: 5,
+  nicotineWithdrawalStaminaLoss: 30,
+  nicotineWithdrawalSanityLoss: 30,
+  /** 叶绿精华：此后每次行动恢复 5 饱食和 5 体力 */
+  chlorophyllSatietyGain: 5,
+  chlorophyllStaminaGain: 5,
+  /** 甘蔗：每次生成 5~8 次可用长度 */
+  sugarcaneMinUses: 5,
+  sugarcaneMaxUses: 8,
+  /** 雄壮：下一次实际回血时同时提高生命上限和基础攻击力 */
+  majesticMaxHpBonus: 5,
+  majesticBaseCombatBonus: 2,
+  /** 咒刃：获取后永久限制理智上限，击杀恢复理智 */
+  cursedBladeSanityCapPenalty: 35,
+  cursedBladeKillSanityGain: 12,
+  /** 烹饪消耗 */
+  cookStaminaCost: 50,
+  cookTorchDurabilityCost: 1,
+  /** 假花「颠倒」：接下来耗体行动反而恢复体力 */
+  fakeFlowerReverseActions: 3,
+  /** 恶魔花「虐杀」：攻击倍率 ×1.5，每场战斗失去 3 理智 */
+  demonFlowerAtkMultiplier: 1.5,
+  demonFlowerSanityLossPerCombat: 3,
+  /** 成长事件所需次数 */
+  mushroomRequiredFeeds: 3,
+  cursedBladeRequiredStudies: 3,
+  cursedBladeStudySanityCost: 18,
+  /** 延迟事件默认延迟行动数 */
+  yetiHuntDelayActions: 2,
+  edelweissYetiDelayActions: 2,
+} as const;
+
+/**
+ * 祝福与诅咒定义配置
+ */
+export interface BlessingCurseDefinition {
+  id: string;
+  kind: 'blessing' | 'curse';
+  nameZh: string;
+  nameEn: string;
+  descZh: string;
+  descEn: string;
+  defaultDuration: number;
+  maxStack: number;
+}
+
+export const BLESSING_CURSE_CATALOG: Record<string, BlessingCurseDefinition> = {
+  excavation: {
+    id: 'excavation',
+    kind: 'blessing',
+    nameZh: '发掘祝福',
+    nameEn: 'Blessing of Foraging',
+    descZh: '每次有效行动随机获得一份基础食物。',
+    descEn: 'Gain a random basic food after each valid action.',
+    defaultDuration: 3,
+    maxStack: 1,
+  },
+  nimble: {
+    id: 'nimble',
+    kind: 'blessing',
+    nameZh: '轻盈祝福',
+    nameEn: 'Blessing of Nimbleness',
+    descZh: '行动体力消耗降低 30%。',
+    descEn: 'Reduces action stamina cost by 30%.',
+    defaultDuration: 5,
+    maxStack: 1,
+  },
+  mending: {
+    id: 'mending',
+    kind: 'blessing',
+    nameZh: '愈合祝福',
+    nameEn: 'Blessing of Mending',
+    descZh: '每次有效行动恢复 2 点生命。',
+    descEn: 'Restores 2 HP after each valid action.',
+    defaultDuration: 4,
+    maxStack: 1,
+  },
+  ward: {
+    id: 'ward',
+    kind: 'blessing',
+    nameZh: '庇护祝福',
+    nameEn: 'Blessing of Ward',
+    descZh: '受到的伤害降低 25%。',
+    descEn: 'Reduces incoming damage by 25%.',
+    defaultDuration: 5,
+    maxStack: 1,
+  },
+  parched: {
+    id: 'parched',
+    kind: 'curse',
+    nameZh: '饥渴诅咒',
+    nameEn: 'Curse of Hunger',
+    descZh: '每次行动额外消耗 4 点饱食度。',
+    descEn: 'Extra -4 Satiety per action.',
+    defaultDuration: 4,
+    maxStack: 1,
+  },
+  lethargy: {
+    id: 'lethargy',
+    kind: 'curse',
+    nameZh: '乏力诅咒',
+    nameEn: 'Curse of Lethargy',
+    descZh: '每次行动所需的体力增加 25%。',
+    descEn: 'Action stamina cost increased by 25%.',
+    defaultDuration: 5,
+    maxStack: 1,
+  },
+  fragile: {
+    id: 'fragile',
+    kind: 'curse',
+    nameZh: '脆弱诅咒',
+    nameEn: 'Curse of Frailty',
+    descZh: '受到的伤害增加 25%。',
+    descEn: 'Increases incoming damage by 25%.',
+    defaultDuration: 4,
+    maxStack: 1,
+  },
+  mind_rot: {
+    id: 'mind_rot',
+    kind: 'curse',
+    nameZh: '侵心诅咒',
+    nameEn: 'Curse of Mind Rot',
+    descZh: '每次有效行动额外损失 3 点理智。',
+    descEn: 'Extra -3 Sanity per valid action.',
+    defaultDuration: 4,
+    maxStack: 1,
+  },
+};
+
+export const BLESSING_CURSE_PARAMS = {
+  nimbleStaminaFactor: 0.7,
+  lethargyStaminaFactor: 1.25,
+  wardDamageFactor: 0.75,
+  fragileDamageFactor: 1.25,
+  mendingHpPerAction: 2,
+  parchedExtraSatietyLoss: 4,
+  mindRotSanityLoss: 3,
+} as const;
+
+/**
+ * 阵营与声誉配置
+ */
+export const REPUTATION_CONFIG = {
+  /** 杀死某种族成员后的阵营声誉扣除 */
+  killFactionPenalty: -35,
+  /** 大王花/暗裔遗种导致的交恶值 */
+  hostileReputationThreshold: -20,
+  friendlyReputationThreshold: 20,
+  /** 交易价格受声誉影响倍率 */
+  friendlyPriceFactor: 0.85,
+  waryPriceFactor: 1.25,
+} as const;
+
+/**
+ * 死亡与遗体配置
+ */
+export const CORPSE_CONFIG = {
+  minRetainedItems: 1,
+  maxRetainedItems: 3,
+} as const;

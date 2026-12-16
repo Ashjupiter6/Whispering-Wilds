@@ -1,121 +1,338 @@
-import { BookOpen, Compass, Shield, Sword } from 'lucide-react';
-import {
-  BASE_ATK,
-  BASE_DEF,
-  ITEMS_CATALOG,
-  MAX_STEPS,
-  type Language,
-} from '../game/sharedCatalog.ts';
-import type { GameState } from '../game/engine.ts';
-import { getComputedStats } from '../game/engine.ts';
-import { hasItem } from '../game/events.ts';
-import { getUiCopy } from '../game/i18n.ts';
+import { BookOpen, Flame, Flower2, History, Shield, Skull, Sprout, Sword, Users } from 'lucide-react';
+import { computePhysicalDamagePreview, getEquippedWeapon, getSatietyMultiplier } from '../game/combat.ts';
+import { BLESSING_CURSE_CATALOG, STATUS_CONFIG } from '../game/config.ts';
+import { FLOWER_LANGUAGES_META } from '../game/data/flowers.ts';
+import { ITEMS_CATALOG } from '../game/data/items.ts';
+import { MAP_NODES } from '../game/data/map.ts';
+import { FACTION_LABELS, NPCS_CATALOG, RACE_LABELS } from '../game/data/npcs.ts';
+import type { FactionId, GameState, Language, WorldHistory } from '../game/types.ts';
 
 interface CharacterTabProps {
   lang: Language;
   state: GameState;
+  world: WorldHistory;
+  onDismissCompanion: () => void;
 }
 
-export function CharacterTab({ lang, state }: CharacterTabProps) {
-  const copy = getUiCopy(lang);
-  const stats = getComputedStats(state);
-
-  const activeWeapon = hasItem(state.inventory, 'ember_blade')
-    ? ITEMS_CATALOG.ember_blade
-    : hasItem(state.inventory, 'rusty_dagger')
-      ? ITEMS_CATALOG.rusty_dagger
-      : null;
-
-  const activeArmor = hasItem(state.inventory, 'wolfskin_cloak')
-    ? ITEMS_CATALOG.wolfskin_cloak
-    : null;
+export function CharacterTab({
+  lang,
+  state,
+  world,
+  onDismissCompanion,
+}: CharacterTabProps) {
+  const preview = computePhysicalDamagePreview(state);
+  const satBand = getSatietyMultiplier(state.satiety);
+  const weapon = getEquippedWeapon(state);
 
   return (
     <div className="animate-card-reveal flex flex-col gap-5 px-4 py-4">
-      {/* Survivor Field Dossier */}
+      {/* 1. 角色身份与战斗属性 */}
       <section>
-        <div className="mb-3 flex items-center justify-between border-b border-[#241911]/12 pb-1.5">
-          <h2 className="flex items-center gap-1.5 font-display text-base font-bold text-[#241911]">
-            <Compass className="h-4 w-4 text-[#a85412]" aria-hidden="true" />
-            <span>{copy.dossierHeading}</span>
-          </h2>
-          <span className="font-ledger text-[11px] text-[#65503e]">
-            {state.step}/{MAX_STEPS}
-          </span>
-        </div>
+        <h2 className="mb-2.5 flex items-center gap-1.5 border-b border-[#241911]/12 pb-1.5 font-display text-base font-bold text-[#241911]">
+          <Sword className="h-4 w-4 text-[#a85412]" />
+          <span>{lang === 'zh' ? '旅人档案与战斗数值' : 'Traveler Dossier'}</span>
+        </h2>
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="rounded-[4px] border border-[#241911]/15 bg-[#f7efdc] p-3">
-            <div className="flex items-center justify-between font-ledger text-[11px] text-[#65503e]">
-              <span>{copy.atk}</span>
-              <Sword className="h-3.5 w-3.5 text-[#a85412]" aria-hidden="true" />
+            <div className="font-ledger text-[10.5px] text-[#65503e]">
+              {lang === 'zh' ? '当前物理攻击估算' : 'Estimated Physical Hit'}
             </div>
-            <p className="mt-1 font-ledger text-xl font-semibold text-[#241911]">
-              {stats.atk}
-            </p>
-            <p className="mt-0.5 font-ledger text-[11px] text-[#65503e]">
-              {BASE_ATK} + {stats.weaponBonus} ({activeWeapon ? activeWeapon.name[lang] : '—'})
-            </p>
+            <div className="mt-0.5 font-ledger text-xl font-bold text-[#241911]">
+              {preview.finalDamage}
+            </div>
+            <div className="mt-1 font-ledger text-[10.5px] text-[#4f3d2e]">
+              {lang === 'zh'
+                ? `基础 ${state.baseCombat} + 武器 ${preview.weaponAtk} (${weapon ? ITEMS_CATALOG[weapon.itemId].name[lang] : '空手'})`
+                : `Base ${state.baseCombat} + Weapon ${preview.weaponAtk}`}
+            </div>
+            <div className="mt-0.5 font-ledger text-[10.5px] text-[#853e0a]">
+              {satBand.label[lang]}
+              {preview.sugarcaneExtraDamage > 0
+                ? lang === 'zh'
+                  ? ` · 甘蔗追加 +${preview.sugarcaneExtraDamage}`
+                  : ` · Cane +${preview.sugarcaneExtraDamage}`
+                : ''}
+            </div>
           </div>
 
           <div className="rounded-[4px] border border-[#241911]/15 bg-[#f7efdc] p-3">
-            <div className="flex items-center justify-between font-ledger text-[11px] text-[#65503e]">
-              <span>{copy.def}</span>
-              <Shield className="h-3.5 w-3.5 text-[#a85412]" aria-hidden="true" />
+            <div className="flex items-center justify-between font-ledger text-[10.5px] text-[#65503e]">
+              <span>{lang === 'zh' ? '荒野呼唤' : 'Wilds Call'}</span>
+              <Flame className="h-3.5 w-3.5 text-[#a85412]" />
             </div>
-            <p className="mt-1 font-ledger text-xl font-semibold text-[#241911]">
-              {stats.def}
-            </p>
-            <p className="mt-0.5 font-ledger text-[11px] text-[#65503e]">
-              {BASE_DEF} + {stats.armorBonus} ({activeArmor ? activeArmor.name[lang] : '—'})
+            <div className="mt-0.5 font-ledger text-xl font-bold text-[#853e0a]">
+              {state.wildsCall}/100
+            </div>
+            <p className="mt-1 text-[11px] leading-snug text-[#4f3d2e]">
+              {lang === 'zh'
+                ? '仅影响：敌我强度、高/低级事件权重、理智波动幅度及祝福诅咒概率。'
+                : 'Scales enemy power, high/low event odds, Sanity swings & blessings/curses.'}
             </p>
           </div>
-        </div>
-
-        {/* Weather Condition Note */}
-        <div className="mt-3 rounded-[4px] border border-[#241911]/14 bg-[#ebe0c5]/70 px-3 py-2.5">
-          <div className="flex items-center justify-between font-ledger text-[11px]">
-            <span className="text-[#65503e]">{copy.weatherEffectTitle}</span>
-            <span className="font-semibold text-[#a85412]">
-              {copy.weatherLabel[state.weather]}
-            </span>
-          </div>
-          <p className="mt-1 text-xs leading-relaxed text-[#3c2d20]">
-            {copy.weatherEffect[state.weather]}
-          </p>
         </div>
       </section>
 
-      {/* Full World Memory Ledger */}
+      {/* 2. 同行者卡片 */}
       <section>
-        <div className="mb-2.5 flex items-center justify-between border-b border-[#241911]/12 pb-1.5">
-          <h2 className="flex items-center gap-1.5 font-display text-base font-bold text-[#241911]">
-            <BookOpen className="h-4 w-4 text-[#a85412]" aria-hidden="true" />
-            <span>{copy.memoryLedgerTitle}</span>
-          </h2>
-          <span className="font-ledger text-[11px] text-[#65503e]">
-            {state.worldMemory.length}
-          </span>
+        <h2 className="mb-2 flex items-center gap-1.5 border-b border-[#241911]/12 pb-1.5 font-display text-sm font-bold text-[#241911]">
+          <Users className="h-4 w-4 text-[#285935]" />
+          <span>{lang === 'zh' ? '同行者（放大理智正反馈，减轻负向损耗）' : 'Active Companion'}</span>
+        </h2>
+        {state.companion ? (
+          <div className="flex items-start justify-between gap-3 rounded-[4px] border border-[#285935]/30 bg-[#eef4ed] p-3">
+            <div>
+              <div className="flex items-baseline gap-2">
+                <span className="font-display text-sm font-bold text-[#1d4026]">
+                  {state.companion.name[lang]}
+                </span>
+                <span className="font-ledger text-[10px] text-[#285935]">
+                  {RACE_LABELS[state.companion.race][lang]}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-[#2d4a34]">{state.companion.abilityDesc[lang]}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onDismissCompanion}
+              className="shrink-0 rounded-[3px] border border-[#8f2424]/30 bg-[#f9ecec] px-2.5 py-1 font-ledger text-[11px] font-semibold text-[#8f2424] hover:bg-[#f2dada]"
+            >
+              {lang === 'zh' ? '解散' : 'Dismiss'}
+            </button>
+          </div>
+        ) : (
+          <p className="text-xs italic text-[#65503e]">
+            {lang === 'zh' ? '当前独自前行。招募同行者可稳定理智并获得专属能力。' : 'Traveling solo.'}
+          </p>
+        )}
+      </section>
+
+      {/* 3. 祝福、诅咒与花语独立展示 */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="rounded-[4px] border border-[#241911]/15 bg-[#f7efdc] p-3">
+          <div className="mb-1.5 flex items-center gap-1 font-display text-sm font-bold text-[#241911]">
+            <Shield className="h-4 w-4 text-[#a85412]" />
+            <span>{lang === 'zh' ? '祝福与诅咒' : 'Blessings & Curses'}</span>
+          </div>
+          {state.modifiers.length === 0 ? (
+            <p className="text-xs italic text-[#65503e]">{lang === 'zh' ? '当前无祝福或诅咒。' : 'None active.'}</p>
+          ) : (
+            <ul className="flex flex-col gap-1.5 text-xs">
+              {state.modifiers.map((mod) => {
+                const def = BLESSING_CURSE_CATALOG[mod.id];
+                return (
+                  <li key={mod.id} className="rounded bg-[#efe4ca] px-2 py-1">
+                    <div className="flex justify-between font-semibold">
+                      <span className={mod.kind === 'blessing' ? 'text-[#285935]' : 'text-[#8f2424]'}>
+                        {lang === 'zh' ? def.nameZh : def.nameEn}
+                      </span>
+                      <span className="font-ledger text-[10px]">
+                        {mod.remainingActions} {lang === 'zh' ? '次' : 'act'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#4f3d2e]">{lang === 'zh' ? def.descZh : def.descEn}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
 
-        {state.worldMemory.length === 0 ? (
-          <p className="rounded-[4px] border border-[#241911]/12 bg-[#ebe0c5]/60 px-3.5 py-4 text-sm italic text-[#65503e]">
-            {copy.noDeedsYet}
-          </p>
-        ) : (
-          <ol className="flex flex-col gap-2">
-            {state.worldMemory.map((mem) => (
-              <li
-                key={mem.flag}
-                className="flex items-baseline justify-between gap-3 rounded-[4px] border border-[#241911]/14 bg-[#f7efdc] px-3 py-2 text-xs"
+        <div className="rounded-[4px] border border-[#6d3a7c]/25 bg-[#f5ecf8] p-3">
+          <div className="mb-1.5 flex items-center gap-1 font-display text-sm font-bold text-[#4b2c5e]">
+            <Flower2 className="h-4 w-4 text-[#6d3a7c]" />
+            <span>{lang === 'zh' ? '花语效果（独立体系）' : 'Flower Languages'}</span>
+          </div>
+          {state.flowerLanguage.permanent.length === 0 &&
+          !state.flowerLanguage.oneShot.replaceNextActionWithFriendlyNpc &&
+          !state.flowerLanguage.oneShot.immuneNextCombatDamage &&
+          state.flowerLanguage.inversionActionsLeft === 0 ? (
+            <p className="text-xs italic text-[#65503e]">{lang === 'zh' ? '尚未唤醒任何花语。' : 'No active flower languages.'}</p>
+          ) : (
+            <ul className="flex flex-col gap-1.5 text-xs">
+              {state.flowerLanguage.permanent.map((fl) => (
+                <li key={fl} className="rounded bg-[#ebdcf0] px-2 py-1">
+                  <strong className="text-[#4b2c5e]">{FLOWER_LANGUAGES_META[fl].name[lang]}</strong>
+                  <p className="text-[11px] text-[#4b392a]">{FLOWER_LANGUAGES_META[fl].description[lang]}</p>
+                </li>
+              ))}
+              {state.flowerLanguage.oneShot.replaceNextActionWithFriendlyNpc && (
+                <li className="rounded bg-[#ebdcf0] px-2 py-1 text-[11px]">
+                  <strong>{FLOWER_LANGUAGES_META.charismatic.name[lang]}</strong>：
+                  {FLOWER_LANGUAGES_META.charismatic.description[lang]}
+                </li>
+              )}
+              {state.flowerLanguage.oneShot.immuneNextCombatDamage && (
+                <li className="rounded bg-[#ebdcf0] px-2 py-1 text-[11px]">
+                  <strong>{FLOWER_LANGUAGES_META.phantom.name[lang]}</strong>：
+                  {FLOWER_LANGUAGES_META.phantom.description[lang]}
+                </li>
+              )}
+              {state.flowerLanguage.inversionActionsLeft > 0 && (
+                <li className="rounded bg-[#ebdcf0] px-2 py-1 text-[11px]">
+                  <strong>
+                    {FLOWER_LANGUAGES_META.inversion.name[lang]} ({state.flowerLanguage.inversionActionsLeft})
+                  </strong>
+                  ：{FLOWER_LANGUAGES_META.inversion.description[lang]}
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      {/* 4. 成长型重复事件进度 */}
+      <section>
+        <h2 className="mb-2 flex items-center gap-1.5 border-b border-[#241911]/12 pb-1.5 font-display text-sm font-bold text-[#241911]">
+          <Sprout className="h-4 w-4 text-[#285935]" />
+          <span>{lang === 'zh' ? '成长型重复事件进度' : 'Growth Events'}</span>
+        </h2>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="rounded-[4px] border border-[#241911]/14 bg-[#f7efdc] p-2.5 text-xs">
+            <div className="flex justify-between font-semibold">
+              <span>{lang === 'zh' ? '会说话的蘑菇（喂食生肉）' : 'Talking Mushroom'}</span>
+              <span className="font-ledger">
+                {state.growth.talkingMushroom.feeds}/{STATUS_CONFIG.mushroomRequiredFeeds}
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] text-[#4f3d2e]">
+              {state.growth.talkingMushroom.rewarded
+                ? lang === 'zh'
+                  ? '已完成！已获得【剧毒孢子】（攻击附毒）。'
+                  : 'Complete: Toxic Spore earned.'
+                : lang === 'zh'
+                  ? '累计喂食生肉 3 次后获得「剧毒孢子」。'
+                  : 'Feed Raw Meat 3 times for Toxic Spore.'}
+            </p>
+          </div>
+          <div className="rounded-[4px] border border-[#241911]/14 bg-[#f7efdc] p-2.5 text-xs">
+            <div className="flex justify-between font-semibold">
+              <span>{lang === 'zh' ? '咒刃虚影（消耗理智观摩）' : 'Cursed Blade'}</span>
+              <span className="font-ledger">
+                {state.growth.cursedBlade.studies}/{STATUS_CONFIG.cursedBladeRequiredStudies}
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] text-[#4f3d2e]">
+              {state.growth.cursedBlade.rewarded
+                ? lang === 'zh'
+                  ? '已拔出咒刃！攻击零消耗，但理智上限已受永久限制。'
+                  : 'Claimed Cursed Blade (Sanity cap lowered).'
+                : lang === 'zh'
+                  ? '理智越高越易相遇；累计观摩 3 次可获得咒刃。'
+                  : 'Higher Sanity raises odds; study 3 times to claim.'}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. 阵营声誉与杀戮气息 */}
+      <section>
+        <h2 className="mb-2 flex items-center gap-1.5 border-b border-[#241911]/12 pb-1.5 font-display text-sm font-bold text-[#241911]">
+          <Skull className="h-4 w-4 text-[#8f2424]" />
+          <span>{lang === 'zh' ? '阵营声誉与杀戮气息' : 'Factions & Killing Aura'}</span>
+        </h2>
+        <div className="flex flex-wrap gap-1.5">
+          {(Object.keys(state.factionReputations) as FactionId[]).map((fac) => {
+            const rep = state.factionReputations[fac];
+            return (
+              <span
+                key={fac}
+                className={`rounded-[3px] border px-2 py-1 font-ledger text-[11px] ${
+                  rep <= -20
+                    ? 'border-[#8f2424]/40 bg-[#8f2424]/10 text-[#8f2424]'
+                    : rep >= 20
+                      ? 'border-[#285935]/40 bg-[#285935]/10 text-[#1f4a2a]'
+                      : 'border-[#241911]/15 bg-[#f7efdc] text-[#241911]'
+                }`}
               >
-                <span className="font-medium text-[#241911]">{mem.label[lang]}</span>
-                <span className="shrink-0 font-ledger text-[11px] text-[#65503e]">
-                  {lang === 'en' ? `Step ${mem.step}` : `第${mem.step}步`}
-                </span>
+                {FACTION_LABELS[fac][lang]}: {rep}
+              </span>
+            );
+          })}
+        </div>
+        {state.killingAuraRaces.length > 0 && (
+          <p className="mt-2 rounded-[3px] border border-[#8f2424]/35 bg-[#8f2424]/10 px-2.5 py-1.5 text-xs text-[#7d1b1b]">
+            {lang === 'zh'
+              ? `「你身上有杀戮的气息。」已染血种族：${state.killingAuraRaces
+                  .map((r) => RACE_LABELS[r].zh)
+                  .join('、')}`
+              : `Killing Aura against: ${state.killingAuraRaces.map((r) => RACE_LABELS[r].en).join(', ')}`}
+          </p>
+        )}
+      </section>
+
+      {/* 6. 跨周目世界历史档案 */}
+      <section>
+        <h2 className="mb-2 flex items-center gap-1.5 border-b border-[#241911]/12 pb-1.5 font-display text-sm font-bold text-[#241911]">
+          <History className="h-4 w-4 text-[#a85412]" />
+          <span>{lang === 'zh' ? '跨周目世界历史' : 'Cross-Run World History'}</span>
+        </h2>
+        <div className="flex flex-col gap-2 rounded-[4px] border border-[#241911]/15 bg-[#efe4ca]/70 p-3 text-xs">
+          <div className="flex flex-wrap gap-3 font-ledger text-[11px] text-[#4b392a]">
+            <span>{lang === 'zh' ? `历史恶名值: ${world.historicalNotoriety}` : `Notoriety: ${world.historicalNotoriety}`}</span>
+            <span>
+              {lang === 'zh'
+                ? `已陨落唯一NPC: ${
+                    world.slainUniqueNpcIds.length > 0
+                      ? world.slainUniqueNpcIds.map((id) => NPCS_CATALOG[id]?.name.zh ?? id).join('、')
+                      : '无'
+                  }`
+                : `Slain Unique NPCs: ${world.slainUniqueNpcIds.length}`}
+            </span>
+          </div>
+
+          {world.corpses.length > 0 && (
+            <div>
+              <div className="font-semibold text-[#241911]">
+                {lang === 'zh' ? '荒野中的前代遗体：' : 'Past Explorer Corpses:'}
+              </div>
+              <ul className="mt-1 flex flex-col gap-1">
+                {world.corpses.map((c) => (
+                  <li key={c.id} className="text-[11px] text-[#4f3d2e]">
+                    · {lang === 'zh' ? `第${c.generation}代 ${c.originName.zh}` : `Gen ${c.generation} ${c.originName.en}`} @{' '}
+                    {MAP_NODES[c.nodeId]?.name[lang] ?? c.nodeId} —{' '}
+                    {c.looted ? (lang === 'zh' ? '已搜刮' : 'Looted') : lang === 'zh' ? `留存 ${c.items.length} 件遗物` : `${c.items.length} relics`}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {world.pastRuns.length > 0 && (
+            <div>
+              <div className="font-semibold text-[#241911]">
+                {lang === 'zh' ? '历代探索记录：' : 'Past Runs:'}
+              </div>
+              <ul className="mt-1 flex flex-col gap-1">
+                {world.pastRuns.slice(-4).reverse().map((r) => (
+                  <li key={r.generation} className="text-[11px] text-[#4f3d2e]">
+                    · {lang === 'zh' ? `第${r.generation}代 ${r.originName.zh}` : `Gen ${r.generation} ${r.originName.en}`} ·{' '}
+                    {r.deepestNodeName[lang]} · {r.ending}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 7. 本局世界记忆 */}
+      <section>
+        <h2 className="mb-2 flex items-center gap-1.5 border-b border-[#241911]/12 pb-1.5 font-display text-sm font-bold text-[#241911]">
+          <BookOpen className="h-4 w-4 text-[#a85412]" />
+          <span>{lang === 'zh' ? '本局已铭记事件' : 'Run Memory'}</span>
+        </h2>
+        {state.worldMemory.length === 0 ? (
+          <p className="text-xs italic text-[#65503e]">{lang === 'zh' ? '尚无重大记忆。' : 'No deeds recorded yet.'}</p>
+        ) : (
+          <ul className="flex flex-col gap-1 text-xs">
+            {state.worldMemory.map((m) => (
+              <li key={m.flag} className="flex justify-between rounded bg-[#f7efdc] px-2.5 py-1.5">
+                <span>{m.label[lang]}</span>
+                <span className="font-ledger text-[10.5px] text-[#65503e]">T{m.turn}</span>
               </li>
             ))}
-          </ol>
+          </ul>
         )}
       </section>
     </div>
