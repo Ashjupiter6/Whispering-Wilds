@@ -599,7 +599,8 @@ test('V0.3.1-B4-01 野外锻造接口兼容既有配方并支持多数量/体力
 
   const { state } = newSession('exiled_hunter');
   const emberWeapon = createInventoryItem('ember_blade', 1, fixedRoll);
-  const torch = createInventoryItem('pine_torch', 1, fixedRoll); // dur 3
+  const torch = createInventoryItem('pine_torch', 1, fixedRoll);
+  assert.equal(torch.durability, ITEMS_CATALOG.pine_torch.maxDurability);
   const baseState = {
     ...state,
     stamina: 40,
@@ -641,7 +642,7 @@ test('V0.3.1-B4-01 野外锻造接口兼容既有配方并支持多数量/体力
   assert.equal(ok.state.inventory.filter((it) => it.itemId === 'scrap_metal').length, 0);
   assert.equal(ok.state.inventory.filter((it) => it.itemId === 'red_berry').length, 0);
   const remainingTorch = ok.state.inventory.find((it) => it.instanceId === torch.instanceId);
-  assert.equal(remainingTorch?.durability, (torch.durability ?? 3) - 2);
+  assert.equal(remainingTorch?.durability, torch.durability! - 2);
   const untouchedEmber = ok.state.inventory.find((it) => it.instanceId === emberWeapon.instanceId);
   assert.equal(untouchedEmber?.durability, emberWeapon.durability);
   assert.ok(ok.state.inventory.some((it) => it.itemId === 'field_bandage'));

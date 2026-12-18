@@ -14,7 +14,8 @@ import {
   normalizeWorldRelations,
   validateWorldRelations,
 } from './events/worldRelations.ts';
-import { canAct } from './actionRules.ts';
+import { canAct, isCaravanAssaultTarget } from './actionRules.ts';
+import { STATUS_CONFIG } from './config.ts';
 import { buildNpcTradeSession, NPCS_CATALOG, tradeBelongsToRun } from './data/npcs.ts';
 
 export const RUN_STORAGE_KEY = 'whispering_wilds_run_v01';
@@ -365,11 +366,30 @@ export function validateWorldHistory(raw: unknown): raw is WorldHistory {
   return true;
 }
 
-/** 兼容旧档缺项，拒绝用数字、字符串或 null 冒充布尔标记。 */
-function validCombatSpellHistory(combat: unknown): boolean {
+function validGrowthEntry(entry: unknown, counter: 'studies' | 'feeds'): boolean {
+  if (entry === undefined) return true;
+  if (!isPlainRecord(entry)) return false;
+  const count = entry[counter];
+  return (count === undefined || (isFiniteNumber(count) && Number.isSafeInteger(count) && count >= 0)) &&
+    (entry.rewarded === undefined || typeof entry.rewarded === 'boolean');
+}
+
+/** 兼容旧档缺项。读取信封和提交候选必须使用相同的标记校验。 */
+function validRunHistory(raw: Partial<Record<
+  'growth' | 'cursedBladeCapApplied' | 'hasToxicSpore' | 'combat' | 'currentEventId', unknown
+>>): boolean {
+  const { growth, cursedBladeCapApplied, hasToxicSpore, combat } = raw;
+  if (cursedBladeCapApplied !== undefined && typeof cursedBladeCapApplied !== 'boolean') return false;
+  if (hasToxicSpore !== undefined && typeof hasToxicSpore !== 'boolean') return false;
+  if (growth !== undefined && (!isPlainRecord(growth) ||
+      !validGrowthEntry(growth.cursedBlade, 'studies') ||
+      !validGrowthEntry(growth.talkingMushroom, 'feeds'))) return false;
   if (combat === null || combat === undefined) return true;
   if (!isPlainRecord(combat)) return false;
-  const { hasCastSpell, shadowMeldFreeSpellUsed } = combat;
+  const { hasCastSpell, shadowMeldFreeSpellUsed, initiatedByPlayerAssault } = combat;
+  if (initiatedByPlayerAssault !== undefined && typeof initiatedByPlayerAssault !== 'boolean') return false;
+  if (initiatedByPlayerAssault === true &&
+      !isCaravanAssaultTarget(raw.currentEventId, combat.enemyId, combat.npcId)) return false;
   return (hasCastSpell === undefined || typeof hasCastSpell === 'boolean') &&
     (shadowMeldFreeSpellUsed === undefined || typeof shadowMeldFreeSpellUsed === 'boolean') &&
     !(hasCastSpell === false && shadowMeldFreeSpellUsed === true);
@@ -377,7 +397,7 @@ function validCombatSpellHistory(combat: unknown): boolean {
 
 export function validateGameState(raw: unknown): raw is GameState {
   if (!isPlainRecord(raw)) return false;
-  if (!validCombatSpellHistory(raw.combat)) return false;
+  if (!validRunHistory(raw)) return false;
   if (
     raw.phase !== 'TITLE' &&
     raw.phase !== 'PLAYING' &&
@@ -694,11 +714,56 @@ export function loadPendingDeath(snap: StorageSnapshot): { state: GameState; wor
   }
 }
 
+/**
+ * 旧版按节点记录整包搜刮。仅在有本局凭据、节点唯一已搜刮遗体来自上一代、
+ * 且对应实例已核销时推断继承。多具遗体或更早世代的单件转移无法确定领取者。
+ */
+function inheritedFromLastRun(state: GameState, world: WorldHistory, id: 'cursed_blade' | 'toxic_spore_gland') {
+  return world.corpses.some(corpse => {
+    if (!corpse.looted || corpse.generation !== state.generation - 1) return false;
+    const key = `mem:history_unknown_corpse:loot_corpse_pack:looted_corpse_${corpse.nodeId}`;
+    if (state.eventRewardClaims[key] !== 'loot_corpse_pack') return false;
+    if (world.corpses.some(c => c !== corpse && c.looted && c.nodeId === corpse.nodeId)) return false;
+    return corpse.items.some((item, index) =>
+      (typeof item === 'string' ? item : item.itemId) === id &&
+      corpse.takenItemKeys?.includes(getCorpseItemKey(item, index)));
+  });
+}
+
+/** 还原本局资格，不重发物品、不重复扣减旧档已结算的理智上限。 */
+function restoreGrowth(state: GameState, world: WorldHistory): GameState {
+  const blade = state.growth?.cursedBlade;
+  const mushroom = state.growth?.talkingMushroom;
+  const studies = blade?.studies ?? 0;
+  const feeds = mushroom?.feeds ?? 0;
+  const claims = state.eventRewardClaims;
+  const bladeClaimed = state.cursedBladeCapApplied === true || blade?.rewarded === true ||
+    studies >= STATUS_CONFIG.cursedBladeRequiredStudies ||
+    claims['mem:growth_cursed_blade:study_cursed_blade:claimed_cursed_blade'] === 'study_cursed_blade' ||
+    state.inventory.some(item => item.itemId === 'cursed_blade' && item.quantity > 0) ||
+    inheritedFromLastRun(state, world, 'cursed_blade');
+  const hasToxicSpore = state.hasToxicSpore === true ||
+    state.inventory.some(item => item.itemId === 'toxic_spore_gland' && item.quantity > 0);
+  const sporeClaimed = hasToxicSpore || mushroom?.rewarded === true ||
+    feeds >= STATUS_CONFIG.mushroomRequiredFeeds ||
+    claims['mem:growth_talking_mushroom:feed_raw_meat:mushroom_toxic_spore_earned'] === 'feed_raw_meat' ||
+    inheritedFromLastRun(state, world, 'toxic_spore_gland');
+  return {
+    ...state, hasToxicSpore, cursedBladeCapApplied: bladeClaimed,
+    growth: {
+      ...state.growth,
+      talkingMushroom: { ...mushroom, feeds, rewarded: sporeClaimed },
+      cursedBlade: { ...blade, studies, rewarded: bladeClaimed },
+    },
+  };
+}
+
 /** 老版本将 AI 回声与正式记忆混存。只有本局规则记录支持的标记才能恢复。 */
 function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
-  const state = restoreEventProgress(saved);
-  const used = state.flowerLanguage.usedFlowersThisRun;
+  const run = restoreGrowth(restoreEventProgress(saved), world);
+  const used = run.flowerLanguage.usedFlowersThisRun;
   const usedFlowersThisRun = Array.isArray(used) ? used : [];
+  const state = { ...run, flowerLanguage: { ...run.flowerLanguage, usedFlowersThisRun } };
   const entries = Array.isArray(state.worldMemory) ? state.worldMemory : [];
   const worldMemory = entries.filter(entry => {
     if (!entry || typeof entry.flag !== 'string' || !isLocalizedText(entry.label) ||
@@ -707,27 +772,7 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
   });
   const lastHighlightedFlag = worldMemory.some(entry => entry.flag === state.lastHighlightedFlag)
     ? state.lastHighlightedFlag : null;
-  const hasCursedBlade = state.inventory.some(
-    (item) => item.itemId === 'cursed_blade' && item.quantity > 0
-  );
-  const cursedBladeRewarded = Boolean(state.growth.cursedBlade.rewarded) || hasCursedBlade;
-  const cursedBladeCapApplied = Boolean(state.cursedBladeCapApplied) || cursedBladeRewarded;
-  const hasToxicSpore =
-    Boolean(state.hasToxicSpore) ||
-    state.inventory.some((item) => item.itemId === 'toxic_spore_gland' && item.quantity > 0);
-  const talkingMushroomRewarded =
-    Boolean(state.growth.talkingMushroom.rewarded) || hasToxicSpore;
-  const restored = {
-    ...state, worldMemory, lastHighlightedFlag,
-    hasToxicSpore,
-    cursedBladeCapApplied,
-    growth: {
-      ...state.growth,
-      talkingMushroom: { ...state.growth.talkingMushroom, rewarded: talkingMushroomRewarded },
-      cursedBlade: { ...state.growth.cursedBlade, rewarded: cursedBladeRewarded },
-    },
-    flowerLanguage: { ...state.flowerLanguage, usedFlowersThisRun },
-  };
+  const restored = { ...state, worldMemory, lastHighlightedFlag };
   if (restored.lastOutcome?.worldRemembered &&
       !worldMemory.some(entry => entry.turn === restored.lastOutcome?.turnStamp)) {
     restored.lastOutcome = { ...restored.lastOutcome, worldRemembered: false };
@@ -1155,6 +1200,11 @@ function hasSemanticRegression(
     // 同一局的领取和完成记录只能追加。显式重开不继承原角色的限次。
     const previous = snap.activeRun;
     if (mode === 'NORMAL' && previous) {
+      if ((previous.cursedBladeCapApplied && !candidateState.cursedBladeCapApplied) ||
+          (previous.growth.cursedBlade.rewarded && !candidateState.growth?.cursedBlade?.rewarded) ||
+          (previous.growth.talkingMushroom.rewarded && !candidateState.growth?.talkingMushroom?.rewarded)) {
+        return true;
+      }
       // 同一旅人每次遭遇最多开始一场战斗。胜利或撤退经 enterEvent 递增序号，
       // 战斗回合、行囊操作和读档都不会递增。只有新遭遇才能重置施法记录。
       const prior = previous.combat;
@@ -1162,7 +1212,8 @@ function hasSemanticRegression(
       if (prior && current) {
         const newEncounter = (candidateState.activeEventSeq ?? 0) > (previous.activeEventSeq ?? 0) &&
           candidateState.turn > previous.turn;
-        if (!newEncounter && ((prior.hasCastSpell && !current.hasCastSpell) ||
+        if (!newEncounter && ((prior.initiatedByPlayerAssault === true) !== (current.initiatedByPlayerAssault === true) ||
+            (prior.hasCastSpell && !current.hasCastSpell) ||
             (prior.shadowMeldFreeSpellUsed && !current.shadowMeldFreeSpellUsed))) return true;
       }
       if (previous.seenUniqueEvents.some(id => !candidateState.seenUniqueEvents?.includes(id)) ||
@@ -1298,7 +1349,7 @@ function commitRunAndWorldCore(
     return { ok: false, version: snap.version, commitId: snap.commitId, reason: 'INVALID_STATE', latestSnapshot: snap };
   }
 
-  if (state.phase === 'TITLE' || !validCombatSpellHistory(state.combat)) {
+  if (state.phase === 'TITLE' || !validRunHistory(state)) {
     return {
       ok: false,
       version: snap.version,

@@ -1,6 +1,6 @@
 # 架构与数据流
 
-本文描述磁盘上的 V0.3.0。代码链接指向当前工作树。功能统计、已复现的问题和测试边界见[项目交接](PROJECT_STATUS.md)。
+本文记录原有架构和 V0.3.2 集成候选的规则边界。代码链接指向当前工作树。功能统计、已复现的问题和测试边界见[项目交接](PROJECT_STATUS.md)。
 
 ## 一次操作经过哪些层
 
@@ -101,7 +101,7 @@ flowchart TD
 [CombatPanel](../src/components/CombatPanel.tsx) 在剧情页展示敌人、数值、日志与行动按钮。[combat.ts](../src/game/combat.ts) 计算预览、行动和敌方阶段，引擎通过回调提供物品、理智、体耗及世界击杀处理。
 
 - **普攻**使用 `computePhysicalDamagePreview`。基础战力和武器加成经增益与饱食倍率修正。按实例扣耐久并增加使用次数，按条件处理甘蔗追击、孢子、猎手辅助。咒刃须可用，独行暗影须无同行者。
-- **法术**使用 `combatSpellAvailability` 和 `executeCombatSpell`。校验已学、场景、法力和理智门槛，按目录执行独立伤害、治疗或冻结。该回合不追加普攻。事件里的 `requiredSpellsAny` 只检查掌握，事件费用另行处理，差异见[路线图](../ROADMAP.md)。
+- **法术**使用 `combatSpellAvailability` 和 `executeCombatSpell`。校验已学、场景、法力和理智门槛，按目录执行独立伤害、治疗或冻结。该回合不追加普攻。事件里的 `requiredSpellsAny` 检查掌握及特殊理智限制，事件费用按选项结算，不享受战斗首施免蓝。
 - **敌方阶段**先处理敌人中毒，再处理凝霜、玩家流血与反击。敌人被毒杀可正常结算胜利。玩家致死则中断。胜利经 `finalizeCombatVictory` 发放战利品、登记击杀，回到引擎执行 Tick 和选事件。
 - **撤退和续战**使用 `computeRetreatPreview`、`attemptCombatRetreat` 和 `checkCombatContinuation`。战斗中只计真实可执行的战斗、准备与恢复手段。读档或行囊变动后重新检查，避免重放上一回合。
 - **交易**由 `buildNpcTradeSession` 按阵营、关系、敌意与世界状态生成报价和库存。`buyFromTradeSessionWithWorld` 核销首件折扣并保留已减库存，出售按实例操作。`TradePanel` 关闭后回到当前剧情。交易中切图的边界见[审计](PROJECT_STATUS.md)。
@@ -113,6 +113,12 @@ flowchart TD
 `getEffectiveCombatSpellManaCost` 同时服务资格、扣费、续战和双语文字预览。新战斗把 `hasCastSpell` 和 `shadowMeldFreeSpellUsed` 置为 false。首次成功施法写入前者，确实免蓝才写入后者。兼容仅含旧免蓝标记的战斗。两者都缺失时没有可靠的历史证据，保留旧档首次机会。
 
 同一角色正常提交时，若前后都在战斗中，只有遭遇序号 `activeEventSeq` 和 `turn` 都前进才允许重置施法记录。战斗由事件选项开启，胜利和撤退通过 `enterNextEvent` 进入新遭遇，普通战斗回合、行囊操作和恢复存档保持遭遇序号不变。以后若允许同一遭遇连续开战，需先引入独立战斗身份并补充兼容测试。
+
+### 集成后的资格与结算
+
+- `previewFieldCraft` 供行囊、脱困预判和正式锻造共用。先模拟择优扣料，再选择剩余火源。失败保留原状态，只有正式成功结算会生成成品。体力烹饪通过 `previewStaminaCooking` 计算变化。
+- 战斗中的袭击布尔值与遭遇、敌人、NPC 必须匹配。胜利时单独判断通缉，致死武器只决定咒刃奖励。
+- 活动存档先补齐事件凭据和成长结构，再过滤展示记忆。咒刃的历史依据包括本局已领取或已扣上限、已完成观摩、确切奖励凭据、仍持有物品，以及能由本局整包领取凭据唯一定位的上代核销实例。恢复时不二次发奖或扣上限。同一角色正常提交不能清空已有标志。
 
 ## 双信封与冲突保护
 

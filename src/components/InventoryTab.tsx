@@ -2,8 +2,9 @@ import { Flame, Flower2, Hammer, Package, Shield, Sparkles, Sword, Trash2, Utens
 import { getWeaponAtkBonus, isUsableWeapon } from '../game/combat.ts';
 import { COMBAT_CONFIG, RESOURCE_CONFIG, STATUS_CONFIG } from '../game/config.ts';
 import { FLOWERS_CATALOG } from '../game/data/flowers.ts';
-import { COOKING_RECIPES, FIELD_CRAFT_RECIPES, getFieldCraftIngredients, ITEMS_CATALOG } from '../game/data/items.ts';
-import { computeEffectiveStaminaCost, pickFireSourceInstance, supplyUseError } from '../game/engine.ts';
+import { COOKING_RECIPES, FIELD_CRAFT_RECIPES, ITEMS_CATALOG } from '../game/data/items.ts';
+import { canAct } from '../game/actionRules.ts';
+import { pickFireSourceInstance, previewFieldCraft, previewStaminaCooking, supplyUseError } from '../game/engine.ts';
 import type { FlowerId, GameState, Language } from '../game/types.ts';
 
 interface InventoryTabProps {
@@ -40,6 +41,9 @@ export function InventoryTab({
   const hasWhetstone = state.inventory.some((it) => it.itemId === 'whetstone' && it.quantity > 0);
   const hasEnhanceStone = state.inventory.some((it) => it.itemId === 'enhance_stone' && it.quantity > 0);
   const inCombat = state.combat !== null;
+  const canCook = canAct(state) && !inCombat;
+  const { error: staminaCookError, delta } = previewStaminaCooking(state);
+  const cookingStamina = delta > 0 ? '+' + delta : String(-delta);
   const fireSource = pickFireSourceInstance(
     state.inventory, STATUS_CONFIG.cookTorchDurabilityCost, state.equippedWeaponInstanceId
   );
@@ -402,7 +406,7 @@ export function InventoryTab({
         <div className="mb-2 flex items-center justify-between border-b border-[#241911]/12 pb-1.5">
           <h2 className="flex items-center gap-1.5 font-display text-sm font-bold text-[#241911]">
             <Flame className="h-4 w-4 text-[#a85412]" />
-            <span>{lang === 'zh' ? `营火烹饪（火源耐久或 ${STATUS_CONFIG.cookStaminaCost} 体力）` : `Field Cooking (Fire Durability or ${STATUS_CONFIG.cookStaminaCost} Stamina)`}</span>
+            <span>{lang === 'zh' ? `营火烹饪（火源耐久或 ${cookingStamina} 体力）` : `Field Cooking (Fire Durability or ${cookingStamina} Stamina)`}</span>
           </h2>
           {inCombat && (
             <span className="font-ledger text-[11px] font-semibold text-[#8f2424]">
@@ -415,8 +419,8 @@ export function InventoryTab({
             const hasRaw = state.inventory.some((it) => it.itemId === recipe.inputFood && it.quantity > 0);
             const inDef = ITEMS_CATALOG[recipe.inputFood];
             const outDef = ITEMS_CATALOG[recipe.outputFood];
-            const canStaminaCook = !inCombat && hasRaw && state.stamina >= STATUS_CONFIG.cookStaminaCost;
-            const canTorchCook = !inCombat && hasRaw && !!fireSource;
+            const canStaminaCook = canCook && hasRaw && !staminaCookError;
+            const canTorchCook = canCook && hasRaw && !!fireSource;
 
             return (
               <div
@@ -452,7 +456,7 @@ export function InventoryTab({
                         : 'cursor-not-allowed bg-[#dfd0ae] text-[#65503e]'
                     }`}
                   >
-                    {lang === 'zh' ? '50体力烹饪' : '50 Stam'}
+                    {lang === 'zh' ? cookingStamina + '体力烹饪' : cookingStamina + ' Stam'}
                   </button>
                 </div>
               </div>
@@ -476,21 +480,8 @@ export function InventoryTab({
         </div>
         <div className="flex flex-col gap-2">
           {FIELD_CRAFT_RECIPES.map((recipe) => {
-            const requiredIngredients = getFieldCraftIngredients(recipe);
-            const ingredientStates = requiredIngredients.map((ing) => {
-              const owned = state.inventory
-                .filter((it) => it.itemId === ing.itemId && it.quantity > 0)
-                .reduce((sum, it) => sum + it.quantity, 0);
-              return { ...ing, hasEnough: owned >= ing.quantity };
-            });
-            const hasAllIngredients = ingredientStates.every((ing) => ing.hasEnough);
-            const staminaCost = recipe.staminaCost ? computeEffectiveStaminaCost(state, recipe.staminaCost) : 0;
-            const hasEnoughStamina = staminaCost <= 0 || state.stamina >= staminaCost;
-            const fireCost = recipe.fireDurabilityCost ?? 0;
-            const hasEnoughFire =
-              fireCost <= 0 ||
-              Boolean(pickFireSourceInstance(state.inventory, fireCost, state.equippedWeaponInstanceId));
-            const canCraft = !inCombat && hasAllIngredients && hasEnoughStamina && hasEnoughFire;
+            const { ingredients: ingredientStates, error } = previewFieldCraft(state, recipe);
+            const canCraft = !error;
             return (
               <div
                 key={recipe.id}
@@ -512,6 +503,7 @@ export function InventoryTab({
                 <button
                   type="button"
                   disabled={!canCraft}
+                  title={error?.[lang]}
                   onClick={() => onCraft(recipe.id)}
                   className={`rounded-[3px] px-3 py-1 font-ledger text-xs font-semibold ${
                     canCraft

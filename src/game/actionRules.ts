@@ -13,6 +13,12 @@ export function takeDamage(state: GameState, damage: number): GameState {
   return { ...state, hp: 0, phase: 'GAME_OVER', ending: 'DEATH_NORMAL', combat: null, trade: null };
 }
 
+/** 自卫劫匪复用散商的敌人模板，必须同时核对当前遭遇和 NPC。 */
+export function isCaravanAssaultTarget(eventId: unknown, enemyId: unknown, npcId: unknown): boolean {
+  return (eventId === 'npc_marrow_encounter' && enemyId === 'enemy_npc_marrow' && npcId === 'marrow') ||
+    (eventId === 'npc_wanderer_peddler' && enemyId === 'enemy_npc_wanderer' && npcId === 'wanderer_peddler');
+}
+
 export function isSoloShadowMeld(state: GameState): boolean {
   return state.flowerLanguage.permanent.includes('shadow_meld') && !state.companion;
 }

@@ -524,6 +524,7 @@ export function evaluateChoiceAvailability(
       (state.factionReputations[cond.minFactionReputation.faction] ?? 0) <
         cond.minFactionReputation.value
     ) {
+      if (cond.hiddenIfUnmet) return { visible: false };
       return {
         visible: true,
         disabledReason: { zh: '阵营声誉不足', en: 'Insufficient faction reputation' },

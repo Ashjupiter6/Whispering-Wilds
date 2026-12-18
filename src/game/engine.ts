@@ -10,7 +10,7 @@ import {
   WILDS_CALL_CONFIG,
 } from './config.ts';
 import {
-  actionStaminaError, canAct, computeEffectiveStaminaCost, isSoloShadowMeld, takeDamage,
+  actionStaminaError, canAct, computeEffectiveStaminaCost, isCaravanAssaultTarget, isSoloShadowMeld, takeDamage,
 } from './actionRules.ts';
 export { computeEffectiveStaminaCost } from './actionRules.ts';
 import {
@@ -388,6 +388,7 @@ export function createNewRun(
     equippedWeaponInstanceId: null,
     knownSpells: [...origin.startingSpells],
     hasToxicSpore: false,
+    cursedBladeCapApplied: false,
     statuses: {
       poisoned: false,
       nauseaActions: 0,
@@ -527,8 +528,9 @@ function canPrepareFireSource(state: GameState, world?: WorldHistory): boolean {
   // 按配方顺序预览材料链。仅构建临时物品，不推进正式实例序号。
   let preview = state;
   for (const recipe of FIELD_CRAFT_RECIPES) {
-    if (!recipe.ingredients.every(id => preview.inventory.some(it => it.itemId === id && it.quantity > 0))) continue;
-    for (const id of recipe.ingredients) preview = consumeItemFromState(preview, id);
+    const plan = previewFieldCraft(preview, recipe);
+    if (plan.error) continue;
+    preview = plan.state;
     const def = ITEMS_CATALOG[recipe.result];
     preview = { ...preview, inventory: [...preview.inventory, {
       instanceId: recipe.id, itemId: recipe.result, quantity: 1, durability: def.maxDurability,
@@ -784,8 +786,10 @@ export function recordWorldKill(
 
   // C1：仅在玩家主动袭杀马罗或荒原行商时幂等触发跨周目【商队通缉】（排除劫匪自卫、离队或剧情消失）
   if (
-    params.initiatedByPlayerAssault &&
-    (params.npcId === 'marrow' || params.npcId === 'wanderer_peddler')
+    params.initiatedByPlayerAssault === true &&
+    state.combat?.initiatedByPlayerAssault === true &&
+    state.combat.npcId === params.npcId &&
+    isCaravanAssaultTarget(state.currentEventId, state.combat.enemyId, params.npcId)
   ) {
     const wantedRes = applyCaravanRelationAction(nextWorld, 'trigger_wanted', nextState.generation);
     nextWorld = wantedRes.world;
@@ -1185,6 +1189,15 @@ export function pickFireSourceInstance(
   return candidates[0];
 }
 
+/** 不足时显示所需体力，足够时显示含颠倒、上限和独行减免的实际变化。 */
+export function previewStaminaCooking(state: GameState) {
+  const cost = STATUS_CONFIG.cookStaminaCost;
+  const error = actionStaminaError(state, cost);
+  const next = error ? state : applyStaminaSpend(state, cost);
+  const delta = error ? -computeEffectiveStaminaCost(state, cost) : next.stamina - state.stamina;
+  return { state: next, error, delta };
+}
+
 /**
  * 统一烹饪系统：消耗火把 1 点耐久 OR 消耗 50 点体力将生肉/野猪肉/麋鹿肉烤熟
  */
@@ -1242,21 +1255,13 @@ export function cookFoodWithMethod(
           : nextState.equippedWeaponInstanceId,
     };
   } else {
-    const cost = computeEffectiveStaminaCost(nextState, STATUS_CONFIG.cookStaminaCost);
-    if (
-      !isSoloShadowMeld(nextState) &&
-      nextState.flowerLanguage.inversionActionsLeft <= 0 &&
-      nextState.stamina < cost
-    ) {
-      return {
-        state,
-        world,
-        error: { zh: `体力不足（需要 ${cost}）`, en: `Need ${cost} Stamina` },
-      };
-    }
-    nextState = applyStaminaSpend(nextState, STATUS_CONFIG.cookStaminaCost);
+    const plan = previewStaminaCooking(nextState);
+    if (plan.error) return { state, world, error: plan.error };
+    nextState = plan.state;
   }
 
+  const staminaDelta = nextState.stamina - state.stamina;
+  const staminaText = staminaDelta > 0 ? '+' + staminaDelta : String(staminaDelta);
   nextState = consumeItemFromState(nextState, recipe.inputFood, 1);
   const granted = grantItemToState(nextState, recipe.outputFood, 1, rng);
   nextState = granted.state;
@@ -1266,8 +1271,12 @@ export function cookFoodWithMethod(
     ...nextState,
     lastOutcome: {
       narrative: {
-        zh: `你${fireName ? `用[[${fireName.zh}]]生火` : '费力钻木生火'}烹制出了[[${outDef.name.zh}]]。`,
-        en: `You cooked [[${outDef.name.en}]] using ${fireName ? `[[${fireName.en}]]` : `${STATUS_CONFIG.cookStaminaCost} Stamina`}.`,
+        zh: fireName
+          ? `你用[[${fireName.zh}]]生火烹制出了[[${outDef.name.zh}]]。`
+          : `你钻木生火烹制出了[[${outDef.name.zh}]]（体力 ${staminaText}）。`,
+        en: fireName
+          ? `You cooked [[${outDef.name.en}]] using [[${fireName.en}]].`
+          : `You cooked [[${outDef.name.en}]] over a friction fire (Stamina ${staminaText}).`,
       },
       badges: [
         { kind: 'item', label: { zh: `+${outDef.name.zh}`, en: `+${outDef.name.en}` }, tone: 'positive' },
@@ -1697,54 +1706,38 @@ function consumeBestCandidateInstance(state: GameState, itemId: ItemId, count = 
   };
 }
 
-export function attemptCraftFieldRecipeDefinition(
-  state: GameState,
-  recipe: FieldCraftRecipe,
-  rng: () => number = Math.random
-): { state: GameState; error?: LocalizedText } {
-  if (!canAct(state)) return { state };
-  if (state.combat) {
-    return {
-      state,
-      error: { zh: '战斗中无法进行野外锻造', en: 'Cannot forge equipment during combat' },
-    };
-  }
-
-  const required = getFieldCraftIngredients(recipe);
-  for (const { itemId: ingId, quantity: needed } of required) {
-    if (countInventoryQuantity(state, ingId) < needed) {
-      const def = ITEMS_CATALOG[ingId];
-      return {
-        state,
-        error: {
-          zh: `锻造材料不足：需要 ${needed} 份 ${def.name.zh}`,
-          en: `Missing material: need ${needed}× ${def.name.en}`,
-        },
-      };
-    }
-  }
+/** 纯预检。先择优扣料，再从剩余实例选火源。预览不创建产物，不消耗随机数。 */
+export function previewFieldCraft(state: GameState, recipe: FieldCraftRecipe) {
+  const ingredients = getFieldCraftIngredients(recipe).map(ing => ({
+    ...ing, hasEnough: countInventoryQuantity(state, ing.itemId) >= ing.quantity,
+  }));
+  const fail = (error: LocalizedText) => ({ state, ingredients, error });
+  if (!canAct(state)) return fail({ zh: '当前无法行动', en: 'Cannot act now' });
+  if (state.combat) return fail({ zh: '战斗中无法进行野外锻造', en: 'Cannot forge equipment during combat' });
 
   const rawStaminaCost = recipe.staminaCost ?? 0;
-  if (rawStaminaCost > 0) {
-    const effectiveCost = computeEffectiveStaminaCost(state, rawStaminaCost);
-    if (
-      !isSoloShadowMeld(state) &&
-      state.flowerLanguage.inversionActionsLeft <= 0 &&
-      state.stamina < effectiveCost
-    ) {
-      return {
-        state,
-        error: { zh: `体力不足（需要 ${effectiveCost}）`, en: `Need ${effectiveCost} Stamina` },
-      };
-    }
+  const fireCost = recipe.fireDurabilityCost ?? 0;
+  if (!ingredients.length || recipe.requiredIngredients?.some(i => !Number.isSafeInteger(i.quantity) || i.quantity < 1) ||
+      ingredients.some(i => !Number.isSafeInteger(i.quantity)) ||
+      !Number.isSafeInteger(fireCost) || fireCost < 0 || !Number.isSafeInteger(rawStaminaCost) || rawStaminaCost < 0) {
+    return fail({ zh: '配方材料数量或消耗无效', en: 'Invalid ingredient quantity or crafting cost' });
   }
+  const missing = ingredients.find(ing => !ing.hasEnough);
+  if (missing) {
+    const { name } = ITEMS_CATALOG[missing.itemId];
+    return fail({
+      zh: `锻造材料不足：需要 ${missing.quantity} 份 ${name.zh}`,
+      en: `Missing material: need ${missing.quantity}× ${name.en}`,
+    });
+  }
+  const staminaError = actionStaminaError(state, rawStaminaCost);
+  if (staminaError) return fail(staminaError);
 
   let next = state;
-  for (const { itemId: ingId, quantity: needed } of required) {
+  for (const { itemId: ingId, quantity: needed } of ingredients) {
     next = consumeBestCandidateInstance(next, ingId, needed);
   }
 
-  const fireCost = recipe.fireDurabilityCost ?? 0;
   if (fireCost > 0) {
     const fireItem = pickFireSourceInstance(
       next.inventory,
@@ -1752,13 +1745,10 @@ export function attemptCraftFieldRecipeDefinition(
       next.equippedWeaponInstanceId
     );
     if (!fireItem) {
-      return {
-        state,
-        error: {
-          zh: `没有耐久足够的火源（需要 ${fireCost} 点火源耐久）`,
-          en: `No fire source with enough durability (need ${fireCost})`,
-        },
-      };
+      return fail({
+        zh: `没有耐久足够的火源（需要 ${fireCost} 点火源耐久）`,
+        en: `No fire source with enough durability (need ${fireCost})`,
+      });
     }
     const nextFireDur = Math.max(0, (fireItem.durability ?? 1) - fireCost);
     next = {
@@ -1779,8 +1769,19 @@ export function attemptCraftFieldRecipeDefinition(
     next = applyStaminaSpend(next, rawStaminaCost);
   }
 
-  const granted = grantItemToState(next, recipe.result, 1, rng);
-  next = granted.state;
+  return { state: next, ingredients, error: undefined };
+}
+
+export function attemptCraftFieldRecipeDefinition(
+  state: GameState,
+  recipe: FieldCraftRecipe,
+  rng: () => number = Math.random
+): { state: GameState; error?: LocalizedText } {
+  if (!canAct(state)) return { state };
+  const plan = previewFieldCraft(state, recipe);
+  if (plan.error) return { state, error: plan.error };
+  const granted = grantItemToState(plan.state, recipe.result, 1, rng);
+  const next = granted.state;
   const outDef = ITEMS_CATALOG[granted.grantedIds[0]];
 
   return {
@@ -1806,12 +1807,6 @@ export function attemptCraftFieldRecipe(
   rng: () => number = Math.random
 ): { state: GameState; error?: LocalizedText } {
   if (!canAct(state)) return { state };
-  if (state.combat) {
-    return {
-      state,
-      error: { zh: '战斗中无法进行野外锻造', en: 'Cannot forge equipment during combat' },
-    };
-  }
   const recipe = FIELD_CRAFT_RECIPES.find((r) => r.id === recipeId);
   if (!recipe) return { state };
   return attemptCraftFieldRecipeDefinition(state, recipe, rng);
@@ -3132,7 +3127,7 @@ export function resolveEventChoice(
     const started = createCombatState(
       res.startCombatEnemyId,
       next,
-      res.playerAssaultCombat ? { initiatedByPlayerAssault: true } : undefined
+      res.playerAssaultCombat === true ? { initiatedByPlayerAssault: true } : undefined
     );
     next = {
       ...started.nextState,

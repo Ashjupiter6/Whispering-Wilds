@@ -13,6 +13,7 @@ test('B2.1 中英文文字战斗显示真实费用、免蓝与理智门槛，行
     import { createInventoryItem, performCombatSpell, recruitCompanion } from './src/game/engine.ts';
     import { newSession, fixedRoll } from './tests/v011-fixtures.ts';
     const { state, world } = newSession('amnesiac_scholar');
+    world.worldFlags = ['v3_arc_bell_harmonized'];
     const solo = createCombatState('snow_wolf', {
       ...state, mana: 0, sanity: 70, knownSpells: ['frost_needle', 'abyssal_gaze'],
       flowerLanguage: { ...state.flowerLanguage, permanent: ['shadow_meld'] },
@@ -41,6 +42,7 @@ test('B2.1 中英文文字战斗显示真实费用、免蓝与理智门槛，行
   for (const [index, [solo, spent, team, broken, empty, usable, freeSheet, paidSheet]] of output.entries()) {
     const zh = index === 0;
     const name = zh ? '霜针术' : 'Frost Needle';
+    assert.ok(freeSheet.includes(zh ? '永冻和鸣' : 'Buried Bell'));
     const free = button(solo, name);
     assert.equal(free.disabled, false);
     assert.match(free.text, zh ? /\b0 法力/ : /\b0 MP/);

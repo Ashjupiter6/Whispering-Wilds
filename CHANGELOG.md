@@ -2,11 +2,17 @@
 
 本文件记录从 V0.1 到当前 V0.3.1 的开发演进。版本号取自源码 `APP_VERSION`、测试文件名和设计稿。
 
-## V0.3.2 Batch 2.1 · 集成候选
+## V0.3.2 集成候选 · 未发布
+
+- 在 `e859090` 的成长奖励与遗体排重基础上接入 Batch 3 的读档、到期事件、暗语和花语增量。保留历史分支与现有版本标签。
+- 修正旧档缺项、同局成长记录回退、异常袭击来源、暗语隐藏条件、材料与火源重复占用及颠倒体力预检。马罗死亡后的备用销账尚待裁定。
+- 273 项回归、类型检查、生产构建通过。152 个事件和 27 项隔离身份保持不变。
+
+### Batch 2.1
 
 - 修正咒刃直接致死归属和独行融入暗影首施判定。保留末点耐久奖励，付费首施同样消耗本场资格。增加旧档兼容、类型校验和同场施法记录防回退。
 - 同步战斗及人物页双语费用、损坏武器装备限制、烹饪火源提示和烟草与医师的交互。保留纯文字战斗和原有经济、掉落配置。
-- 在 `a80d6c5` 基础上新增 37 项回归，修正 B2-T5 的医师预期。花语目录文案由 Batch 3 协调。独立提交 `08832ce` 已纳入集成候选，尚未发布。
+- 在 `a80d6c5` 基础上新增 37 项回归，修正 B2-T5 的医师预期。花语目录文案随 Batch 3 接入。独立提交 `08832ce` 已纳入集成候选，尚未发布。
 
 - **已提交**可以从本地 Git 对象复核。下表日期均为提交自带的 `+08:00` 时间。
 - **已验证**指在磁盘工作区实跑的检查或可重现的源码核对。**待验证**包括未执行的实际环境检查，以及仍处于隔离或后续规划阶段的玩法。
@@ -25,7 +31,7 @@
 | 2026-12-18 | `7ed779a` · fix(combat,events): cap solo shadow_meld free spell per combat and unblock nyx encounter | 独行「暗影匿行」每场战斗限首次免蓝、修复尼克斯低理智遭遇条件矩阵 |
 | 2026-12-18 | `a80d6c5` · fix(combat,engine): preserve cursed blade kill sanity, chain full-restore hooks, and prioritize torches | 咒刃末点耐久击杀保留理智奖励、全回钩子串联与火源消耗优先火把 |
 
-## V0.3.1 · 核心玩法完善（本轮验收）
+## V0.3.1 · 核心玩法完善（主线历史验收）
 
 **实现证据**见 [config.ts](src/game/config.ts)、[engine.ts](src/game/engine.ts)、[combat.ts](src/game/combat.ts)、[conditions.ts](src/game/events/conditions.ts)、[worldRelations.ts](src/game/events/worldRelations.ts)、[crossRunSummary.ts](src/game/crossRunSummary.ts)、[items.ts](src/game/data/items.ts)、[npcs.ts](src/game/data/npcs.ts)、[InventoryTab.tsx](src/components/InventoryTab.tsx)、[CharacterTab.tsx](src/components/CharacterTab.tsx) 及 [V0.3.1 核心闭环回归](tests/v031-core-loop.test.ts)。
 
@@ -90,6 +96,6 @@
 
 **已验证**　[验收脚本](tests/v01-acceptance.test.ts)在当前工作区通过。脚本覆盖编号 1–13，其中 9 与 10 合并执行，Node 将整个文件统计为 1 项。**待验证**　未重放 V0.1 历史构建和历史测试环境。
 
-## 本次核验范围
+## V0.3.1 核验范围
 
 在 V0.3.1 工作区实跑全部 18 份已提交及 V0.3.1 回归测试文件，Node 报告 **214 项通过，0 失败，0 跳过**；`vite build` 生产构建成功；`src/` 及上述 18 份测试文件零 TypeScript 类型错误（工作区另存有一份并行未跟踪测试 `tests/v032-batch3-cross-run-events.test.ts` 尚待其负责人修正）。后续变更请在最上方补充版本、实际提交依据、验证范围和遗留问题。

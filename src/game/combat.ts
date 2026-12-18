@@ -260,7 +260,7 @@ export function createCombatState(
     immuneAllDamageThisCombat: immune,
     demonFlowerApplied: hasSlaughter,
     escapeAllowed: enemy.escapeAllowed,
-    ...(options?.initiatedByPlayerAssault ? { initiatedByPlayerAssault: true } : {}),
+    ...(options?.initiatedByPlayerAssault === true ? { initiatedByPlayerAssault: true } : {}),
     hasCastSpell: false,
     shadowMeldFreeSpellUsed: false,
     logs,
