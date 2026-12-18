@@ -12,7 +12,7 @@ import {
 } from './actionRules.ts';
 import { ITEMS_CATALOG } from './data/items.ts';
 import { ENEMIES_CATALOG, RACE_LABELS } from './data/npcs.ts';
-import { SPELLS_CATALOG } from './data/spells.ts';
+import { SPELLS_CATALOG, type SpellDefinition } from './data/spells.ts';
 import type {
   CombatState,
   GameState,
@@ -154,13 +154,25 @@ export function computePhysicalDamagePreview(state: GameState): AttackDamagePrev
   };
 }
 
+/** 计算战斗施法实际法力消耗（独行融入暗影每场战斗首次施法免蓝，后续恢复正常消耗）。 */
+export function getEffectiveCombatSpellManaCost(
+  state: GameState,
+  spell: SpellDefinition
+): number {
+  if (isSoloShadowMeld(state) && !state.combat?.shadowMeldFreeSpellUsed) {
+    return 0;
+  }
+  return spell.manaCost;
+}
+
 /** 施法、按钮与终局检查共用同一组门槛。 */
 export function combatSpellAvailability(state: GameState, spellId: SpellId) {
   const spell = SPELLS_CATALOG[spellId];
   const sanityBlocked = spell?.maxSanityRequirement !== undefined &&
     state.sanity >= spell.maxSanityRequirement;
+  const manaCost = spell ? getEffectiveCombatSpellManaCost(state, spell) : 0;
   const canCast = canAct(state) && !!state.combat && !!spell?.usableInCombat &&
-    state.knownSpells.includes(spellId) && state.mana >= spell.manaCost && !sanityBlocked;
+    state.knownSpells.includes(spellId) && state.mana >= manaCost && !sanityBlocked;
   return { canCast, sanityBlocked };
 }
 
@@ -551,11 +563,20 @@ export function executeCombatSpell(
 
   let nextState = state;
   const nextCombat: CombatState = { ...state.combat, logs: [...state.combat.logs] };
-  const soloShadow = isSoloShadowMeld(nextState);
+  const usedShadowMeldFreeSpell =
+    isSoloShadowMeld(nextState) && !nextCombat.shadowMeldFreeSpellUsed;
+  const manaCost = getEffectiveCombatSpellManaCost(nextState, spell);
 
-  // 消耗法力（独自融入暗影不消耗非生命资源；其他情况下扣法力）
-  if (!soloShadow) {
-    nextState = { ...nextState, mana: Math.max(0, nextState.mana - spell.manaCost) };
+  // 消耗法力（独自融入暗影每场战斗首次施法免蓝；后续恢复正常法力消耗）
+  if (manaCost > 0) {
+    nextState = { ...nextState, mana: Math.max(0, nextState.mana - manaCost) };
+  }
+  if (usedShadowMeldFreeSpell) {
+    nextCombat.shadowMeldFreeSpellUsed = true;
+    nextCombat.logs.push({
+      zh: '【融入暗影】免除了本场战斗首次施法的法力消耗。',
+      en: '[Shadow Meld] waived the mana cost of your first spell this combat.',
+    });
   }
 
   // 法术对理智的影响（清明结界正向反馈；其他降低理智）

@@ -678,7 +678,6 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
     artKey: 'fog',
     npcId: 'nyx',
     poolTags: ['darkkin', 'ruins', 'fog'],
-    maxSanity: 48,
     unique: false,
     priority: 88,
     condition: (state) =>

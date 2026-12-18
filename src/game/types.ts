@@ -272,6 +272,7 @@ export interface CombatState {
   immuneAllDamageThisCombat: boolean;
   demonFlowerApplied: boolean;
   escapeAllowed: boolean;
+  shadowMeldFreeSpellUsed?: boolean;
   logs: LocalizedText[];
 }
 
