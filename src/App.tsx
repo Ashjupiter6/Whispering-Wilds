@@ -9,11 +9,11 @@ import { CHARACTER_ORIGINS, pickOriginForGeneration } from './game/data/origins.
 import {
   resolveImproviseResponse,
   attemptCombatRetreat,
+  attemptCraftFieldRecipe,
   buyFromTradeSessionWithWorld,
   checkCombatContinuation,
   closeTradeSession,
   cookFoodWithMethod,
-  craftFieldRecipe,
   createNewRun,
   discardInventoryItem,
   dismissCompanion,
@@ -732,10 +732,11 @@ export default function App() {
   const handleCraft = useCallback(
     async (recipeId: string) => {
       if (isActing || state.phase !== 'PLAYING' || pendingTerminal) return;
-      const next = craftFieldRecipe(state, recipeId);
-      if (await commitCharacterChange(next)) wildsAudio.playCraft();
+      const res = attemptCraftFieldRecipe(state, recipeId);
+      const ok = await applyEngineResult(res);
+      if (ok && res.state.phase === 'PLAYING') wildsAudio.playCraft();
     },
-    [commitCharacterChange, isActing, pendingTerminal, state]
+    [applyEngineResult, isActing, pendingTerminal, state]
   );
 
   const handleCombatAttack = useCallback(async () => {

@@ -21,6 +21,7 @@ import {
   executeCombatPhysicalAttack,
   executeCombatSpell,
   getEquippedWeapon,
+  hasActiveToxicSpore,
   type CombatTurnCallbacks,
 } from './combat.ts';
 import { GAME_EVENTS_MAP } from './data/events.ts';
@@ -137,6 +138,9 @@ function receiveInstance(state: GameState, item: InventoryItem): GameState {
     );
     next.sanity = Math.min(state.sanity, next.maxSanity);
   }
+  if (item.itemId === 'toxic_spore_gland') {
+    next.hasToxicSpore = true;
+  }
   return next;
 }
 
@@ -214,6 +218,10 @@ export function consumeItemFromState(
     ...state,
     inventory: nextInv,
     equippedWeaponInstanceId: nextEquipped,
+    hasToxicSpore:
+      itemId === 'toxic_spore_gland'
+        ? nextInv.some((it) => it.itemId === 'toxic_spore_gland' && it.quantity > 0)
+        : state.hasToxicSpore,
   };
 }
 
@@ -444,6 +452,45 @@ function foodUseError(state: GameState, foodId: FoodId): LocalizedText | undefin
   }
 }
 
+/**
+ * 药水与法术卷轴使用前置校验（防止满状态或已习得法术时白吞道具）
+ */
+export function supplyUseError(state: GameState, itemId: ItemId): LocalizedText | undefined {
+  const def = ITEMS_CATALOG[itemId];
+  if (!def) return undefined;
+  if (def.category === 'spell_tome' && def.grantsSpell) {
+    if (state.knownSpells.includes(def.grantsSpell)) {
+      const spell = SPELLS_CATALOG[def.grantsSpell];
+      return {
+        zh: `已掌握法术「${spell.name.zh}」，无需重复研读。`,
+        en: `You already know [${spell.name.en}].`,
+      };
+    }
+    return undefined;
+  }
+  if (def.category === 'medicine') {
+    const hasBenefit =
+      Boolean(def.hpRestore && state.hp < state.maxHp) ||
+      Boolean(def.staminaRestore && state.stamina < state.maxStamina) ||
+      Boolean(def.manaRestore && state.mana < state.maxMana) ||
+      Boolean(def.curesPoison && state.statuses.poisoned) ||
+      Boolean(def.curesBleeding && state.statuses.bleeding);
+    if (!hasBenefit) {
+      if (def.curesPoison && !def.hpRestore && !def.staminaRestore && !def.manaRestore) {
+        return {
+          zh: '当前未处于中毒状态，无需使用解毒剂。',
+          en: 'You are not poisoned; no need to use an Antidote.',
+        };
+      }
+      return {
+        zh: '当前对应状态已满且无对症异常，无需使用该药剂。',
+        en: 'Target resource is already full and no matching ailment is active.',
+      };
+    }
+  }
+  return undefined;
+}
+
 /** 修复、强化或合成火源后，仍须通过当前选项的完整条件检查。 */
 function canPrepareFireSource(state: GameState, world?: WorldHistory): boolean {
   const event = GAME_EVENTS_MAP[state.currentEventId];
@@ -482,7 +529,7 @@ function canRecoverInField(state: GameState, world?: WorldHistory): boolean {
     if (item.quantity <= 0) continue;
     const def = ITEMS_CATALOG[item.itemId];
     if (def?.category === 'medicine') {
-      if (def.staminaRestore && def.staminaRestore > 0) return true;
+      if (def.staminaRestore && def.staminaRestore > 0 && prepared.stamina < prepared.maxStamina) return true;
       if (def.hpRestore && prepared.hp < prepared.maxHp) {
         prepared = applyHpDelta(consumeItemFromState(prepared, item.itemId, item.quantity), def.hpRestore * item.quantity);
       }
@@ -565,7 +612,7 @@ export function hasAnyStaminaRecoveryOption(state: GameState, world?: WorldHisto
   for (const item of state.inventory) {
     if (item.quantity <= 0) continue;
     const def = ITEMS_CATALOG[item.itemId];
-    if (def?.category === 'medicine' && (def.staminaRestore ?? 0) > 0) return true;
+    if (def?.category === 'medicine' && (def.staminaRestore ?? 0) > 0 && state.stamina < state.maxStamina) return true;
     if (def?.category === 'food') {
       const id = item.itemId as FoodId;
       const fx = FOOD_EFFECTS[id];
@@ -1060,6 +1107,13 @@ export function cookFoodWithMethod(
 ): { state: GameState; world: WorldHistory; error?: LocalizedText } {
   const stopped = interruptedAction(state, world, rng);
   if (stopped) return stopped;
+  if (state.combat) {
+    return {
+      state,
+      world,
+      error: { zh: '战斗中无法生火烹饪', en: 'Cannot light a cooking fire during combat' },
+    };
+  }
   const recipe = COOKING_RECIPES.find((r) => r.id === recipeId);
   if (!recipe) return { state, world };
 
@@ -1321,11 +1375,12 @@ export function useSupplyItem(
 
   let nextState = state;
   if (def.category === 'spell_tome' && def.grantsSpell) {
+    const tomeErr = supplyUseError(state, item.itemId);
+    if (tomeErr) return { state, world, error: tomeErr };
     nextState = consumeItemFromState(nextState, item.itemId, 1);
-    const alreadyKnown = nextState.knownSpells.includes(def.grantsSpell);
     nextState = {
       ...nextState,
-      knownSpells: alreadyKnown ? nextState.knownSpells : [...nextState.knownSpells, def.grantsSpell],
+      knownSpells: [...nextState.knownSpells, def.grantsSpell],
       lastOutcome: {
         narrative: {
           zh: `你研读[[${def.name.zh}]]，习得了法术「${SPELLS_CATALOG[def.grantsSpell].name.zh}」。`,
@@ -1343,6 +1398,9 @@ export function useSupplyItem(
   if (def.category !== 'medicine') {
     return { state, world };
   }
+
+  const medErr = supplyUseError(state, item.itemId);
+  if (medErr) return { state, world, error: medErr };
 
   nextState = consumeItemFromState(nextState, item.itemId, 1);
   if (def.hpRestore) nextState = applyHpDelta(nextState, def.hpRestore);
@@ -1401,6 +1459,13 @@ export function repairWeaponWithWhetstone(
   if (!hasStone) return { state, error: { zh: '需要磨刀石', en: 'Need Whetstone' } };
   const target = state.inventory.find((it) => it.instanceId === weaponInstanceId);
   if (!target || ITEMS_CATALOG[target.itemId].category !== 'weapon') return { state };
+  const maxDur = target.maxDurability ?? ITEMS_CATALOG[target.itemId].maxDurability ?? 10;
+  if ((target.durability ?? 0) >= maxDur) {
+    return {
+      state,
+      error: { zh: '该武器耐久已满，无需使用磨刀石', en: 'Weapon durability is already full' },
+    };
+  }
 
   let next = consumeItemFromState(state, 'whetstone', 1);
   next = {
@@ -1445,7 +1510,7 @@ export function enhanceWeaponWithStone(
     ...next,
     inventory: next.inventory.map((it) => {
       if (it.instanceId !== weaponInstanceId) return it;
-      const maxD = it.maxDurability ?? 12;
+      const maxD = it.maxDurability ?? ITEMS_CATALOG[it.itemId].maxDurability ?? 12;
       return {
         ...it,
         enhanceLevel: (it.enhanceLevel ?? 0) + 1,
@@ -1486,6 +1551,111 @@ export function discardInventoryItem(state: GameState, instanceId: string): Game
       !nextInv.some((it) => it.instanceId === instanceId)
         ? null
         : state.equippedWeaponInstanceId,
+    hasToxicSpore:
+      target.itemId === 'toxic_spore_gland'
+        ? nextInv.some((it) => it.itemId === 'toxic_spore_gland' && it.quantity > 0)
+        : state.hasToxicSpore,
+  };
+}
+
+/**
+ * 合成/锻造消耗材料实例择优：对不可堆叠物品优先消耗「未装备 → 强化等级最低 → 剩余耐久最低 → 剩余次数最低」的实例，
+ * 防止误吞玩家主手高强化匕首或满耐久火把。
+ */
+function consumeBestCandidateInstance(state: GameState, itemId: ItemId, count = 1): GameState {
+  if (!canAct(state) || count <= 0) return state;
+  const def = ITEMS_CATALOG[itemId];
+  if (def.stackable) {
+    return consumeItemFromState(state, itemId, count);
+  }
+  const candidates = state.inventory
+    .filter((it) => it.itemId === itemId && it.quantity > 0)
+    .sort((a, b) => {
+      const eqA = a.instanceId === state.equippedWeaponInstanceId ? 1 : 0;
+      const eqB = b.instanceId === state.equippedWeaponInstanceId ? 1 : 0;
+      if (eqA !== eqB) return eqA - eqB;
+      const enhA = a.enhanceLevel ?? 0;
+      const enhB = b.enhanceLevel ?? 0;
+      if (enhA !== enhB) return enhA - enhB;
+      const durA = a.durability ?? Number.MAX_SAFE_INTEGER;
+      const durB = b.durability ?? Number.MAX_SAFE_INTEGER;
+      if (durA !== durB) return durA - durB;
+      const chgA = a.charges ?? Number.MAX_SAFE_INTEGER;
+      const chgB = b.charges ?? Number.MAX_SAFE_INTEGER;
+      return chgA - chgB;
+    });
+
+  const removeIds = new Set(candidates.slice(0, count).map((it) => it.instanceId));
+  if (removeIds.size === 0) return state;
+  const nextInv = state.inventory.filter((it) => !removeIds.has(it.instanceId));
+  return {
+    ...state,
+    inventory: nextInv,
+    equippedWeaponInstanceId:
+      state.equippedWeaponInstanceId && removeIds.has(state.equippedWeaponInstanceId)
+        ? null
+        : state.equippedWeaponInstanceId,
+    hasToxicSpore:
+      itemId === 'toxic_spore_gland'
+        ? nextInv.some((it) => it.itemId === 'toxic_spore_gland' && it.quantity > 0)
+        : state.hasToxicSpore,
+  };
+}
+
+export function attemptCraftFieldRecipe(
+  state: GameState,
+  recipeId: string,
+  rng: () => number = Math.random
+): { state: GameState; error?: LocalizedText } {
+  if (!canAct(state)) return { state };
+  if (state.combat) {
+    return {
+      state,
+      error: { zh: '战斗中无法进行野外锻造', en: 'Cannot forge equipment during combat' },
+    };
+  }
+  const recipe = FIELD_CRAFT_RECIPES.find((r) => r.id === recipeId);
+  if (!recipe) return { state };
+
+  const requiredCounts = new Map<ItemId, number>();
+  for (const ingId of recipe.ingredients) {
+    requiredCounts.set(ingId, (requiredCounts.get(ingId) ?? 0) + 1);
+  }
+  for (const [ingId, needed] of requiredCounts.entries()) {
+    if (countInventoryQuantity(state, ingId) < needed) {
+      const def = ITEMS_CATALOG[ingId];
+      return {
+        state,
+        error: {
+          zh: `锻造材料不足：需要 ${needed} 份 ${def.name.zh}`,
+          en: `Missing material: need ${needed}× ${def.name.en}`,
+        },
+      };
+    }
+  }
+
+  let next = state;
+  for (const [ingId, needed] of requiredCounts.entries()) {
+    next = consumeBestCandidateInstance(next, ingId, needed);
+  }
+  const granted = grantItemToState(next, recipe.result, 1, rng);
+  next = granted.state;
+  const outDef = ITEMS_CATALOG[granted.grantedIds[0]];
+
+  return {
+    state: {
+      ...next,
+      lastOutcome: {
+        narrative: {
+          zh: `你将材料锻合，制成了[[${outDef.name.zh}]]。`,
+          en: `Crafted [[${outDef.name.en}]].`,
+        },
+        badges: [{ kind: 'item', label: { zh: `+${outDef.name.zh}`, en: `+${outDef.name.en}` }, tone: 'positive' }],
+        worldRemembered: false,
+        wasDamage: false,
+        turnStamp: next.turn + 1,
+      },
+    },
   };
 }
 
@@ -1494,33 +1664,7 @@ export function craftFieldRecipe(
   recipeId: string,
   rng: () => number = Math.random
 ): GameState {
-  if (!canAct(state)) return state;
-  const recipe = FIELD_CRAFT_RECIPES.find((r) => r.id === recipeId);
-  if (!recipe) return state;
-  const [ingA, ingB] = recipe.ingredients;
-  const hasA = state.inventory.some((it) => it.itemId === ingA && it.quantity > 0);
-  const hasB = state.inventory.some((it) => it.itemId === ingB && it.quantity > 0);
-  if (!hasA || !hasB) return state;
-
-  let next = consumeItemFromState(state, ingA, 1);
-  next = consumeItemFromState(next, ingB, 1);
-  const granted = grantItemToState(next, recipe.result, 1, rng);
-  next = granted.state;
-  const outDef = ITEMS_CATALOG[granted.grantedIds[0]];
-
-  return {
-    ...next,
-    lastOutcome: {
-      narrative: {
-        zh: `你将材料锻合，制成了[[${outDef.name.zh}]]。`,
-        en: `Crafted [[${outDef.name.en}]].`,
-      },
-      badges: [{ kind: 'item', label: { zh: `+${outDef.name.zh}`, en: `+${outDef.name.en}` }, tone: 'positive' }],
-      worldRemembered: false,
-      wasDamage: false,
-      turnStamp: next.turn + 1,
-    },
-  };
+  return attemptCraftFieldRecipe(state, recipeId, rng).state;
 }
 
 /**
@@ -3100,4 +3244,4 @@ export function persistRunAndWorldAsync(
   return commitRunAndWorldAsync(state, world, options);
 }
 
-export { getEquippedWeapon, loadWorldHistory };
+export { getEquippedWeapon, hasActiveToxicSpore, loadWorldHistory };

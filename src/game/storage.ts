@@ -698,6 +698,9 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
     ? state.lastHighlightedFlag : null;
   const restored = {
     ...state, worldMemory, lastHighlightedFlag,
+    hasToxicSpore:
+      Boolean(state.hasToxicSpore) ||
+      state.inventory.some(item => item.itemId === 'toxic_spore_gland' && item.quantity > 0),
     flowerLanguage: { ...state.flowerLanguage, usedFlowersThisRun },
   };
   if (restored.lastOutcome?.worldRemembered &&

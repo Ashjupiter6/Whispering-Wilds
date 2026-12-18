@@ -12,6 +12,7 @@ export interface SpellDefinition {
   healStamina?: number;
   freezeTurns?: number;
   usableInCombat: boolean;
+  /** 是否可在非战斗探索事件或环境微操中调用（无独立野外自由施法面板） */
   usableOutOfCombat: boolean;
   maxSanityRequirement?: number;
 }

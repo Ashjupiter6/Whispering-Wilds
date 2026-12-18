@@ -3,6 +3,7 @@ import { getWeaponAtkBonus } from '../game/combat.ts';
 import { COMBAT_CONFIG, RESOURCE_CONFIG, STATUS_CONFIG } from '../game/config.ts';
 import { FLOWERS_CATALOG } from '../game/data/flowers.ts';
 import { COOKING_RECIPES, FIELD_CRAFT_RECIPES, ITEMS_CATALOG } from '../game/data/items.ts';
+import { supplyUseError } from '../game/engine.ts';
 import type { FlowerId, GameState, Language } from '../game/types.ts';
 
 interface InventoryTabProps {
@@ -38,6 +39,7 @@ export function InventoryTab({
 
   const hasWhetstone = state.inventory.some((it) => it.itemId === 'whetstone' && it.quantity > 0);
   const hasEnhanceStone = state.inventory.some((it) => it.itemId === 'enhance_stone' && it.quantity > 0);
+  const inCombat = state.combat !== null;
   const hasFireDurability = state.inventory.some(
     (it) =>
       (it.itemId === 'pine_torch' || it.itemId === 'ember_blade') &&
@@ -217,6 +219,14 @@ export function InventoryTab({
                           ? '食用'
                           : 'Eat'}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => onDiscardItem(item.instanceId)}
+                      className="rounded-[2px] border border-[#241911]/15 bg-[#efe4ca] p-1.5 text-[#65503e] hover:text-[#8f2424]"
+                      title={lang === 'zh' ? '丢弃' : 'Discard'}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               );
@@ -266,18 +276,28 @@ export function InventoryTab({
                     </div>
                     <p className="mt-1 text-xs text-[#4b392a]">{def.description[lang]}</p>
                   </div>
-                  <button
-                    type="button"
-                    disabled={alreadyUsed}
-                    onClick={() => onUseItem(item.instanceId)}
-                    className={`min-h-[34px] shrink-0 rounded-[3px] px-3 py-1 font-ledger text-xs font-semibold ${
-                      alreadyUsed
-                        ? 'cursor-not-allowed bg-[#dfd4e3] text-[#65503e]'
-                        : 'bg-[#5c3a72] text-[#fdf8ec] hover:bg-[#492c5c]'
-                    }`}
-                  >
-                    {alreadyUsed ? (lang === 'zh' ? '本局已用' : 'Used') : lang === 'zh' ? '使用花卉' : 'Use'}
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={alreadyUsed}
+                      onClick={() => onUseItem(item.instanceId)}
+                      className={`min-h-[34px] shrink-0 rounded-[3px] px-3 py-1 font-ledger text-xs font-semibold ${
+                        alreadyUsed
+                          ? 'cursor-not-allowed bg-[#dfd4e3] text-[#65503e]'
+                          : 'bg-[#5c3a72] text-[#fdf8ec] hover:bg-[#492c5c]'
+                      }`}
+                    >
+                      {alreadyUsed ? (lang === 'zh' ? '本局已用' : 'Used') : lang === 'zh' ? '使用花卉' : 'Use'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDiscardItem(item.instanceId)}
+                      className="rounded-[2px] border border-[#6d3a7c]/25 bg-[#ebdcf0] p-1.5 text-[#65503e] hover:text-[#8f2424]"
+                      title={lang === 'zh' ? '丢弃' : 'Discard'}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -296,6 +316,8 @@ export function InventoryTab({
             {others.map((item) => {
               const def = ITEMS_CATALOG[item.itemId];
               const canUse = def.category === 'medicine' || def.category === 'spell_tome';
+              const useErr = canUse ? supplyUseError(state, item.itemId) : undefined;
+              const useBlocked = Boolean(useErr);
               return (
                 <div
                   key={item.instanceId}
@@ -320,21 +342,36 @@ export function InventoryTab({
                     </div>
                     <p className="mt-1 text-xs text-[#4f3d2e]">{def.description[lang]}</p>
                   </div>
-                  {canUse ? (
-                    <button
-                      type="button"
-                      onClick={() => onUseItem(item.instanceId)}
-                      className="min-h-[34px] shrink-0 rounded-[3px] bg-[#241911] px-3 py-1 font-ledger text-xs font-semibold text-[#f4ead2] hover:bg-[#3a281c]"
-                    >
-                      {def.category === 'spell_tome'
-                        ? lang === 'zh'
-                          ? '研读'
-                          : 'Learn'
-                        : lang === 'zh'
-                          ? '使用'
-                          : 'Use'}
-                    </button>
-                  ) : (
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {canUse && (
+                      <button
+                        type="button"
+                        disabled={useBlocked}
+                        title={useErr?.[lang]}
+                        onClick={() => onUseItem(item.instanceId)}
+                        className={`min-h-[34px] shrink-0 rounded-[3px] px-3 py-1 font-ledger text-xs font-semibold ${
+                          useBlocked
+                            ? 'cursor-not-allowed bg-[#e5d8b8] text-[#65503e]'
+                            : 'bg-[#241911] text-[#f4ead2] hover:bg-[#3a281c]'
+                        }`}
+                      >
+                        {def.category === 'spell_tome'
+                          ? useBlocked
+                            ? lang === 'zh'
+                              ? '已掌握'
+                              : 'Known'
+                            : lang === 'zh'
+                              ? '研读'
+                              : 'Learn'
+                          : useBlocked
+                            ? lang === 'zh'
+                              ? '无需使用'
+                              : 'No Effect'
+                            : lang === 'zh'
+                              ? '使用'
+                              : 'Use'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onDiscardItem(item.instanceId)}
@@ -343,7 +380,7 @@ export function InventoryTab({
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
-                  )}
+                  </div>
                 </div>
               );
             })}
@@ -353,17 +390,24 @@ export function InventoryTab({
 
       {/* 5. 统一烹饪系统 */}
       <section>
-        <h2 className="mb-2 flex items-center gap-1.5 border-b border-[#241911]/12 pb-1.5 font-display text-sm font-bold text-[#241911]">
-          <Flame className="h-4 w-4 text-[#a85412]" />
-          <span>{lang === 'zh' ? '营火烹饪（火把耐久 或 50体力）' : 'Field Cooking (Torch Dur or 50 Stamina)'}</span>
-        </h2>
+        <div className="mb-2 flex items-center justify-between border-b border-[#241911]/12 pb-1.5">
+          <h2 className="flex items-center gap-1.5 font-display text-sm font-bold text-[#241911]">
+            <Flame className="h-4 w-4 text-[#a85412]" />
+            <span>{lang === 'zh' ? '营火烹饪（火把耐久 或 50体力）' : 'Field Cooking (Torch Dur or 50 Stamina)'}</span>
+          </h2>
+          {inCombat && (
+            <span className="font-ledger text-[11px] font-semibold text-[#8f2424]">
+              {lang === 'zh' ? '战斗中不可生火' : 'Locked in combat'}
+            </span>
+          )}
+        </div>
         <div className="flex flex-col gap-2">
           {COOKING_RECIPES.map((recipe) => {
             const hasRaw = state.inventory.some((it) => it.itemId === recipe.inputFood && it.quantity > 0);
             const inDef = ITEMS_CATALOG[recipe.inputFood];
             const outDef = ITEMS_CATALOG[recipe.outputFood];
-            const canStaminaCook = hasRaw && state.stamina >= STATUS_CONFIG.cookStaminaCost;
-            const canTorchCook = hasRaw && hasFireDurability;
+            const canStaminaCook = !inCombat && hasRaw && state.stamina >= STATUS_CONFIG.cookStaminaCost;
+            const canTorchCook = !inCombat && hasRaw && hasFireDurability;
 
             return (
               <div
@@ -410,16 +454,23 @@ export function InventoryTab({
 
       {/* 6. 野外锻造 */}
       <section>
-        <h2 className="mb-2 flex items-center gap-1.5 border-b border-[#241911]/12 pb-1.5 font-display text-sm font-bold text-[#241911]">
-          <Hammer className="h-4 w-4 text-[#241911]" />
-          <span>{lang === 'zh' ? '野外锻造' : 'Field Forging'}</span>
-        </h2>
+        <div className="mb-2 flex items-center justify-between border-b border-[#241911]/12 pb-1.5">
+          <h2 className="flex items-center gap-1.5 font-display text-sm font-bold text-[#241911]">
+            <Hammer className="h-4 w-4 text-[#241911]" />
+            <span>{lang === 'zh' ? '野外锻造' : 'Field Forging'}</span>
+          </h2>
+          {inCombat && (
+            <span className="font-ledger text-[11px] font-semibold text-[#8f2424]">
+              {lang === 'zh' ? '战斗中不可锻造' : 'Locked in combat'}
+            </span>
+          )}
+        </div>
         <div className="flex flex-col gap-2">
           {FIELD_CRAFT_RECIPES.map((recipe) => {
             const [a, b] = recipe.ingredients;
             const hasA = state.inventory.some((it) => it.itemId === a && it.quantity > 0);
             const hasB = state.inventory.some((it) => it.itemId === b && it.quantity > 0);
-            const canCraft = hasA && hasB;
+            const canCraft = !inCombat && hasA && hasB;
             return (
               <div
                 key={recipe.id}

@@ -1,10 +1,11 @@
-import { BookOpen, Flame, Flower2, History, Shield, Skull, Sprout, Sword, Users } from 'lucide-react';
+import { BookOpen, Flame, Flower2, History, Shield, Skull, Sparkles, Sprout, Sword, Users } from 'lucide-react';
 import { computePhysicalDamagePreview, getEquippedWeapon, getSatietyMultiplier } from '../game/combat.ts';
 import { BLESSING_CURSE_CATALOG, STATUS_CONFIG } from '../game/config.ts';
 import { FLOWER_LANGUAGES_META } from '../game/data/flowers.ts';
 import { ITEMS_CATALOG } from '../game/data/items.ts';
 import { MAP_NODES } from '../game/data/map.ts';
 import { FACTION_LABELS, NPCS_CATALOG, RACE_LABELS } from '../game/data/npcs.ts';
+import { SPELLS_CATALOG } from '../game/data/spells.ts';
 import {
   buildCrossRunRelationSummary,
   type CrossRunRelationEntry,
@@ -116,6 +117,51 @@ export function CharacterTab({
           <p className="text-xs italic text-[#65503e]">
             {lang === 'zh' ? '当前独自前行。招募同行者可稳定理智并获得专属能力。' : 'Traveling solo.'}
           </p>
+        )}
+      </section>
+
+      {/* 2.5 已掌握法术 */}
+      <section>
+        <h2 className="mb-2 flex items-center gap-1.5 border-b border-[#241911]/12 pb-1.5 font-display text-sm font-bold text-[#241911]">
+          <Sparkles className="h-4 w-4 text-[#2d5a7b]" />
+          <span>{lang === 'zh' ? '已掌握法术（战斗施放或匹配事件调用）' : 'Known Spells (Combat & Event Casting)'}</span>
+        </h2>
+        {state.knownSpells.length === 0 ? (
+          <p className="text-xs italic text-[#65503e]">
+            {lang === 'zh'
+              ? '当前尚未习得任何法术。研读法术卷轴或在特定遗迹中可领悟秘术。'
+              : 'No spells learned yet. Study spell tomes or uncover ancient insights.'}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {state.knownSpells.map((spellId) => {
+              const spell = SPELLS_CATALOG[spellId];
+              const sanitySign = spell.sanityDeltaOnCast >= 0 ? `+${spell.sanityDeltaOnCast}` : `${spell.sanityDeltaOnCast}`;
+              return (
+                <div
+                  key={spellId}
+                  className="rounded-[4px] border border-[#2d5a7b]/25 bg-[#eef3f6] p-2.5 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1 font-semibold text-[#1d3f57]">
+                    <span>{spell.name[lang]}</span>
+                    <span className="font-ledger text-[10.5px]">
+                      {lang === 'zh'
+                        ? `战时 ${spell.manaCost} 法力 · 理智 ${sanitySign}`
+                        : `${spell.manaCost} MP · Sanity ${sanitySign}`}
+                    </span>
+                  </div>
+                  {spell.maxSanityRequirement !== undefined && (
+                    <div className="mt-1 inline-block rounded-[2px] bg-[#5c3a72]/12 px-1.5 py-0.5 font-ledger text-[10px] font-semibold text-[#4b2c5e]">
+                      {lang === 'zh'
+                        ? `限制: 需理智 < ${spell.maxSanityRequirement}`
+                        : `Restriction: Sanity < ${spell.maxSanityRequirement}`}
+                    </div>
+                  )}
+                  <p className="mt-1 text-[11px] leading-snug text-[#3d4d59]">{spell.description[lang]}</p>
+                </div>
+              );
+            })}
+          </div>
         )}
       </section>
 

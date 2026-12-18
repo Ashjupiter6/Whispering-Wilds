@@ -71,6 +71,16 @@ export function hasActiveSugarcaneBonus(state: GameState): boolean {
   });
 }
 
+/**
+ * 判断剧毒孢子能力是否生效（兼容直接布尔标记与跨代遗体继承的遗物实例）
+ */
+export function hasActiveToxicSpore(state: GameState): boolean {
+  return (
+    state.hasToxicSpore ||
+    state.inventory.some((item) => item.itemId === 'toxic_spore_gland' && item.quantity > 0)
+  );
+}
+
 export interface AttackDamagePreview {
   canAttack: boolean;
   disabledReason?: LocalizedText;
@@ -488,7 +498,7 @@ export function executeCombatPhysicalAttack(
   }
 
   // 4. 剧毒孢子附毒
-  if (nextState.hasToxicSpore && nextCombat.enemyHp > 0) {
+  if (hasActiveToxicSpore(nextState) && nextCombat.enemyHp > 0) {
     nextCombat.enemyPoisonTurns = Math.max(nextCombat.enemyPoisonTurns, 3);
     nextCombat.logs.push({
       zh: '【剧毒孢子】附着伤口，敌人陷入中毒状态！',
