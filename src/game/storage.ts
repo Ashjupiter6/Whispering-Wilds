@@ -707,11 +707,25 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
   });
   const lastHighlightedFlag = worldMemory.some(entry => entry.flag === state.lastHighlightedFlag)
     ? state.lastHighlightedFlag : null;
+  const hasCursedBlade = state.inventory.some(
+    (item) => item.itemId === 'cursed_blade' && item.quantity > 0
+  );
+  const cursedBladeRewarded = Boolean(state.growth.cursedBlade.rewarded) || hasCursedBlade;
+  const cursedBladeCapApplied = Boolean(state.cursedBladeCapApplied) || cursedBladeRewarded;
+  const hasToxicSpore =
+    Boolean(state.hasToxicSpore) ||
+    state.inventory.some((item) => item.itemId === 'toxic_spore_gland' && item.quantity > 0);
+  const talkingMushroomRewarded =
+    Boolean(state.growth.talkingMushroom.rewarded) || hasToxicSpore;
   const restored = {
     ...state, worldMemory, lastHighlightedFlag,
-    hasToxicSpore:
-      Boolean(state.hasToxicSpore) ||
-      state.inventory.some(item => item.itemId === 'toxic_spore_gland' && item.quantity > 0),
+    hasToxicSpore,
+    cursedBladeCapApplied,
+    growth: {
+      ...state.growth,
+      talkingMushroom: { ...state.growth.talkingMushroom, rewarded: talkingMushroomRewarded },
+      cursedBlade: { ...state.growth.cursedBlade, rewarded: cursedBladeRewarded },
+    },
     flowerLanguage: { ...state.flowerLanguage, usedFlowersThisRun },
   };
   if (restored.lastOutcome?.worldRemembered &&

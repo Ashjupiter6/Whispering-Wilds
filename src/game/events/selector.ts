@@ -1,5 +1,6 @@
 import { NEW_EVENT_SELECTION_CONFIG, RESOURCE_CONFIG, WILDS_CALL_CONFIG } from '../config.ts';
 import { MAP_NODES } from '../data/map.ts';
+import { NPCS_CATALOG } from '../data/npcs.ts';
 import { isEventClosedForTrigger, uniqueEventClosed } from '../eventProgress.ts';
 import { computeLegacyEventWeight, evaluateEventEligibility } from './conditions.ts';
 import { GAME_EVENTS, GAME_EVENTS_MAP } from './registry.ts';
@@ -154,7 +155,7 @@ export function selectNextEvent(
     }
   }
 
-  // 2. 延迟触发事件到期（跳过并清理已关闭的一次性延迟事件，避免极端情况下重复触发）
+  // 2. 延迟触发事件到期（补齐唯一 NPC 存活、forbidSlainUniqueNpcIds 与事件 condition 校验）
   while (true) {
     const dueDelayed = nextState.delayedEvents.find((d) => d.remainingActions <= 0);
     if (!dueDelayed) break;
@@ -163,9 +164,21 @@ export function selectNextEvent(
       delayedEvents: nextState.delayedEvents.filter((d) => d.id !== dueDelayed.id),
     };
     const delayedEv = eventMap[dueDelayed.eventId];
-    if (delayedEv && !isEventClosedForTrigger(nextState, world, delayedEv, nodeId)) {
-      return { eventId: dueDelayed.eventId, state: nextState };
+    if (!delayedEv || isEventClosedForTrigger(nextState, world, delayedEv, nodeId)) {
+      continue;
     }
+    const isUniqueNpcSlain = (id: string) =>
+      world.slainUniqueNpcIds.includes(id) || nextState.slainNpcIdsThisRun.includes(id);
+    if (delayedEv.npcId && NPCS_CATALOG[delayedEv.npcId]?.isUnique && isUniqueNpcSlain(delayedEv.npcId)) {
+      continue;
+    }
+    if (delayedEv.trigger?.forbidSlainUniqueNpcIds?.some((id) => isUniqueNpcSlain(id))) {
+      continue;
+    }
+    if (delayedEv.condition && !delayedEv.condition(nextState, world)) {
+      continue;
+    }
+    return { eventId: dueDelayed.eventId, state: nextState };
   }
 
   // 3. 跨周目未知遗体事件（排除已搜刮或已被单件转移清空的遗体）

@@ -414,6 +414,23 @@ export const V030_COMBAT_EVENTS: GameEvent[] = [
           factionReputationDelta: { faction: 'darkkin_court', delta: REPUTATION_DELTA_TIERS.small },
         },
       },
+      {
+        id: 'v3_cmb_darkkin_shadow_password_rep',
+        label: { zh: '【规避·暗裔共鸣】用低语庭暗语回应它的影子', en: '[Evade] Speak the Darkkin Court passphrase into your shadow' },
+        hint: { zh: '需理智 <= 40 或 暗裔声誉 >= 10 · 免战并 +暗裔声誉 +3', en: 'Sanity <= 40 or Darkkin Rep >= 10 · Peaceful pass, Darkkin +3' },
+        condition: {
+          minSanity: 41,
+          minFactionReputation: { faction: 'darkkin_court', value: 10 },
+          hiddenIfUnmet: true,
+        },
+        effect: {
+          narrative: {
+            zh: '刺尖停在离你咽喉半寸之处。刺客听出那串混乱却纯正的低语音节，沉默收刃退回石柱后方。',
+            en: 'Steel freezes an inch from your throat. Recognizing the twisted syllables, the assassin sheaths its blade.',
+          },
+          factionReputationDelta: { faction: 'darkkin_court', delta: REPUTATION_DELTA_TIERS.small },
+        },
+      },
     ],
   },
 

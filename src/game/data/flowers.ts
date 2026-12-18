@@ -95,8 +95,8 @@ export const FLOWERS_CATALOG: Record<FlowerId, FlowerDefinition> = {
     languageId: 'shadow_meld',
     languageName: { zh: '融入暗影', en: 'Shadow Meld' },
     languageDesc: {
-      zh: '独自行动时不消耗生命以外的状态资源；提高暗裔 NPC 遭遇率；与其他所有种族交恶。',
-      en: 'When acting solo, spend no resources other than HP; more Darkkin encounters; hostile to all other races.',
+      zh: '独自行动时不消耗体力与日常饱食、每场战斗首次施法免法力（扎营休整饱食与事件法力除外）；提高暗裔 NPC 遭遇率；与其他所有种族交恶。',
+      en: 'When acting solo, skip stamina and routine satiety costs and waive mana on your first combat spell each battle (camp rest satiety and event mana excluded); more Darkkin encounters; hostile to all other races.',
     },
   },
 };
@@ -149,7 +149,10 @@ export const FLOWER_LANGUAGES_META: Record<FlowerLanguageId, FlowerLanguageMeta>
     id: 'shadow_meld',
     category: 'event',
     name: { zh: '融入暗影', en: 'Shadow Meld' },
-    description: { zh: '【事件花语】独自行动时不消耗生命以外的状态资源；提高暗裔遭遇；与其余种族交恶。', en: '[Event] Solo actions cost only HP; higher Darkkin odds; hostile to other races.' },
+    description: {
+      zh: '【事件花语】独行行动免体力与日常饱食，每场战斗首施免法力（休整饱食与事件法力除外）；提高暗裔遭遇；与其余种族交恶。',
+      en: '[Event] Solo actions waive stamina/routine satiety and first combat spell mana per fight (rest satiety & event mana excluded); higher Darkkin odds; hostile to other races.',
+    },
     kind: 'permanent',
   },
 };
