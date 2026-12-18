@@ -42,14 +42,16 @@ export function getSatietyMultiplier(satiety: number): {
   };
 }
 
+export function isUsableWeapon(item: InventoryItem): boolean {
+  return ITEMS_CATALOG[item.itemId]?.category === 'weapon' && item.quantity > 0 &&
+    (item.durability === undefined || item.durability > 0);
+}
+
 export function getEquippedWeapon(state: GameState): InventoryItem | null {
   if (!state.equippedWeaponInstanceId) return null;
-  const found = state.inventory.find(
-    (item) => item.instanceId === state.equippedWeaponInstanceId && item.quantity > 0
-  );
-  if (!found) return null;
-  if (found.durability !== undefined && found.durability <= 0) return null;
-  return found;
+  return state.inventory.find(
+    (item) => item.instanceId === state.equippedWeaponInstanceId && isUsableWeapon(item)
+  ) ?? null;
 }
 
 export function getWeaponAtkBonus(weapon: InventoryItem | null): number {
@@ -160,7 +162,11 @@ export function getEffectiveCombatSpellManaCost(
   state: GameState,
   spell: SpellDefinition
 ): number {
-  if (isSoloShadowMeld(state) && !state.combat?.shadowMeldFreeSpellUsed) {
+  const combat = state.combat;
+  // Batch 1/2 已免蓝的存档可能没有 hasCastSpell，仍须视为本场已施法。
+  if (combat && isSoloShadowMeld(state) &&
+      (combat.hasCastSpell === undefined || combat.hasCastSpell === false) &&
+      (combat.shadowMeldFreeSpellUsed === undefined || combat.shadowMeldFreeSpellUsed === false)) {
     return 0;
   }
   return spell.manaCost;
@@ -250,6 +256,8 @@ export function createCombatState(enemyId: string, state: GameState): {
     immuneAllDamageThisCombat: immune,
     demonFlowerApplied: hasSlaughter,
     escapeAllowed: enemy.escapeAllowed,
+    hasCastSpell: false,
+    shadowMeldFreeSpellUsed: false,
     logs,
   };
 
@@ -390,7 +398,7 @@ function finalizeCombatVictory(
   world: WorldHistory,
   combat: CombatState,
   callbacks: CombatTurnCallbacks,
-  options?: { usedWeaponItemId?: ItemId }
+  killingWeaponId?: ItemId
 ): { state: GameState; world: WorldHistory; summaryNarrative: LocalizedText } {
   const enemy = ENEMIES_CATALOG[combat.enemyId];
   let nextState = state;
@@ -417,9 +425,8 @@ function finalizeCombatVictory(
     droppedNamesEn.push(def.name.en);
   }
 
-  // 咒刃击杀恢复理智（兼容末点耐久击杀后武器已归零卸下的场景）
-  const killWeaponItemId = options?.usedWeaponItemId ?? getEquippedWeapon(nextState)?.itemId;
-  if (killWeaponItemId === 'cursed_blade') {
+  // 只奖励主攻击致死。此时武器可能已损坏，战利品也可能已自动装备。
+  if (killingWeaponId === 'cursed_blade') {
     nextState = callbacks.applySanityChange(nextState, STATUS_CONFIG.cursedBladeKillSanityGain);
   }
 
@@ -467,7 +474,6 @@ export function executeCombatPhysicalAttack(
   let nextState = state;
   const nextCombat: CombatState = { ...state.combat, logs: [...state.combat.logs] };
   const weapon = getEquippedWeapon(nextState);
-  const usedWeaponItemId = weapon?.itemId;
 
   // 1. 攻击资源消耗：咒刃攻击不消耗体力和饱食度；独自融入暗影不消耗体力/饱食
   if (preview.rawStaminaCost > 0) {
@@ -482,6 +488,7 @@ export function executeCombatPhysicalAttack(
 
   // 2. 主武器攻击结算 + 消耗武器耐久与使用次数
   nextCombat.enemyHp = Math.max(0, nextCombat.enemyHp - preview.finalDamage);
+  const killingWeaponId = nextCombat.enemyHp === 0 ? weapon?.itemId : undefined;
   nextCombat.logs.push({
     zh: weapon
       ? `你以【${ITEMS_CATALOG[weapon.itemId].name.zh}】发动攻击（(${preview.baseCombat}+${preview.weaponAtk})×${preview.buffMultiplier.toFixed(2)}×${preview.satietyMultiplier.toFixed(2)}），造成 ${preview.finalDamage} 点伤害！`
@@ -547,7 +554,7 @@ export function executeCombatPhysicalAttack(
 
   // 检查是否获胜
   if (nextCombat.enemyHp <= 0) {
-    const won = finalizeCombatVictory(nextState, world, nextCombat, callbacks, { usedWeaponItemId });
+    const won = finalizeCombatVictory(nextState, world, nextCombat, callbacks, killingWeaponId);
     return { state: won.state, world: won.world, victoryNarrative: won.summaryNarrative };
   }
 
@@ -580,15 +587,15 @@ export function executeCombatSpell(
 
   let nextState = state;
   const nextCombat: CombatState = { ...state.combat, logs: [...state.combat.logs] };
-  const usedShadowMeldFreeSpell =
-    isSoloShadowMeld(nextState) && !nextCombat.shadowMeldFreeSpellUsed;
   const manaCost = getEffectiveCombatSpellManaCost(nextState, spell);
+  // 校验已通过。付费施法同样用掉首次机会，普通攻击不改动此标记。
+  nextCombat.hasCastSpell = true;
 
   // 消耗法力（独自融入暗影每场战斗首次施法免蓝；后续恢复正常法力消耗）
   if (manaCost > 0) {
     nextState = { ...nextState, mana: Math.max(0, nextState.mana - manaCost) };
   }
-  if (usedShadowMeldFreeSpell) {
+  if (manaCost < spell.manaCost) {
     nextCombat.shadowMeldFreeSpellUsed = true;
     nextCombat.logs.push({
       zh: '【融入暗影】免除了本场战斗首次施法的法力消耗。',

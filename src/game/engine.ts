@@ -22,6 +22,7 @@ import {
   executeCombatSpell,
   getEquippedWeapon,
   hasActiveToxicSpore,
+  isUsableWeapon,
   type CombatTurnCallbacks,
 } from './combat.ts';
 import { GAME_EVENTS_MAP } from './data/events.ts';
@@ -125,7 +126,7 @@ export function createInventoryItem(
 
 /** 将一个独立实例放入背包，沿用自动装备与咒刃限制，不重建实例或触发新食物替换。 */
 function receiveInstance(state: GameState, item: InventoryItem): GameState {
-  const autoEquip = ITEMS_CATALOG[item.itemId].category === 'weapon' && state.equippedWeaponInstanceId === null;
+  const autoEquip = isUsableWeapon(item) && state.equippedWeaponInstanceId === null;
   const next = {
     ...state,
     inventory: [...state.inventory, item],
@@ -834,11 +835,14 @@ function applySingleFoodEffect(
 
   if (!fx.restoreAllToFull) {
     if (fx.sanityToFull) {
+      // 烟草本身不治疗既有烟瘾，即使使用前理智已满。医师只阻止下方新增或刷新烟瘾。
+      const fromTobacco = foodId === 'tobacco';
       const sanDiff = nextState.maxSanity - nextState.sanity;
-      nextState =
-        sanDiff > 0
-          ? applySanityDelta(nextState, sanDiff)
-          : clearNicotineIfFullSanity(nextState);
+      if (sanDiff > 0) {
+        nextState = applySanityDelta(nextState, sanDiff, { fromTobacco });
+      } else if (!fromTobacco) {
+        nextState = clearNicotineIfFullSanity(nextState);
+      }
     } else if (fx.sanityDelta) {
       nextState = applySanityDelta(nextState, fx.sanityDelta);
     }
@@ -953,8 +957,8 @@ function applySingleFoodEffect(
   if (fx.grantNicotine) {
     if (nextState.companion?.ability === 'prevent_nicotine') {
       notes.push({
-        zh: `医师【${nextState.companion.name.zh}】及时施针调理，你使用烟草并未染上烟瘾。`,
-        en: `Physician [${nextState.companion.name.en}] prevented Nicotine Addiction.`,
+        zh: `医师【${nextState.companion.name.zh}】阻止了新增烟瘾。${nextState.statuses.nicotineAddiction ? '原有烟瘾仍在，戒断倒计时不变。' : ''}`,
+        en: `Physician [${nextState.companion.name.en}] prevented new Nicotine Addiction.${nextState.statuses.nicotineAddiction ? ' Your existing addiction and countdown are unchanged.' : ''}`,
       });
     } else {
       nextState = {
@@ -1172,6 +1176,7 @@ export function cookFoodWithMethod(
   }
 
   let nextState = state;
+  let fireName: LocalizedText | undefined;
   if (method === 'torch') {
     const fireItem = pickFireSourceInstance(
       nextState.inventory,
@@ -1185,6 +1190,7 @@ export function cookFoodWithMethod(
         error: { zh: '没有耐久足够的松脂火把或火源', en: 'No torch/fire source with durability' },
       };
     }
+    fireName = ITEMS_CATALOG[fireItem.itemId].name;
     const nextFireDur = Math.max(0, (fireItem.durability ?? 1) - STATUS_CONFIG.cookTorchDurabilityCost);
     nextState = {
       ...nextState,
@@ -1223,8 +1229,8 @@ export function cookFoodWithMethod(
     ...nextState,
     lastOutcome: {
       narrative: {
-        zh: `你${method === 'torch' ? '点燃松脂火把' : '费力钻木生火'}烹制出了[[${outDef.name.zh}]]。`,
-        en: `You cooked [[${outDef.name.en}]] using ${method === 'torch' ? 'torch durability' : '50 Stamina'}.`,
+        zh: `你${fireName ? `用[[${fireName.zh}]]生火` : '费力钻木生火'}烹制出了[[${outDef.name.zh}]]。`,
+        en: `You cooked [[${outDef.name.en}]] using ${fireName ? `[[${fireName.en}]]` : `${STATUS_CONFIG.cookStaminaCost} Stamina`}.`,
       },
       badges: [
         { kind: 'item', label: { zh: `+${outDef.name.zh}`, en: `+${outDef.name.en}` }, tone: 'positive' },
@@ -1498,7 +1504,7 @@ export function useSupplyItem(
 export function equipWeapon(state: GameState, instanceId: string): GameState {
   if (!canAct(state)) return state;
   const found = state.inventory.find((it) => it.instanceId === instanceId);
-  if (!found || ITEMS_CATALOG[found.itemId].category !== 'weapon') return state;
+  if (!found || !isUsableWeapon(found)) return state;
   return { ...state, equippedWeaponInstanceId: instanceId };
 }
 

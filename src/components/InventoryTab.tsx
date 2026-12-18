@@ -1,9 +1,9 @@
 import { Flame, Flower2, Hammer, Package, Shield, Sparkles, Sword, Trash2, Utensils, Wrench } from 'lucide-react';
-import { getWeaponAtkBonus } from '../game/combat.ts';
+import { getWeaponAtkBonus, isUsableWeapon } from '../game/combat.ts';
 import { COMBAT_CONFIG, RESOURCE_CONFIG, STATUS_CONFIG } from '../game/config.ts';
 import { FLOWERS_CATALOG } from '../game/data/flowers.ts';
 import { COOKING_RECIPES, FIELD_CRAFT_RECIPES, ITEMS_CATALOG } from '../game/data/items.ts';
-import { supplyUseError } from '../game/engine.ts';
+import { pickFireSourceInstance, supplyUseError } from '../game/engine.ts';
 import type { FlowerId, GameState, Language } from '../game/types.ts';
 
 interface InventoryTabProps {
@@ -40,10 +40,8 @@ export function InventoryTab({
   const hasWhetstone = state.inventory.some((it) => it.itemId === 'whetstone' && it.quantity > 0);
   const hasEnhanceStone = state.inventory.some((it) => it.itemId === 'enhance_stone' && it.quantity > 0);
   const inCombat = state.combat !== null;
-  const hasFireDurability = state.inventory.some(
-    (it) =>
-      (it.itemId === 'pine_torch' || it.itemId === 'ember_blade') &&
-      (it.durability ?? 0) >= STATUS_CONFIG.cookTorchDurabilityCost
+  const fireSource = pickFireSourceInstance(
+    state.inventory, STATUS_CONFIG.cookTorchDurabilityCost, state.equippedWeaponInstanceId
   );
 
   return (
@@ -64,10 +62,12 @@ export function InventoryTab({
           <div className="flex flex-col gap-2">
             {weapons.map((item) => {
               const def = ITEMS_CATALOG[item.itemId];
-              const isEquipped = state.equippedWeaponInstanceId === item.instanceId;
+              const usable = isUsableWeapon(item);
+              const isEquipped = usable && state.equippedWeaponInstanceId === item.instanceId;
+              const broken = item.durability !== undefined && item.durability <= 0;
               const totalAtk = getWeaponAtkBonus(item);
-              const canEnhance = hasEnhanceStone && (item.enhanceLevel ?? 0) < COMBAT_CONFIG.enhanceMaxLevel;
-              const canRepair = hasWhetstone && (item.durability ?? 0) < (item.maxDurability ?? 1);
+              const canEnhance = item.quantity > 0 && hasEnhanceStone && (item.enhanceLevel ?? 0) < COMBAT_CONFIG.enhanceMaxLevel;
+              const canRepair = item.quantity > 0 && hasWhetstone && (item.durability ?? 0) < (item.maxDurability ?? 1);
               return (
                 <div
                   key={item.instanceId}
@@ -89,17 +89,26 @@ export function InventoryTab({
                           ? `耐久 ${item.durability ?? 0}/${item.maxDurability ?? 0} · 已用 ${item.uses ?? 0} 次`
                           : `Dur ${item.durability ?? 0}/${item.maxDurability ?? 0} · Uses ${item.uses ?? 0}`}
                       </span>
+                      {!usable && (
+                        <span className="text-xs font-semibold text-[#8f2424]">
+                          {broken
+                            ? lang === 'zh' ? '已损坏，修复后可装备' : 'Broken. Repair before equipping.'
+                            : lang === 'zh' ? '无可用数量' : 'None available'}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
-                        disabled={isEquipped}
+                        disabled={isEquipped || !usable}
                         onClick={() => onEquipWeapon(item.instanceId)}
                         className={`rounded-[2px] px-2 py-1 font-ledger text-[11px] font-semibold ${
-                          isEquipped
-                            ? 'bg-[#241911] text-[#f4ead2]'
-                            : 'border border-[#241911]/20 bg-[#efe4ca] text-[#241911] hover:bg-[#e2d0a8]'
+                          !usable
+                            ? 'cursor-not-allowed bg-[#e5d8b8] text-[#65503e]'
+                            : isEquipped
+                              ? 'bg-[#241911] text-[#f4ead2]'
+                              : 'border border-[#241911]/20 bg-[#efe4ca] text-[#241911] hover:bg-[#e2d0a8]'
                         }`}
                       >
                         {isEquipped ? (lang === 'zh' ? '已装备' : 'Equipped') : lang === 'zh' ? '装备' : 'Equip'}
@@ -393,7 +402,7 @@ export function InventoryTab({
         <div className="mb-2 flex items-center justify-between border-b border-[#241911]/12 pb-1.5">
           <h2 className="flex items-center gap-1.5 font-display text-sm font-bold text-[#241911]">
             <Flame className="h-4 w-4 text-[#a85412]" />
-            <span>{lang === 'zh' ? '营火烹饪（火把耐久 或 50体力）' : 'Field Cooking (Torch Dur or 50 Stamina)'}</span>
+            <span>{lang === 'zh' ? `营火烹饪（火源耐久或 ${STATUS_CONFIG.cookStaminaCost} 体力）` : `Field Cooking (Fire Durability or ${STATUS_CONFIG.cookStaminaCost} Stamina)`}</span>
           </h2>
           {inCombat && (
             <span className="font-ledger text-[11px] font-semibold text-[#8f2424]">
@@ -407,7 +416,7 @@ export function InventoryTab({
             const inDef = ITEMS_CATALOG[recipe.inputFood];
             const outDef = ITEMS_CATALOG[recipe.outputFood];
             const canStaminaCook = !inCombat && hasRaw && state.stamina >= STATUS_CONFIG.cookStaminaCost;
-            const canTorchCook = !inCombat && hasRaw && hasFireDurability;
+            const canTorchCook = !inCombat && hasRaw && !!fireSource;
 
             return (
               <div
@@ -431,7 +440,7 @@ export function InventoryTab({
                         : 'cursor-not-allowed bg-[#dfd0ae] text-[#65503e]'
                     }`}
                   >
-                    {lang === 'zh' ? '火把烹饪' : 'Torch'}
+                    {fireSource ? ITEMS_CATALOG[fireSource.itemId].name[lang] : lang === 'zh' ? '火源烹饪' : 'Use fire'}
                   </button>
                   <button
                     type="button"

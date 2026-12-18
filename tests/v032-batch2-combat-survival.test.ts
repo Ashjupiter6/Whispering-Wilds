@@ -131,10 +131,10 @@ test('V0.3.2-B2-T4 满血满理智边界食用 cooked_elk_meat：不虚触发雄
   assert.equal(res.state.statuses.nicotineCountdown, 0);
 });
 
-test('V0.3.2-B2-T5 sanityToFull 走理智钩子治愈烟瘾且保留其余 statuses 字段', () => {
+test('V0.3.2-B2-T5 医师预防新烟瘾，烟草回满理智保留原烟瘾、倒计时和其他状态', () => {
   const { state, world } = newSession('exiled_hunter');
   const tobacco = createInventoryItem('tobacco', 1, fixedRoll);
-  // 与医师同行防止 grantNicotine 再次施加烟瘾，以隔离验证 sanityToFull 的烟瘾治愈钩子
+  // 已有烟瘾时，医师只阻止再次施加，烟草自身回满不触发戒断。
   let prepared = recruitCompanion(state, 'lin');
   prepared = {
     ...prepared,
@@ -151,8 +151,8 @@ test('V0.3.2-B2-T5 sanityToFull 走理智钩子治愈烟瘾且保留其余 statu
   const res = useSupplyItem(prepared, world, tobacco.instanceId, fixedRoll);
   assert.equal(res.error, undefined);
   assert.equal(res.state.sanity, res.state.maxSanity);
-  assert.equal(res.state.statuses.nicotineAddiction, false, 'sanityToFull 应触发满理智解除烟瘾');
-  assert.equal(res.state.statuses.nicotineCountdown, 0);
+  assert.equal(res.state.statuses.nicotineAddiction, true, '烟草不能治疗已有烟瘾');
+  assert.equal(res.state.statuses.nicotineCountdown, 4);
   assert.equal(res.state.statuses.chlorophyllActive, true, 'chlorophyllActive 等其他状态字段应保持完整');
 });
 

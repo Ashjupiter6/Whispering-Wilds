@@ -12,6 +12,7 @@ import {
   type CrossRunRelationSummary,
 } from '../game/crossRunSummary.ts';
 import type { FactionId, GameState, Language, WorldHistory } from '../game/types.ts';
+import { combatSpellText } from './combatSpellText.ts';
 
 export {
   buildCrossRunRelationSummary,
@@ -136,6 +137,7 @@ export function CharacterTab({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {state.knownSpells.map((spellId) => {
               const spell = SPELLS_CATALOG[spellId];
+              const { cost, description } = combatSpellText(state, spell, lang);
               const sanitySign = spell.sanityDeltaOnCast >= 0 ? `+${spell.sanityDeltaOnCast}` : `${spell.sanityDeltaOnCast}`;
               return (
                 <div
@@ -146,8 +148,8 @@ export function CharacterTab({
                     <span>{spell.name[lang]}</span>
                     <span className="font-ledger text-[10.5px]">
                       {lang === 'zh'
-                        ? `战时 ${spell.manaCost} 法力 · 理智 ${sanitySign}`
-                        : `${spell.manaCost} MP · Sanity ${sanitySign}`}
+                        ? `战时 ${cost} · 理智 ${sanitySign}`
+                        : `${cost} · Sanity ${sanitySign}`}
                     </span>
                   </div>
                   {spell.maxSanityRequirement !== undefined && (
@@ -157,7 +159,7 @@ export function CharacterTab({
                         : `Restriction: Sanity < ${spell.maxSanityRequirement}`}
                     </div>
                   )}
-                  <p className="mt-1 text-[11px] leading-snug text-[#3d4d59]">{spell.description[lang]}</p>
+                  <p className="mt-1 text-[11px] leading-snug text-[#3d4d59]">{description}</p>
                 </div>
               );
             })}

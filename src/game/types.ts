@@ -272,6 +272,8 @@ export interface CombatState {
   immuneAllDamageThisCombat: boolean;
   demonFlowerApplied: boolean;
   escapeAllowed: boolean;
+  /** 本场已有成功施法（含付费）。旧档可能仅记录了下方的免蓝标记。 */
+  hasCastSpell?: boolean;
   shadowMeldFreeSpellUsed?: boolean;
   logs: LocalizedText[];
 }
