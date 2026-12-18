@@ -3,7 +3,7 @@ import { ITEMS_CATALOG } from '../data/items.ts';
 import { MAP_NODES } from '../data/map.ts';
 import { ENEMIES_CATALOG, NPCS_CATALOG } from '../data/npcs.ts';
 import { SPELLS_CATALOG } from '../data/spells.ts';
-import type { EventChoice, GameEvent } from '../types.ts';
+import type { EventChoice, GameEvent, UniqueNpcCondition } from '../types.ts';
 import { ARC_MYCELIUM_EVENTS } from './packs/arcMycelium.ts';
 import { ARC_RAVEN_TRADE_EVENTS } from './packs/arcRavenTrade.ts';
 import { LEGACY_GAME_EVENTS } from './packs/legacyEvents.ts';
@@ -150,6 +150,19 @@ export function validateEventRegistry(events: readonly GameEvent[] = GAME_EVENTS
   const errors: string[] = [];
   const seenEventIds = new Set<string>();
 
+  function validateUniqueNpcCondition(condition: UniqueNpcCondition, source: string) {
+    for (const npcId of [
+      ...(condition.requiresSlainUniqueNpcIds ?? []),
+      ...(condition.forbidSlainUniqueNpcIds ?? []),
+    ]) {
+      if (!Object.hasOwn(NPCS_CATALOG, npcId)) {
+        errors.push(`${source} references unknown npcId: ${npcId}`);
+      } else if (!NPCS_CATALOG[npcId].isUnique) {
+        errors.push(`${source} references non-unique npcId: ${npcId}`);
+      }
+    }
+  }
+
   for (const ev of events) {
     if (!ev.id || typeof ev.id !== 'string') {
       errors.push('Event missing valid string id.');
@@ -198,14 +211,9 @@ export function validateEventRegistry(events: readonly GameEvent[] = GAME_EVENTS
           errors.push(`Event ${ev.id} trigger references unintegrated/unknown spell: ${spellId}`);
         }
       }
-      for (const npcId of [
-        ...(trig.requiresSlainUniqueNpcIds ?? []),
-        ...(trig.forbidSlainUniqueNpcIds ?? []),
-        ...(trig.requiredCompanionNpcId ? [trig.requiredCompanionNpcId] : []),
-      ]) {
-        if (!Object.hasOwn(NPCS_CATALOG, npcId)) {
-          errors.push(`Event ${ev.id} trigger references unknown npcId: ${npcId}`);
-        }
+      validateUniqueNpcCondition(trig, `Event ${ev.id} trigger`);
+      if (trig.requiredCompanionNpcId && !Object.hasOwn(NPCS_CATALOG, trig.requiredCompanionNpcId)) {
+        errors.push(`Event ${ev.id} trigger references unknown npcId: ${trig.requiredCompanionNpcId}`);
       }
     }
 
@@ -255,6 +263,7 @@ export function validateEventRegistry(events: readonly GameEvent[] = GAME_EVENTS
       }
 
       if (ch.condition) {
+        validateUniqueNpcCondition(ch.condition, `Event ${ev.id}.${ch.id}`);
         for (const itemId of ch.condition.requiredItemsAny ?? []) {
           if (!Object.hasOwn(ITEMS_CATALOG, itemId)) {
             errors.push(`Event ${ev.id}.${ch.id} references unknown itemId: ${itemId}`);

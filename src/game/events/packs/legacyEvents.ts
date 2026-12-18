@@ -828,6 +828,26 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
         }),
       },
       {
+        id: 'wanderer_clear_wanted',
+        label: {
+          zh: '支付 42 金币，请行商代办销账',
+          en: 'Pay 42 Gold to have the merchant settle your debt',
+        },
+        hint: {
+          zh: '固定收取 42 金币，解除当前商队通缉。拒绝交易时也可代办。',
+          en: 'Clears Caravan Wanted for a flat 42 Gold, even if the merchant refuses to trade.',
+        },
+        goldCost: 42,
+        condition: { requiresSlainUniqueNpcIds: ['marrow'], requireCaravanWanted: true, hiddenIfUnmet: true },
+        effect: {
+          narrative: {
+            zh: '行商收下金币，在马罗留下的账页上划去红印，撕下收据递给你。商队撤销了对你的通缉。',
+            en: 'The merchant takes your gold and strikes out the red stamp in Marrow’s ledger. Your receipt reads “Caravan Wanted — cleared.”',
+          },
+          caravanAction: 'clear_wanted',
+        },
+      },
+      {
         id: 'pass_wanderer',
         label: { zh: '点头致意后直接离开', en: 'Nod politely and move on' },
         staminaCost: 3,

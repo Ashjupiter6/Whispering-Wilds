@@ -275,7 +275,7 @@ export const V030_NPC_TRADE_EVENTS: GameEvent[] = [
         hint: { zh: '花费 28 金币 · 永久消除当前商队通缉状态 · 流民声誉 +6', en: 'Costs 28 Gold · Clears Caravan Wanted · Wanderers +6' },
         goldCost: 28,
         declaredMemoryFlags: ['v3_m_cleared_caravan_wanted'],
-        condition: { requireCaravanWanted: true, hiddenIfUnmet: true },
+        condition: { forbidSlainUniqueNpcIds: ['marrow'], requireCaravanWanted: true, hiddenIfUnmet: true },
         effect: {
           narrative: {
             zh: '马罗清点完金币，蘸着热蜡把红印彻底涂销：“行了，从这一刻起商队账本两清，日后按正常市价走。”',

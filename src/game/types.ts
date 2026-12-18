@@ -397,8 +397,13 @@ export interface EventRewardPool {
   entries: EventRewardPoolEntry[];
 }
 
+export interface UniqueNpcCondition {
+  requiresSlainUniqueNpcIds?: string[];
+  forbidSlainUniqueNpcIds?: string[];
+}
+
 /** 新事件声明式事件级触发条件（legacy 事件通过兼容适配器保留原逻辑） */
-export interface EventTriggerCondition {
+export interface EventTriggerCondition extends UniqueNpcCondition {
   allowedNodeIds?: string[];
   excludedNodeIds?: string[];
   minWildsCall?: number;
@@ -409,8 +414,6 @@ export interface EventTriggerCondition {
   maxGeneration?: number;
   minPastRuns?: number;
   requiresAnyCorpse?: boolean;
-  requiresSlainUniqueNpcIds?: string[];
-  forbidSlainUniqueNpcIds?: string[];
   minFactionReputation?: { faction: FactionId; value: number };
   maxFactionReputation?: { faction: FactionId; value: number };
   requiredKillingAuraRace?: RaceId;
@@ -426,7 +429,7 @@ export interface EventTriggerCondition {
   customPredicate?: (state: GameState, world: WorldHistory) => boolean;
 }
 
-export interface EventChoiceCondition {
+export interface EventChoiceCondition extends UniqueNpcCondition {
   requiredItemsAny?: ItemId[];
   requiredItemsAll?: Array<{ itemId: ItemId; quantity: number }>;
   requiredItemGroup?: { itemIds: readonly ItemId[]; totalQuantity: number; label: LocalizedText };

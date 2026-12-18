@@ -16,7 +16,7 @@ import {
   isCaravanWanted,
   isRavenGrudgeActive,
 } from './worldRelations.ts';
-import type { EventChoice, GameEvent, GameState, LocalizedText, MapNode, PendingFeatureTag, SpellId, WorldHistory } from '../types.ts';
+import type { EventChoice, GameEvent, GameState, LocalizedText, MapNode, PendingFeatureTag, SpellId, UniqueNpcCondition, WorldHistory } from '../types.ts';
 
 function getPendingFeatureMessage(tag: PendingFeatureTag): LocalizedText {
   if (tag.startsWith('spell:')) {
@@ -207,6 +207,21 @@ function isEventCompletedInRunOrWorld(
   );
 }
 
+function matchesUniqueNpcCondition(
+  condition: UniqueNpcCondition,
+  state: GameState,
+  world?: WorldHistory
+): boolean {
+  const { requiresSlainUniqueNpcIds, forbidSlainUniqueNpcIds } = condition;
+  if (!requiresSlainUniqueNpcIds?.length && !forbidSlainUniqueNpcIds?.length) return true;
+  if (!world) return false;
+  // 只有世界记录能证明永久死亡。本局已击杀也不能再按存活处理。
+  if (requiresSlainUniqueNpcIds?.some(id => !world.slainUniqueNpcIds.includes(id))) return false;
+  return !forbidSlainUniqueNpcIds?.some(
+    id => world.slainUniqueNpcIds.includes(id) || state.slainNpcIdsThisRun.includes(id)
+  );
+}
+
 /**
  * 新事件声明式事件级条件评估器（用于 weightModel === 'rarity'）
  */
@@ -257,18 +272,7 @@ export function isDeclarativeEventEligible(
     if (trig.minPastRuns !== undefined && world.pastRuns.length < trig.minPastRuns) return false;
     if (trig.requiresAnyCorpse && world.corpses.length === 0) return false;
 
-    if (
-      trig.requiresSlainUniqueNpcIds?.some((id) => !world.slainUniqueNpcIds.includes(id))
-    ) {
-      return false;
-    }
-    if (
-      trig.forbidSlainUniqueNpcIds?.some(
-        (id) => world.slainUniqueNpcIds.includes(id) || state.slainNpcIdsThisRun.includes(id)
-      )
-    ) {
-      return false;
-    }
+    if (!matchesUniqueNpcCondition(trig, state, world)) return false;
 
     if (
       trig.minFactionReputation &&
@@ -372,6 +376,7 @@ export function evaluateChoiceAvailability(
   const worldFlags = new Set(world?.worldFlags ?? []);
 
   if (cond) {
+    if (!matchesUniqueNpcCondition(cond, state, world)) return { visible: false };
     const reqRunFlags = [...(cond.requiredFlagsAll ?? []), ...(cond.requiredRunFlagsAll ?? [])];
     const excRunFlags = [...(cond.excludedFlagsAny ?? []), ...(cond.excludedRunFlagsAny ?? [])];
     if (reqRunFlags.some((f) => !runFlags.has(f))) {
