@@ -308,12 +308,18 @@ export function HudAndMemory({
         )}
 
         {/* 低体力 / 低理智警示 */}
-        {(isLowStamina || isLowSanity) && (
+        {state.phase === 'PLAYING' && (isLowStamina || isLowSanity) && (
           <div className="mt-2 flex flex-col gap-1">
             {isLowStamina && (
               <div className="flex items-center gap-1.5 rounded-[3px] border border-[#8f2424]/35 bg-[#8f2424]/10 px-2 py-1 font-ledger text-[11px] text-[#7d1b1b]">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                <span>{copy.lowStaminaWarning}</span>
+                <span>
+                  {state.combat
+                    ? lang === 'zh'
+                      ? '体力过低！战斗中无法休整，请查看行囊和可用法术。'
+                      : 'Low stamina! You cannot rest in combat. Check your satchel and available spells.'
+                    : copy.lowStaminaWarning}
+                </span>
               </div>
             )}
             {isLowSanity && (

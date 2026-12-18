@@ -76,16 +76,52 @@ export function detectPromptInjection(rawInput: string): boolean {
   return PROMPT_INJECTION_PATTERNS.some((pattern) => pattern.test(rawInput));
 }
 
-export function sanitizeFlag(raw: string | null | undefined): string | null {
-  if (!raw || typeof raw !== 'string') return null;
-  const cleaned = raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/g, '_')
-    .replace(/_+/g, '_')
-    .replace(/^_|_$/g, '')
-    .slice(0, 32);
-  return cleaned.length >= 3 ? cleaned : null;
+/** 旧调用方仍会传入标记。叙事接口没有签发任何正式标记的权限。 */
+export function sanitizeFlag(_raw: unknown): null {
+  return null;
+}
+
+/** 服务端与客户端使用同一白名单。额外字段（包括数值、标记和世界回声）不透传。 */
+export function parseImproviseAiPayload(value: unknown): ImproviseAiPayload | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const data = value as Partial<ImproviseAiPayload>;
+  if (
+    typeof data.is_valid_attempt !== 'boolean' ||
+    !data.matched_action || !VALID_MATCHED_ACTIONS.has(data.matched_action) ||
+    !data.risk_tier || !VALID_RISK_TIERS.has(data.risk_tier) ||
+    !Array.isArray(data.used_item_ids) || !data.used_item_ids.every(id => typeof id === 'string') ||
+    typeof data.short_narrative !== 'string' || !data.short_narrative.trim()
+  ) return null;
+  return {
+    is_valid_attempt: data.is_valid_attempt,
+    matched_action: data.matched_action,
+    used_item_ids: [...data.used_item_ids],
+    risk_tier: data.risk_tier,
+    short_narrative: data.short_narrative.trim().slice(0, 260),
+    granted_flag: null,
+    world_echo_note: null,
+  };
+}
+
+export function fallbackImproviseNarrative(
+  rejected: boolean, lang: Language, originName: string, nodeName: string
+): ImproviseAiPayload {
+  const short_narrative = rejected
+    ? lang === 'zh'
+      ? '你在寒风中喊出荒诞妄语，失足滑落碎石坡，肩背擦破。'
+      : 'Your impossible boast dies in the wind; you slip on frosted scree.'
+    : lang === 'zh'
+      ? `【${originName}】在${nodeName}压低身形试探前行，风雪卷过松枝，只留下一串浅浅足迹。`
+      : `Moving cautiously through ${nodeName}, you test the path as snow drifts over your tracks.`;
+  return {
+    is_valid_attempt: !rejected,
+    matched_action: rejected ? 'FORCE_OPEN' : 'STEALTH',
+    used_item_ids: [],
+    risk_tier: rejected ? 'absurd' : 'low',
+    short_narrative,
+    granted_flag: null,
+    world_echo_note: null,
+  };
 }
 
 /**
@@ -137,21 +173,17 @@ export function computeDeterministicImproviseOutcome(params: {
 
   let hpDelta = 0;
   let staminaCost = 6;
-  let goldDelta = 0;
 
   if (tier === 'low') {
     hpDelta = 0;
     staminaCost = 5;
-    goldDelta = action === 'NEGOTIATE' || action === 'USE_ITEMS_CREATIVE' ? 5 : 2;
   } else if (tier === 'medium') {
     hpDelta = action === 'RETREAT' ? -1 : -2;
     staminaCost = 8;
-    goldDelta = action === 'FORCE_OPEN' || action === 'NEGOTIATE' ? 7 : 4;
   } else {
     const combatOffset = action === 'FORCE_OPEN' && params.baseCombat >= 5 ? 1 : 0;
     hpDelta = -(4 - combatOffset);
     staminaCost = 10;
-    goldDelta = 8;
   }
 
   if (params.weather === 'Blizzard' && tier !== 'low') {
@@ -161,7 +193,8 @@ export function computeDeterministicImproviseOutcome(params: {
   return {
     hpDelta,
     staminaCost,
-    goldDelta,
+    // 自由行动没有可核销的金币来源，保留响应字段兼容旧客户端。
+    goldDelta: 0,
     wasInjectionOrHallucination: false,
     effectiveRiskTier: tier,
     advanceTurn: action !== 'NEGOTIATE',

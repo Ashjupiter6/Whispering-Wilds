@@ -5,7 +5,18 @@ import { FLOWER_LANGUAGES_META } from '../game/data/flowers.ts';
 import { ITEMS_CATALOG } from '../game/data/items.ts';
 import { MAP_NODES } from '../game/data/map.ts';
 import { FACTION_LABELS, NPCS_CATALOG, RACE_LABELS } from '../game/data/npcs.ts';
+import {
+  buildCrossRunRelationSummary,
+  type CrossRunRelationEntry,
+  type CrossRunRelationSummary,
+} from '../game/crossRunSummary.ts';
 import type { FactionId, GameState, Language, WorldHistory } from '../game/types.ts';
+
+export {
+  buildCrossRunRelationSummary,
+  type CrossRunRelationEntry,
+  type CrossRunRelationSummary,
+};
 
 interface CharacterTabProps {
   lang: Language;
@@ -23,6 +34,7 @@ export function CharacterTab({
   const preview = computePhysicalDamagePreview(state);
   const satBand = getSatietyMultiplier(state.satiety);
   const weapon = getEquippedWeapon(state);
+  const relationSummary = buildCrossRunRelationSummary(world, state.generation);
 
   return (
     <div className="animate-card-reveal flex flex-col gap-5 px-4 py-4">
@@ -311,6 +323,54 @@ export function CharacterTab({
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+
+          {(relationSummary.entries.length > 0 ||
+            relationSummary.caravanTrustCount > 0 ||
+            relationSummary.caravanWanted ||
+            relationSummary.ravenGrudge) && (
+            <div className="border-t border-[#241911]/10 pt-2">
+              <div className="font-semibold text-[#241911]">
+                {lang === 'zh' ? '已生效的跨周目关系与馈赠：' : 'Active Cross-Run Relations & Boons:'}
+              </div>
+              <div className="mt-1 flex flex-wrap gap-1.5 font-ledger text-[10.5px]">
+                {relationSummary.caravanTrustCount > 0 && (
+                  <span className="rounded-[2px] border border-[#285935]/30 bg-[#eef4ed] px-1.5 py-0.5 text-[#1f4a2a]">
+                    {lang === 'zh'
+                      ? `商路信任累积: ${relationSummary.caravanTrustCount}`
+                      : `Caravan Trust: ${relationSummary.caravanTrustCount}`}
+                  </span>
+                )}
+                {relationSummary.caravanWanted && (
+                  <span className="rounded-[2px] border border-[#8f2424]/35 bg-[#8f2424]/10 px-1.5 py-0.5 text-[#7d1b1b]">
+                    {lang === 'zh' ? '商队通缉生效中' : 'Caravan Wanted'}
+                  </span>
+                )}
+                {relationSummary.ravenGrudge && (
+                  <span className="rounded-[2px] border border-[#8f2424]/35 bg-[#8f2424]/10 px-1.5 py-0.5 text-[#7d1b1b]">
+                    {lang === 'zh' ? '渡鸦记仇生效中' : 'Raven Grudge'}
+                  </span>
+                )}
+              </div>
+              {relationSummary.entries.length > 0 && (
+                <ul className="mt-1.5 flex flex-col gap-1">
+                  {relationSummary.entries.map((entry) => (
+                    <li
+                      key={`${entry.kind}-${entry.generation}`}
+                      className={`text-[11px] ${
+                        entry.status === 'consumed'
+                          ? 'text-[#65503e]'
+                          : entry.status === 'active_now'
+                            ? 'font-semibold text-[#1f4a2a]'
+                            : 'text-[#4f3d2e]'
+                      }`}
+                    >
+                      · {entry.label[lang]}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
         </div>

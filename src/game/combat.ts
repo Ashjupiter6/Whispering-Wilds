@@ -7,6 +7,9 @@ import {
   STATUS_CONFIG,
   WILDS_CALL_CONFIG,
 } from './config.ts';
+import {
+  actionStaminaError, canAct, computeEffectiveStaminaCost, isSoloShadowMeld, takeDamage,
+} from './actionRules.ts';
 import { ITEMS_CATALOG } from './data/items.ts';
 import { ENEMIES_CATALOG, RACE_LABELS } from './data/npcs.ts';
 import { SPELLS_CATALOG } from './data/spells.ts';
@@ -69,6 +72,12 @@ export function hasActiveSugarcaneBonus(state: GameState): boolean {
 }
 
 export interface AttackDamagePreview {
+  canAttack: boolean;
+  disabledReason?: LocalizedText;
+  rawStaminaCost: number;
+  staminaCost: number;
+  staminaGain: number;
+  satietyCost: number;
   baseCombat: number;
   weaponAtk: number;
   buffMultiplier: number;
@@ -89,6 +98,11 @@ export function computePhysicalDamagePreview(state: GameState): AttackDamagePrev
   const weaponAtk = getWeaponAtkBonus(weapon);
   const isArmed = weapon !== null;
   const isCursedBlade = weapon?.itemId === 'cursed_blade';
+  const free = isCursedBlade || isSoloShadowMeld(state);
+  const rawCost = free ? 0 : COMBAT_CONFIG.attackStaminaCost;
+  const cost = computeEffectiveStaminaCost(state, rawCost);
+  const inverted = state.flowerLanguage.inversionActionsLeft > 0;
+  const disabledReason = actionStaminaError(state, rawCost);
 
   let buffMultiplier = 1.0;
   if (state.flowerLanguage.permanent.includes('slaughter')) {
@@ -113,6 +127,12 @@ export function computePhysicalDamagePreview(state: GameState): AttackDamagePrev
     : 0;
 
   return {
+    canAttack: canAct(state) && !!state.combat && !disabledReason,
+    disabledReason,
+    rawStaminaCost: rawCost,
+    staminaCost: inverted ? 0 : cost,
+    staminaGain: inverted ? Math.min(cost, state.maxStamina - state.stamina) : 0,
+    satietyCost: free ? 0 : COMBAT_CONFIG.attackSatietyCost,
     baseCombat: state.baseCombat,
     weaponAtk,
     buffMultiplier,
@@ -122,6 +142,27 @@ export function computePhysicalDamagePreview(state: GameState): AttackDamagePrev
     isArmed,
     isCursedBlade,
   };
+}
+
+/** 施法、按钮与终局检查共用同一组门槛。 */
+export function combatSpellAvailability(state: GameState, spellId: SpellId) {
+  const spell = SPELLS_CATALOG[spellId];
+  const sanityBlocked = spell?.maxSanityRequirement !== undefined &&
+    state.sanity >= spell.maxSanityRequirement;
+  const canCast = canAct(state) && !!state.combat && !!spell?.usableInCombat &&
+    state.knownSpells.includes(spellId) && state.mana >= spell.manaCost && !sanityBlocked;
+  return { canCast, sanityBlocked };
+}
+
+export function computeRetreatPreview(state: GameState) {
+  const rawCost = COMBAT_CONFIG.retreatStaminaCost;
+  const disabledReason = !state.combat?.escapeAllowed
+    ? { zh: '本场战斗无法撤退', en: 'Cannot retreat from this battle' }
+    : actionStaminaError(state, rawCost);
+  const cost = computeEffectiveStaminaCost(state, rawCost);
+  const staminaDelta = state.flowerLanguage.inversionActionsLeft > 0
+    ? Math.min(cost, state.maxStamina - state.stamina) : -cost;
+  return { canRetreat: canAct(state) && !disabledReason, disabledReason, staminaDelta };
 }
 
 /**
@@ -282,10 +323,7 @@ function resolveEnemyPhase(
 
   // 3. 玩家流血状态：战斗中每回合额外失去 3 生命
   if (nextState.statuses.bleeding) {
-    nextState = {
-      ...nextState,
-      hp: Math.max(0, nextState.hp - STATUS_CONFIG.bleedingCombatHpLoss),
-    };
+    nextState = takeDamage(nextState, STATUS_CONFIG.bleedingCombatHpLoss);
     nextCombat.logs.push({
       zh: `伤口撕裂流血，你额外失去 ${STATUS_CONFIG.bleedingCombatHpLoss} 点生命。`,
       en: `Bleeding worsens in combat: -${STATUS_CONFIG.bleedingCombatHpLoss} HP.`,
@@ -304,10 +342,7 @@ function resolveEnemyPhase(
     });
   } else {
     const incoming = computeIncomingEnemyDamage(nextCombat.enemyAtk, nextState, nextCombat);
-    nextState = {
-      ...nextState,
-      hp: Math.max(0, nextState.hp - incoming),
-    };
+    nextState = takeDamage(nextState, incoming);
     nextCombat.logs.push({
       zh:
         incoming === 0
@@ -320,7 +355,7 @@ function resolveEnemyPhase(
     });
   }
 
-  nextCombat.round += 1;
+  if (nextState.hp > 0) nextCombat.round += 1;
   return { state: nextState, combat: nextCombat, enemyDefeatedByDot: false };
 }
 
@@ -400,22 +435,23 @@ export function executeCombatPhysicalAttack(
   state: GameState,
   world: WorldHistory,
   callbacks: CombatTurnCallbacks
-): { state: GameState; world: WorldHistory; victoryNarrative?: LocalizedText } {
-  if (!state.combat) return { state, world };
+): { state: GameState; world: WorldHistory; victoryNarrative?: LocalizedText; error?: LocalizedText } {
+  if (!state.combat || state.generation !== world.generation || !canAct(state)) return { state, world };
+  const preview = computePhysicalDamagePreview(state);
+  if (!preview.canAttack) return { state, world, error: preview.disabledReason };
 
   let nextState = state;
   const nextCombat: CombatState = { ...state.combat, logs: [...state.combat.logs] };
-  const preview = computePhysicalDamagePreview(nextState);
   const weapon = getEquippedWeapon(nextState);
 
   // 1. 攻击资源消耗：咒刃攻击不消耗体力和饱食度；独自融入暗影不消耗体力/饱食
-  const soloShadow =
-    nextState.flowerLanguage.permanent.includes('shadow_meld') && !nextState.companion;
-  if (!preview.isCursedBlade && !soloShadow) {
-    nextState = callbacks.applyStaminaSpend(nextState, COMBAT_CONFIG.attackStaminaCost);
+  if (preview.rawStaminaCost > 0) {
+    nextState = callbacks.applyStaminaSpend(nextState, preview.rawStaminaCost);
+  }
+  if (preview.satietyCost > 0) {
     nextState = {
       ...nextState,
-      satiety: Math.max(0, nextState.satiety - COMBAT_CONFIG.attackSatietyCost),
+      satiety: Math.max(0, nextState.satiety - preview.satietyCost),
     };
   }
 
@@ -478,6 +514,7 @@ export function executeCombatPhysicalAttack(
 
   // 6. 敌人反击回合
   const enemyRes = resolveEnemyPhase(nextState, nextCombat, callbacks);
+  if (enemyRes.state.hp <= 0) return { state: enemyRes.state, world };
   if (enemyRes.enemyDefeatedByDot) {
     const won = finalizeCombatVictory(enemyRes.state, world, enemyRes.combat, callbacks);
     return { state: won.state, world: won.world, victoryNarrative: won.summaryNarrative };
@@ -498,18 +535,13 @@ export function executeCombatSpell(
   spellId: SpellId,
   callbacks: CombatTurnCallbacks
 ): { state: GameState; world: WorldHistory; victoryNarrative?: LocalizedText } {
-  if (!state.combat) return { state, world };
+  if (!state.combat || state.generation !== world.generation ||
+      !combatSpellAvailability(state, spellId).canCast) return { state, world };
   const spell = SPELLS_CATALOG[spellId];
-  if (!spell || !state.knownSpells.includes(spellId)) return { state, world };
-  if (state.mana < spell.manaCost) return { state, world };
-  if (spell.maxSanityRequirement !== undefined && state.sanity >= spell.maxSanityRequirement) {
-    return { state, world };
-  }
 
   let nextState = state;
   const nextCombat: CombatState = { ...state.combat, logs: [...state.combat.logs] };
-  const soloShadow =
-    nextState.flowerLanguage.permanent.includes('shadow_meld') && !nextState.companion;
+  const soloShadow = isSoloShadowMeld(nextState);
 
   // 消耗法力（独自融入暗影不消耗非生命资源；其他情况下扣法力）
   if (!soloShadow) {
@@ -569,6 +601,7 @@ export function executeCombatSpell(
   }
 
   const enemyRes = resolveEnemyPhase(nextState, nextCombat, callbacks);
+  if (enemyRes.state.hp <= 0) return { state: enemyRes.state, world };
   if (enemyRes.enemyDefeatedByDot) {
     const won = finalizeCombatVictory(enemyRes.state, world, enemyRes.combat, callbacks);
     return { state: won.state, world: won.world, victoryNarrative: won.summaryNarrative };

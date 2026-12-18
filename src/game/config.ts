@@ -3,6 +3,12 @@
  * 所有尚未固定死的数值与规则系数均集中在此配置，禁止在事件或组件中硬编码。
  */
 
+export const APP_VERSION = 'V0.3.1';
+export const APP_VERSION_LABEL = {
+  zh: `${APP_VERSION} 荒野手札`,
+  en: `${APP_VERSION} Edition`,
+} as const;
+
 export const RESOURCE_CONFIG = {
   /** 默认参考上限 */
   defaultMaxHp: 24,
@@ -292,3 +298,73 @@ export const CORPSE_CONFIG = {
   minRetainedItems: 1,
   maxRetainedItems: 3,
 } as const;
+
+/**
+ * 新事件双轨稀有度抽取配置（Batch 1 基础设施，仅在存在 weightModel === 'rarity' 新事件时参与协调）
+ */
+export const NEW_EVENT_SELECTION_CONFIG = {
+  /** 新旧双池并存时，新事件池基础锚点占比与数量敏感系数 */
+  baseNewPoolShare: 0.5,
+  countSensitivity: 0.5,
+  minNewPoolShare: 0.25,
+  maxNewPoolShare: 0.7,
+  /** 新事件池三档基础配额（候选 80 / 18 / 2，全可配置） */
+  rarityBaseWeights: {
+    common: 80,
+    rare: 18,
+    very_rare: 2,
+  },
+  /** 满荒野呼唤(100)时相对基础配额的线性偏移（总和为 0） */
+  rarityWildsCallShiftAtMax: {
+    common: -24,
+    rare: 16,
+    very_rare: 8,
+  },
+  /** 新事件连续重复冷却乘数 */
+  repeatSameEventFactor: 0.15,
+} as const;
+
+/**
+ * 荒野呼唤五档统一区间（0–100，严禁各事件私自设定不同阈值）
+ */
+export type WildsCallTierId = 'calm' | 'alert' | 'danger' | 'warped' | 'core';
+
+export const WILDS_CALL_TIERS: Record<
+  WildsCallTierId,
+  { min: number; max: number; labelZh: string; labelEn: string }
+> = {
+  calm: { min: 0, max: 19, labelZh: '平静', labelEn: 'Calm' },
+  alert: { min: 20, max: 39, labelZh: '警觉', labelEn: 'Alert' },
+  danger: { min: 40, max: 59, labelZh: '危险', labelEn: 'Danger' },
+  warped: { min: 60, max: 79, labelZh: '异化', labelEn: 'Warped' },
+  core: { min: 80, max: 100, labelZh: '核心', labelEn: 'Core' },
+} as const;
+
+export function getWildsCallTier(wildsCall: number): WildsCallTierId {
+  const clamped = Math.max(0, Math.min(WILDS_CALL_CONFIG.maxWildsCall, Math.floor(wildsCall)));
+  if (clamped <= WILDS_CALL_TIERS.calm.max) return 'calm';
+  if (clamped <= WILDS_CALL_TIERS.alert.max) return 'alert';
+  if (clamped <= WILDS_CALL_TIERS.danger.max) return 'danger';
+  if (clamped <= WILDS_CALL_TIERS.warped.max) return 'warped';
+  return 'core';
+}
+
+/**
+ * 阵营声誉变动的初始平衡基准（小/中/大幅）
+ */
+export const REPUTATION_DELTA_TIERS = {
+  small: 3,
+  medium: 6,
+  large: 12,
+} as const;
+
+/**
+ * 浆果物品集合（用于泛称浆果条件与扣除）
+ */
+export const ALL_BERRY_ITEM_IDS = [
+  'red_berry',
+  'blue_berry',
+  'purple_berry',
+  'black_berry',
+  'yellow_berry',
+] as const;

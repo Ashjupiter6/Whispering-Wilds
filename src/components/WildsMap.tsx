@@ -1,14 +1,16 @@
-import { Compass, Search, Moon, Skull, Lock, AlertTriangle } from 'lucide-react';
+import { X, Compass, Search, Moon, Skull, Lock, AlertTriangle } from 'lucide-react';
 import { RESOURCE_CONFIG } from '../game/config.ts';
 import { MAP_NODES, MAP_NODE_LIST } from '../game/data/map.ts';
 import { computeEffectiveStaminaCost } from '../game/engine.ts';
-import type { GameState, Language, WorldHistory } from '../game/types.ts';
+import type { GameState, Language, LastOutcome, WorldHistory } from '../game/types.ts';
 
 interface WildsMapProps {
   lang: Language;
   state: GameState;
   world: WorldHistory;
   isBusy: boolean;
+  mapOutcome?: LastOutcome | null;
+  onDismissOutcome?: () => void;
   onMoveNode: (nodeId: string) => void;
   onInvestigate: () => void;
   onRest: () => void;
@@ -19,6 +21,8 @@ export function WildsMap({
   state,
   world,
   isBusy,
+  mapOutcome,
+  onDismissOutcome,
   onMoveNode,
   onInvestigate,
   onRest,
@@ -209,6 +213,48 @@ export function WildsMap({
           </span>
         </div>
         <p className="text-xs leading-relaxed text-[#4f3d2e]">{currentNode.description[lang]}</p>
+
+        {mapOutcome && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-3 rounded-[4px] border border-[#241911]/18 bg-[#ebe0c5]/90 px-3 py-2.5 text-xs text-[#2f2218]"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <p className="leading-relaxed">{mapOutcome.narrative[lang]}</p>
+              {onDismissOutcome && (
+                <button
+                  type="button"
+                  onClick={onDismissOutcome}
+                  aria-label={lang === 'zh' ? '关闭操作反馈' : 'Dismiss action feedback'}
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-[#241911]/15 bg-[#f7efdc] text-[#241911] hover:bg-[#e5d5b1]"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {mapOutcome.badges.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {mapOutcome.badges.map((badge, i) => (
+                  <span
+                    key={`${badge.kind}-${i}`}
+                    className={`rounded-[2px] border px-1.5 py-0.5 font-ledger text-[10.5px] font-semibold ${
+                      badge.tone === 'positive'
+                        ? 'border-[#285935]/30 bg-[#285935]/10 text-[#1f4a2a]'
+                        : badge.tone === 'negative'
+                          ? 'border-[#8f2424]/35 bg-[#8f2424]/10 text-[#851d1d]'
+                          : badge.tone === 'amber'
+                            ? 'border-[#a85412]/35 bg-[#a85412]/12 text-[#853e0a]'
+                            : 'border-[#241911]/18 bg-[#f4ead2] text-[#4d3b2b]'
+                    }`}
+                  >
+                    {badge.label[lang]}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 原地调查与休整按钮 */}
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">

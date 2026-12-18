@@ -10,13 +10,31 @@ import {
   WILDS_CALL_CONFIG,
 } from './config.ts';
 import {
+  actionStaminaError, canAct, computeEffectiveStaminaCost, isSoloShadowMeld, takeDamage,
+} from './actionRules.ts';
+export { computeEffectiveStaminaCost } from './actionRules.ts';
+import {
+  combatSpellAvailability,
+  computePhysicalDamagePreview,
+  computeRetreatPreview,
   createCombatState,
   executeCombatPhysicalAttack,
   executeCombatSpell,
   getEquippedWeapon,
   type CombatTurnCallbacks,
 } from './combat.ts';
-import { GAME_EVENTS, GAME_EVENTS_MAP } from './data/events.ts';
+import { GAME_EVENTS_MAP } from './data/events.ts';
+import { enterEvent, recordEventResolution } from './eventProgress.ts';
+import { evaluateChoiceAvailability } from './events/conditions.ts';
+import { resolveChoiceEffect } from './events/resolver.ts';
+import { selectNextEvent } from './events/selector.ts';
+import {
+  applyCaravanRelationAction,
+  applyOrchardRelationAction,
+  applyRavenRelationAction,
+  getAvailableCorpseItems,
+  getConsumableCaravanDiscountGen,
+} from './events/worldRelations.ts';
 import { FLOWERS_CATALOG, RAFFLESIA_GRANTED_LANGUAGES } from './data/flowers.ts';
 import {
   BASIC_RANDOM_FOODS,
@@ -27,29 +45,33 @@ import {
   type FoodEffectDefinition,
 } from './data/items.ts';
 import { MAP_NODES } from './data/map.ts';
+import { buildOutcomeDeltaBadges } from './outcomeBadges.ts';
+export { buildOutcomeDeltaBadges } from './outcomeBadges.ts';
 import {
   NPCS_CATALOG,
-  RACE_LABELS,
   buildNpcTradeSession,
+  tradeBelongsToRun,
   resolveNpcDisplayName,
 } from './data/npcs.ts';
 import { pickOriginForGeneration } from './data/origins.ts';
 import { SPELLS_CATALOG } from './data/spells.ts';
 import {
-  clearActiveRun,
+  computeDeterministicImproviseOutcome, parseImproviseAiPayload, VALID_RISK_TIERS,
+} from './sharedCatalog.ts';
+import {
+  commitRunAndWorld,
+  commitRunAndWorldAsync,
   loadWorldHistory,
-  saveActiveRun,
-  saveWorldHistory,
+  type CommitOptions,
+  type PersistResult,
 } from './storage.ts';
 import type {
   DeltaBadge,
   EndingType,
-  EventChoice,
   EventResolution,
   FactionId,
   FlowerId,
   FoodId,
-  GameEvent,
   GamePhase,
   GameState,
   InventoryItem,
@@ -62,6 +84,7 @@ import type {
 } from './types.ts';
 
 let instanceSeq = 1;
+let runSeq = 1;
 function makeInstanceId(itemId: ItemId): string {
   instanceSeq += 1;
   return `${itemId}_${Date.now().toString(36)}_${instanceSeq}`;
@@ -69,10 +92,6 @@ function makeInstanceId(itemId: ItemId): string {
 
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
-}
-
-function isSoloShadowMeld(state: GameState): boolean {
-  return state.flowerLanguage.permanent.includes('shadow_meld') && !state.companion;
 }
 
 export function createInventoryItem(
@@ -103,12 +122,33 @@ export function createInventoryItem(
   return base;
 }
 
+/** 将一个独立实例放入背包，沿用自动装备与咒刃限制，不重建实例或触发新食物替换。 */
+function receiveInstance(state: GameState, item: InventoryItem): GameState {
+  const autoEquip = ITEMS_CATALOG[item.itemId].category === 'weapon' && state.equippedWeaponInstanceId === null;
+  const next = {
+    ...state,
+    inventory: [...state.inventory, item],
+    equippedWeaponInstanceId: autoEquip ? item.instanceId : state.equippedWeaponInstanceId,
+  };
+  if (item.itemId === 'cursed_blade') {
+    next.maxSanity = Math.max(
+      RESOURCE_CONFIG.sanityMinCapFloor,
+      state.maxSanity - STATUS_CONFIG.cursedBladeSanityCapPenalty
+    );
+    next.sanity = Math.min(state.sanity, next.maxSanity);
+  }
+  return next;
+}
+
 export function grantItemToState(
   state: GameState,
   rawItemId: ItemId,
   count = 1,
   rng: () => number = Math.random
 ): { state: GameState; grantedIds: ItemId[]; replacedByEternal: boolean } {
+  if (!canAct(state) && state.phase !== 'TITLE') {
+    return { state, grantedIds: [], replacedByEternal: false };
+  }
   let nextState = state;
   const grantedIds: ItemId[] = [];
   let replacedByEternal = false;
@@ -128,43 +168,14 @@ export function grantItemToState(
     }
 
     const def = ITEMS_CATALOG[targetId];
-    if (def.stackable) {
-      const existingIdx = nextState.inventory.findIndex((it) => it.itemId === targetId);
-      if (existingIdx >= 0) {
-        const updated = nextState.inventory.map((it, idx) =>
-          idx === existingIdx ? { ...it, quantity: it.quantity + 1 } : it
-        );
-        nextState = { ...nextState, inventory: updated };
-      } else {
-        nextState = {
-          ...nextState,
-          inventory: [...nextState.inventory, createInventoryItem(targetId, 1, rng)],
-        };
-      }
-    } else {
-      const newInst = createInventoryItem(targetId, 1, rng);
-      const shouldAutoEquip =
-        def.category === 'weapon' && nextState.equippedWeaponInstanceId === null;
-      nextState = {
-        ...nextState,
-        inventory: [...nextState.inventory, newInst],
-        equippedWeaponInstanceId: shouldAutoEquip
-          ? newInst.instanceId
-          : nextState.equippedWeaponInstanceId,
-      };
-    }
-
-    // 获取咒刃：永久限制理智上限
-    if (targetId === 'cursed_blade') {
-      const nextCap = Math.max(
-        RESOURCE_CONFIG.sanityMinCapFloor,
-        nextState.maxSanity - STATUS_CONFIG.cursedBladeSanityCapPenalty
+    const existingIdx = def.stackable ? nextState.inventory.findIndex((it) => it.itemId === targetId) : -1;
+    if (existingIdx >= 0) {
+      const updated = nextState.inventory.map((it, idx) =>
+        idx === existingIdx ? { ...it, quantity: it.quantity + 1 } : it
       );
-      nextState = {
-        ...nextState,
-        maxSanity: nextCap,
-        sanity: Math.min(nextState.sanity, nextCap),
-      };
+      nextState = { ...nextState, inventory: updated };
+    } else {
+      nextState = receiveInstance(nextState, createInventoryItem(targetId, 1, rng));
     }
 
     grantedIds.push(targetId);
@@ -178,6 +189,7 @@ export function consumeItemFromState(
   itemId: ItemId,
   count = 1
 ): GameState {
+  if (!canAct(state)) return state;
   let remaining = count;
   const nextInv: InventoryItem[] = [];
   let nextEquipped = state.equippedWeaponInstanceId;
@@ -210,7 +222,7 @@ export function applySanityDelta(
   rawDelta: number,
   options?: { bypassGuard?: boolean; fromTobacco?: boolean }
 ): GameState {
-  if (rawDelta === 0) return state;
+  if (!canAct(state) || rawDelta === 0) return state;
   let delta = rawDelta;
 
   // 振奋期间不降低理智
@@ -254,7 +266,8 @@ export function applySanityDelta(
  * 统一生命变化（处理实际回血时触发雄壮效果）
  */
 export function applyHpDelta(state: GameState, rawDelta: number): GameState {
-  if (rawDelta === 0) return state;
+  if (!canAct(state) || rawDelta === 0) return state;
+  if (rawDelta < 0) return takeDamage(state, -rawDelta);
   const actualHeal = rawDelta > 0 ? Math.min(state.maxHp - state.hp, rawDelta) : 0;
   let nextHp = clamp(state.hp + rawDelta, 0, state.maxHp);
   let nextMaxHp = state.maxHp;
@@ -277,35 +290,12 @@ export function applyHpDelta(state: GameState, rawDelta: number): GameState {
   };
 }
 
-/**
- * 统一体力消耗计算（处理轻盈、乏力、测绘师折扣、假花「颠倒」与暗裔「融入暗影」）
- */
-export function computeEffectiveStaminaCost(
-  state: GameState,
-  baseCost: number,
-  isMove = false
-): number {
-  if (baseCost <= 0) return 0;
-  if (isSoloShadowMeld(state)) return 0;
-
-  let cost = baseCost;
-  if (isMove && state.companion?.ability === 'map_scout') {
-    cost = Math.max(1, cost - COMPANION_CONFIG.cartographerMoveStaminaDiscount);
-  }
-  if (state.modifiers.some((m) => m.id === 'nimble')) {
-    cost *= BLESSING_CURSE_PARAMS.nimbleStaminaFactor;
-  }
-  if (state.modifiers.some((m) => m.id === 'lethargy')) {
-    cost *= BLESSING_CURSE_PARAMS.lethargyStaminaFactor;
-  }
-  return Math.max(1, Math.round(cost));
-}
-
 export function applyStaminaSpend(
   state: GameState,
   rawCost: number,
   isMove = false
 ): GameState {
+  if (!canAct(state)) return state;
   const effectiveCost = computeEffectiveStaminaCost(state, rawCost, isMove);
   if (effectiveCost <= 0) return state;
 
@@ -337,10 +327,15 @@ export function createNewRun(
   rng: () => number = Math.random
 ): GameState {
   const origin = pickOriginForGeneration(world.generation, originId);
+  runSeq += 1;
+  const runId = `run_g${world.generation}_${Date.now().toString(36)}_${runSeq}`;
   let state: GameState = {
     phase,
     ending: null,
     generation: world.generation,
+    runId,
+    storageVersion: world.storageVersion ?? 0,
+    storageCommitId: world.storageCommitId,
     origin,
     hp: origin.maxHp,
     maxHp: origin.maxHp,
@@ -408,6 +403,12 @@ export function createNewRun(
     currentEventId: 'main_camp_departure',
     multiEventPickedChoiceIds: [],
     seenUniqueEvents: ['main_camp_departure'],
+    completedUniqueEvents: [],
+    eventRewardClaims: {},
+    eventSeenCounts: { main_camp_departure: 1 },
+    eventCompletionCounts: {},
+    eventLastCompletedTurn: {},
+    activeEventSeq: 1,
     combat: null,
     trade: null,
     worldMemory: [],
@@ -424,190 +425,214 @@ export function createNewRun(
   return state;
 }
 
-/**
- * 校验某事件选项是否满足条件、是否隐藏、锁定原因（隐藏条件不泄密）
- */
-export function evaluateChoiceAvailability(
-  choice: EventChoice,
-  state: GameState
-): { visible: boolean; disabledReason?: LocalizedText } {
-  const cond = choice.condition;
-  const effectiveStaminaCost = computeEffectiveStaminaCost(state, choice.staminaCost ?? 0);
+export { evaluateChoiceAvailability };
 
-  if (cond) {
-    const flags = new Set(state.worldMemory.map((m) => m.flag));
-    if (cond.requiredFlagsAll?.some((f) => !flags.has(f))) {
-      return { visible: false };
-    }
-    if (cond.excludedFlagsAny?.some((f) => flags.has(f))) {
-      return { visible: false };
-    }
-    if (cond.hiddenIfUnmet) {
-      if (cond.maxSanity !== undefined && state.sanity > cond.maxSanity) {
-        return { visible: false };
-      }
-      if (cond.minSanity !== undefined && state.sanity < cond.minSanity) {
-        return { visible: false };
-      }
-      if (
-        cond.requiredItemsAny &&
-        !cond.requiredItemsAny.some((id) => state.inventory.some((i) => i.itemId === id && i.quantity > 0))
-      ) {
-        return { visible: false };
-      }
-    }
-
-    if (cond.forbidKillingAuraRace && state.killingAuraRaces.includes(cond.forbidKillingAuraRace)) {
-      return {
-        visible: true,
-        disabledReason: {
-          zh: `你身上有针对${RACE_LABELS[cond.forbidKillingAuraRace].zh}的杀戮气息`,
-          en: `Blocked by killing aura (${RACE_LABELS[cond.forbidKillingAuraRace].en})`,
-        },
-      };
-    }
-
-    if (
-      cond.minFactionReputation &&
-      (state.factionReputations[cond.minFactionReputation.faction] ?? 0) <
-        cond.minFactionReputation.value
-    ) {
-      return {
-        visible: true,
-        disabledReason: { zh: '阵营声誉不足', en: 'Insufficient faction reputation' },
-      };
-    }
-
-    if (
-      cond.minNpcRelation &&
-      (state.npcRelations[cond.minNpcRelation.npcId] ?? 0) < cond.minNpcRelation.value
-    ) {
-      return {
-        visible: true,
-        disabledReason: { zh: 'NPC 关系不足', en: 'Insufficient NPC relation' },
-      };
-    }
-
-    if (
-      cond.requiredItemsAny &&
-      !cond.requiredItemsAny.some((id) => state.inventory.some((i) => i.itemId === id && i.quantity > 0))
-    ) {
-      const namesZh = cond.requiredItemsAny.map((id) => ITEMS_CATALOG[id].name.zh).join(' / ');
-      const namesEn = cond.requiredItemsAny.map((id) => ITEMS_CATALOG[id].name.en).join(' / ');
-      return {
-        visible: true,
-        disabledReason: { zh: `需要: ${namesZh}`, en: `Requires: ${namesEn}` },
-      };
-    }
-
-    if (cond.minGold !== undefined && state.gold < cond.minGold) {
-      return {
-        visible: true,
-        disabledReason: { zh: `需要 ${cond.minGold} 金币`, en: `Need ${cond.minGold} Gold` },
-      };
-    }
-
-    if (cond.minSanity !== undefined && state.sanity < cond.minSanity) {
-      return {
-        visible: true,
-        disabledReason: {
-          zh: `理智过低（需 >= ${cond.minSanity}）`,
-          en: `Sanity too low (need >= ${cond.minSanity})`,
-        },
-      };
-    }
-
-    if (cond.maxSanity !== undefined && state.sanity > cond.maxSanity) {
-      return {
-        visible: true,
-        disabledReason: {
-          zh: `理智过高（需 <= ${cond.maxSanity}）`,
-          en: `Sanity too high (need <= ${cond.maxSanity})`,
-        },
-      };
-    }
-  }
-
-  if (choice.isSleepAction && state.sanity < RESOURCE_CONFIG.lowSanityThreshold) {
+function foodUseError(state: GameState, foodId: FoodId): LocalizedText | undefined {
+  if (state.statuses.nauseaActions > 0) {
     return {
-      visible: true,
-      disabledReason: {
-        zh: `低理智(${state.sanity}<${RESOURCE_CONFIG.lowSanityThreshold})无法正常入眠`,
-        en: `Low Sanity (<${RESOURCE_CONFIG.lowSanityThreshold}): cannot sleep`,
-      },
+      zh: `处于【反胃】状态（剩余 ${state.statuses.nauseaActions} 次行动），暂时无法进食。`,
+      en: `Nauseated (${state.statuses.nauseaActions} actions left): cannot eat now.`,
     };
   }
-
-  // 若拥有假花「颠倒」或独行暗裔「融入暗影」，无需因体力门槛锁定
-  const ignoresStaminaFloor =
-    state.flowerLanguage.inversionActionsLeft > 0 || isSoloShadowMeld(state);
-  if (!ignoresStaminaFloor && effectiveStaminaCost > 0 && state.stamina < effectiveStaminaCost) {
+  const threshold = FOOD_EFFECTS[foodId].requiresSanityBelow;
+  if (threshold !== undefined && state.sanity >= threshold) {
+    const name = ITEMS_CATALOG[foodId].name;
     return {
-      visible: true,
-      disabledReason: {
-        zh: `体力不足（需 ${effectiveStaminaCost}，当前 ${state.stamina}）`,
-        en: `Not enough Stamina (need ${effectiveStaminaCost})`,
-      },
+      zh: `理智必须低于 ${threshold} 才能食用【${name.zh}】。`,
+      en: `Sanity must be below ${threshold} to consume [${name.en}].`,
     };
   }
-
-  return { visible: true };
 }
 
-/**
- * 判断玩家当前是否具备任何恢复体力的手段（食物、精力药剂、法术低语缝合、安全休息）
- */
-export function hasAnyStaminaRecoveryOption(state: GameState): boolean {
-  // 1. 背包里的食物（非反胃且满足理智）或精力药剂
+/** 修复、强化或合成火源后，仍须通过当前选项的完整条件检查。 */
+function canPrepareFireSource(state: GameState, world?: WorldHistory): boolean {
+  const event = GAME_EVENTS_MAP[state.currentEventId];
+  if (!event?.choices.some(choice => choice.condition?.requireFireSourceDurability)) return false;
   for (const item of state.inventory) {
-    if (item.quantity <= 0) continue;
     const def = ITEMS_CATALOG[item.itemId];
-    if (def.category === 'medicine' && (def.staminaRestore ?? 0) > 0) return true;
-    if (def.category === 'food' && state.statuses.nauseaActions <= 0) {
-      const fx = FOOD_EFFECTS[item.itemId as FoodId];
-      if (!fx) continue;
-      if (fx.requiresSanityBelow !== undefined && state.sanity >= fx.requiresSanityBelow) continue;
-      if ((fx.staminaDelta ?? 0) > 0 || fx.staminaToFull || fx.restoreAllToFull) return true;
-    }
+    if (!def?.isFireSource || def.category !== 'weapon' || item.quantity <= 0) continue;
+    const repaired = repairWeaponWithWhetstone(state, item.instanceId);
+    if (!repaired.error && canPerformAnyStaminaAction(repaired.state, world)) return true;
+    const enhanced = enhanceWeaponWithStone(state, item.instanceId);
+    if (!enhanced.error && canPerformAnyStaminaAction(enhanced.state, world)) return true;
   }
-  // 2. 可施放的低语缝合
-  if (
-    state.knownSpells.includes('whisper_mend') &&
-    state.mana >= SPELLS_CATALOG.whisper_mend.manaCost
-  ) {
-    return true;
-  }
-  // 3. 理智足够支持休息
-  if (state.sanity >= RESOURCE_CONFIG.lowSanityThreshold) {
-    return true;
+  // 按配方顺序预览材料链。仅构建临时物品，不推进正式实例序号。
+  let preview = state;
+  for (const recipe of FIELD_CRAFT_RECIPES) {
+    if (!recipe.ingredients.every(id => preview.inventory.some(it => it.itemId === id && it.quantity > 0))) continue;
+    for (const id of recipe.ingredients) preview = consumeItemFromState(preview, id);
+    const def = ITEMS_CATALOG[recipe.result];
+    preview = { ...preview, inventory: [...preview.inventory, {
+      instanceId: recipe.id, itemId: recipe.result, quantity: 1, durability: def.maxDurability,
+    }] };
+    if (def.isFireSource && canPerformAnyStaminaAction(preview, world)) return true;
   }
   return false;
 }
 
-/**
- * 判断玩家是否没有任何合法可执行的行动（既无法做当前事件选项、也无法移动/调查/休息，且无体恢手段）
- */
-export function canPerformAnyStaminaAction(state: GameState): boolean {
-  if (state.combat) return true;
+/** 非战斗只能通过行囊、地图、当前交易与已注册的事件选项脱困。预判不抽随机数、不生成物品。 */
+function canRecoverInField(state: GameState, world?: WorldHistory): boolean {
+  if (state.sanity >= RESOURCE_CONFIG.lowSanityThreshold) return true;
+  if (state.companion && canPerformAnyStaminaAction(dismissCompanion(state), world)) return true;
+  if (canPrepareFireSource(state, world)) return true;
+
+  // 先试用现有补给准备事件。药剂、法卷不推进回合，必须扣掉用于准备的物品。
+  let prepared = state;
+  for (const item of state.inventory) {
+    if (item.quantity <= 0) continue;
+    const def = ITEMS_CATALOG[item.itemId];
+    if (def?.category === 'medicine') {
+      if (def.staminaRestore && def.staminaRestore > 0) return true;
+      if (def.hpRestore && prepared.hp < prepared.maxHp) {
+        prepared = applyHpDelta(consumeItemFromState(prepared, item.itemId, item.quantity), def.hpRestore * item.quantity);
+      }
+      if (def.manaRestore && prepared.mana < prepared.maxMana) {
+        prepared = {
+          ...consumeItemFromState(prepared, item.itemId, item.quantity),
+          mana: Math.min(prepared.maxMana, prepared.mana + def.manaRestore * item.quantity),
+        };
+      }
+    } else if (def?.category === 'spell_tome' && def.grantsSpell && !prepared.knownSpells.includes(def.grantsSpell)) {
+      prepared = {
+        ...consumeItemFromState(prepared, item.itemId),
+        knownSpells: [...prepared.knownSpells, def.grantsSpell],
+      };
+    }
+  }
+  if (prepared !== state && canPerformAnyStaminaAction(prepared, world)) return true;
+
+  // 累计能否通过进食解锁睡眠，不改变其他物品的当前食用门槛。
+  let potentialSanity = prepared.sanity;
+  for (const item of prepared.inventory) {
+    if (item.quantity <= 0) continue;
+    const def = ITEMS_CATALOG[item.itemId];
+    if (def?.category === 'flower') {
+      const id = item.itemId as FlowerId;
+      const flower = FLOWERS_CATALOG[id];
+      if (!prepared.flowerLanguage.usedFlowersThisRun.includes(id) &&
+          prepared.hp + (flower.hpDelta ?? 0) > 0 &&
+          (applySanityDelta(prepared, flower.sanityRestore).sanity >= RESOURCE_CONFIG.lowSanityThreshold ||
+            id === 'fake_flower' || id === 'darkkin_relic_flower' || id === 'rafflesia')) return true;
+    } else if (def?.category === 'food') {
+      const id = item.itemId as FoodId;
+      const fx = FOOD_EFFECTS[id];
+      if (foodUseError(prepared, id) || prepared.hp + (fx.hpDelta ?? 0) <= 0) continue;
+      // 祭坛遗物是一次可执行的随机尝试。吃完仍无出路时会再次判定。
+      if ((fx.staminaDelta ?? 0) > 0 || fx.staminaToFull || fx.restoreAllToFull || fx.isAltarRelic) return true;
+      if (fx.sanityDelta && fx.sanityDelta > 0) {
+        const gain = applySanityDelta(prepared, fx.sanityDelta).sanity - prepared.sanity;
+        potentialSanity = Math.min(prepared.maxSanity, potentialSanity + gain * item.quantity);
+        if (potentialSanity >= RESOURCE_CONFIG.lowSanityThreshold) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function canBuyRecovery(state: GameState, world?: WorldHistory): boolean {
+  const trade = state.trade;
+  if (!trade || trade.refusedReason || !tradeBelongsToRun(state, world)) return false;
+  if (trade.firstItemDiscountActive && (!world || getConsumableCaravanDiscountGen(world, state.generation) === null)) {
+    return false;
+  }
+  for (const offer of trade.offers) {
+    if (offer.stock <= 0) continue;
+    // 依照实际出售逻辑计算可筹金币，不可同时依赖已卖出的物品。
+    let buyer = state;
+    for (const item of state.inventory) {
+      if (buyer.gold >= offer.price) break;
+      let remaining = item.quantity;
+      while (buyer.gold < offer.price && remaining-- > 0) {
+        const sold = sellItemToTradeSession(buyer, item.instanceId);
+        if (sold === buyer) break;
+        buyer = sold;
+      }
+    }
+    if (buyer.gold < offer.price) continue;
+    const itemId = buyer.statuses.replaceNextFoodWithEternal && ITEMS_CATALOG[offer.itemId]?.category === 'food'
+      ? 'eternal_fruit' : offer.itemId;
+    const preview = { ...buyer, gold: buyer.gold - offer.price, inventory: [...buyer.inventory,
+      { itemId, quantity: 1, instanceId: 'preview', durability: ITEMS_CATALOG[itemId].maxDurability }] };
+    if (canPerformAnyStaminaAction(preview, world) || canRecoverInField(preview, world)) return true;
+  }
+  return false;
+}
+
+/** 只统计当前场景可用的体力恢复手段。 */
+export function hasAnyStaminaRecoveryOption(state: GameState, world?: WorldHistory): boolean {
+  if (!canAct(state)) return false;
+  if (!state.combat) return canRecoverInField(state, world) || canBuyRecovery(state, world);
+  for (const item of state.inventory) {
+    if (item.quantity <= 0) continue;
+    const def = ITEMS_CATALOG[item.itemId];
+    if (def?.category === 'medicine' && (def.staminaRestore ?? 0) > 0) return true;
+    if (def?.category === 'food') {
+      const id = item.itemId as FoodId;
+      const fx = FOOD_EFFECTS[id];
+      if (!fx || foodUseError(state, id)) continue;
+      if ((fx.staminaDelta ?? 0) > 0 || fx.staminaToFull || fx.restoreAllToFull ||
+          fx.isAltarRelic) return true;
+    }
+  }
+  return state.knownSpells.some(id => (SPELLS_CATALOG[id]?.healStamina ?? 0) > 0 &&
+    combatSpellAvailability(state, id).canCast);
+}
+
+/** 战斗中仍能使用行囊。只认可确实能解锁行动的准备，不把打开菜单本身算成出路。 */
+function canPrepareCombatAction(state: GameState): boolean {
+  const items = state.inventory.filter(item => item.quantity > 0);
+  const has = (id: ItemId) => items.some(item => item.itemId === id);
+  const unused = (id: FlowerId) => has(id) && !state.flowerLanguage.usedFlowersThisRun.includes(id);
+  if (unused('fake_flower') || unused('rafflesia') || unused('darkkin_relic_flower')) return true;
+  // 角色页允许解散同行者，解散前仍须按原价攻击。
+  if (state.companion && state.flowerLanguage.permanent.includes('shadow_meld')) return true;
+
+  let mana = state.mana;
+  const knownSpells = [...state.knownSpells];
+  for (const item of items) {
+    if (item.itemId === 'cursed_blade' && (item.durability === undefined || item.durability > 0 ||
+        has('whetstone') || (has('enhance_stone') && (item.enhanceLevel ?? 0) < COMBAT_CONFIG.enhanceMaxLevel))) {
+      return true;
+    }
+    const def = ITEMS_CATALOG[item.itemId];
+    if (def?.category === 'spell_tome' && def.grantsSpell) knownSpells.push(def.grantsSpell);
+    if (def?.category === 'medicine' && def.manaRestore) {
+      mana = Math.min(state.maxMana, mana + def.manaRestore * item.quantity);
+    }
+  }
+  const prepared = { ...state, mana, knownSpells };
+  return knownSpells.some(id => combatSpellAvailability(prepared, id).canCast);
+}
+
+/** 战斗期间不能借用当前事件、地图、调查或扎营的行动资格。 */
+export function canPerformAnyStaminaAction(state: GameState, world?: WorldHistory): boolean {
+  if (!canAct(state)) return false;
+  if (state.combat) {
+    return computePhysicalDamagePreview(state).canAttack ||
+      computeRetreatPreview(state).canRetreat ||
+      state.knownSpells.some(id => combatSpellAvailability(state, id).canCast) ||
+      canPrepareCombatAction(state);
+  }
   if (state.sanity >= RESOURCE_CONFIG.lowSanityThreshold) return true; // 可睡眠/休息
 
   const ev = GAME_EVENTS_MAP[state.currentEventId];
   if (ev) {
     for (const ch of ev.choices) {
-      const av = evaluateChoiceAvailability(ch, state);
+      const av = evaluateChoiceAvailability(ch, state, world);
       if (av.visible && !av.disabledReason) return true;
     }
   }
 
   const moveCost = computeEffectiveStaminaCost(state, RESOURCE_CONFIG.moveStaminaCost, true);
-  if (state.stamina >= moveCost || isSoloShadowMeld(state) || state.flowerLanguage.inversionActionsLeft > 0) {
+  if (MAP_NODES[state.currentNodeId]?.connections.some(id => MAP_NODES[id]) &&
+      (state.stamina >= moveCost || state.flowerLanguage.inversionActionsLeft > 0)) {
     return true;
   }
 
   const invCost = computeEffectiveStaminaCost(state, RESOURCE_CONFIG.investigateStaminaCost);
   if (
     !state.investigatedNodeIds.includes(state.currentNodeId) &&
-    state.stamina >= invCost
+    (state.stamina >= invCost || state.flowerLanguage.inversionActionsLeft > 0)
   ) {
     return true;
   }
@@ -623,6 +648,7 @@ export function recordWorldKill(
   world: WorldHistory,
   params: { npcId?: string; isUniqueNpc?: boolean; race?: RaceId; faction?: FactionId }
 ): { state: GameState; world: WorldHistory; auraTriggered: boolean } {
+  if (state.generation !== world.generation || !canAct(state)) return { state, world, auraTriggered: false };
   let nextState = state;
   let nextWorld = world;
   let auraTriggered = false;
@@ -711,6 +737,7 @@ function applySingleFoodEffect(
 
   if (fx.hpDelta) {
     nextState = applyHpDelta(nextState, fx.hpDelta);
+    if (nextState.hp <= 0) return { state: nextState, notes };
   }
   if (fx.staminaToFull) {
     nextState = { ...nextState, stamina: nextState.maxStamina };
@@ -930,6 +957,8 @@ export function eatFoodItem(
   instanceId: string,
   rng: () => number = Math.random
 ): { state: GameState; world: WorldHistory; error?: LocalizedText } {
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
   const item = state.inventory.find((it) => it.instanceId === instanceId && it.quantity > 0);
   if (!item) return { state, world };
   const def = ITEMS_CATALOG[item.itemId];
@@ -938,27 +967,8 @@ export function eatFoodItem(
   const foodId = item.itemId as FoodId;
   const fx = FOOD_EFFECTS[foodId];
 
-  if (state.statuses.nauseaActions > 0) {
-    return {
-      state,
-      world,
-      error: {
-        zh: `处于【反胃】状态（剩余 ${state.statuses.nauseaActions} 次行动），暂时无法进食。`,
-        en: `Nauseated (${state.statuses.nauseaActions} actions left): cannot eat now.`,
-      },
-    };
-  }
-
-  if (fx.requiresSanityBelow !== undefined && state.sanity >= fx.requiresSanityBelow) {
-    return {
-      state,
-      world,
-      error: {
-        zh: `理智必须低于 ${fx.requiresSanityBelow} 才能食用【${def.name.zh}】。`,
-        en: `Sanity must be below ${fx.requiresSanityBelow} to consume [${def.name.en}].`,
-      },
-    };
-  }
+  const error = foodUseError(state, foodId);
+  if (error) return { state, world, error };
 
   let nextState = state;
   // 消耗甘蔗长度或普通食物数量
@@ -995,6 +1005,7 @@ export function eatFoodItem(
       pickedFoods.push(chosen);
       const res = applySingleFoodEffect(nextState, chosen, rng);
       nextState = res.state;
+      if (nextState.hp <= 0) break;
       allNotes.push(...res.notes);
     }
     const pickedZh = pickedFoods.map((id) => ITEMS_CATALOG[id].name.zh).join('、');
@@ -1047,6 +1058,8 @@ export function cookFoodWithMethod(
   method: 'torch' | 'stamina',
   rng: () => number = Math.random
 ): { state: GameState; world: WorldHistory; error?: LocalizedText } {
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
   const recipe = COOKING_RECIPES.find((r) => r.id === recipeId);
   if (!recipe) return { state, world };
 
@@ -1128,6 +1141,8 @@ export function useFlowerItem(
   flowerId: FlowerId,
   rng: () => number = Math.random
 ): { state: GameState; world: WorldHistory; error?: LocalizedText } {
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
   const hasFlower = state.inventory.some((it) => it.itemId === flowerId && it.quantity > 0);
   if (!hasFlower) return { state, world };
 
@@ -1149,6 +1164,9 @@ export function useFlowerItem(
   nextState = applySanityDelta(nextState, fDef.sanityRestore);
 
   if (fDef.hpDelta) nextState = applyHpDelta(nextState, fDef.hpDelta);
+  if (nextState.hp <= 0) {
+    return finalizeDeathCheck(nextState, world, { zh: '使用花卉时陨落', en: 'Perished using a flower' }, rng);
+  }
   if (fDef.satietyDelta) {
     nextState = {
       ...nextState,
@@ -1288,6 +1306,8 @@ export function useSupplyItem(
   instanceId: string,
   rng: () => number = Math.random
 ): { state: GameState; world: WorldHistory; error?: LocalizedText } {
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
   const item = state.inventory.find((it) => it.instanceId === instanceId && it.quantity > 0);
   if (!item) return { state, world };
   const def = ITEMS_CATALOG[item.itemId];
@@ -1317,7 +1337,7 @@ export function useSupplyItem(
         turnStamp: nextState.turn + 1,
       },
     };
-    return { state: nextState, world };
+    return checkCombatContinuation(nextState, world, rng);
   }
 
   if (def.category !== 'medicine') {
@@ -1359,13 +1379,14 @@ export function useSupplyItem(
     },
   };
 
-  return { state: nextState, world };
+  return checkCombatContinuation(nextState, world, rng);
 }
 
 /**
  * 武器装备 / 修复 / 强化 / 丢弃
  */
 export function equipWeapon(state: GameState, instanceId: string): GameState {
+  if (!canAct(state)) return state;
   const found = state.inventory.find((it) => it.instanceId === instanceId);
   if (!found || ITEMS_CATALOG[found.itemId].category !== 'weapon') return state;
   return { ...state, equippedWeaponInstanceId: instanceId };
@@ -1375,6 +1396,7 @@ export function repairWeaponWithWhetstone(
   state: GameState,
   weaponInstanceId: string
 ): { state: GameState; error?: LocalizedText } {
+  if (!canAct(state)) return { state };
   const hasStone = state.inventory.some((it) => it.itemId === 'whetstone' && it.quantity > 0);
   if (!hasStone) return { state, error: { zh: '需要磨刀石', en: 'Need Whetstone' } };
   const target = state.inventory.find((it) => it.instanceId === weaponInstanceId);
@@ -1409,6 +1431,7 @@ export function enhanceWeaponWithStone(
   state: GameState,
   weaponInstanceId: string
 ): { state: GameState; error?: LocalizedText } {
+  if (!canAct(state)) return { state };
   const hasStone = state.inventory.some((it) => it.itemId === 'enhance_stone' && it.quantity > 0);
   if (!hasStone) return { state, error: { zh: '需要秘银锻石', en: 'Need Runed Forge Stone' } };
   const target = state.inventory.find((it) => it.instanceId === weaponInstanceId);
@@ -1444,6 +1467,7 @@ export function enhanceWeaponWithStone(
 }
 
 export function discardInventoryItem(state: GameState, instanceId: string): GameState {
+  if (!canAct(state)) return state;
   const target = state.inventory.find((it) => it.instanceId === instanceId);
   if (!target) return state;
   const nextInv = state.inventory
@@ -1470,6 +1494,7 @@ export function craftFieldRecipe(
   recipeId: string,
   rng: () => number = Math.random
 ): GameState {
+  if (!canAct(state)) return state;
   const recipe = FIELD_CRAFT_RECIPES.find((r) => r.id === recipeId);
   if (!recipe) return state;
   const [ingA, ingB] = recipe.ingredients;
@@ -1530,6 +1555,7 @@ function applyActionTick(
   // 3. 中毒：每次行动额外失去 1 生命和 1 体力
   if (next.statuses.poisoned) {
     next = applyHpDelta(next, -STATUS_CONFIG.poisonHpLossPerAction);
+    if (next.hp <= 0) return { state: next, tickNotes };
     if (!soloShadow) {
       next = {
         ...next,
@@ -1542,18 +1568,21 @@ function applyActionTick(
   // 4. 流血：每次行动额外失去 1 生命
   if (next.statuses.bleeding) {
     next = applyHpDelta(next, -STATUS_CONFIG.bleedingActionHpLoss);
+    if (next.hp <= 0) return { state: next, tickNotes };
     tickNotes.push({ zh: '【流血】生命-1', en: '[Bleeding] -1 HP' });
   }
 
   // 5. 饱食度过低持续损失生命
   if (next.satiety === 0) {
     next = applyHpDelta(next, -RESOURCE_CONFIG.starvationZeroHpLoss);
+    if (next.hp <= 0) return { state: next, tickNotes };
     tickNotes.push({
       zh: `【饥饿濒危】生命-${RESOURCE_CONFIG.starvationZeroHpLoss}`,
       en: `[Starving] -${RESOURCE_CONFIG.starvationZeroHpLoss} HP`,
     });
   } else if (next.satiety <= RESOURCE_CONFIG.starvationMildThreshold) {
     next = applyHpDelta(next, -RESOURCE_CONFIG.starvationMildHpLoss);
+    if (next.hp <= 0) return { state: next, tickNotes };
     tickNotes.push({
       zh: `【饥饿】生命-${RESOURCE_CONFIG.starvationMildHpLoss}`,
       en: `[Hungry] -${RESOURCE_CONFIG.starvationMildHpLoss} HP`,
@@ -1670,6 +1699,19 @@ function applyActionTick(
   return { state: next, tickNotes };
 }
 
+const actionDeath = { zh: '行动中陨落', en: 'Perished during an action' };
+
+/** 保留旧调用名。读档和行囊操作均按实际场景判定，不推进回合或重放战斗。 */
+export function checkCombatContinuation(state: GameState, world: WorldHistory, rng = Math.random) {
+  return finalizeDeathCheck(state, world, actionDeath, rng);
+}
+
+function interruptedAction(state: GameState, world: WorldHistory, rng: () => number) {
+  if (state.generation !== world.generation || !canAct(state)) {
+    return finalizeDeathCheck(state, world, actionDeath, rng);
+  }
+}
+
 /**
  * 统一终局结算：
  * 1. hp <= 0 -> DEATH_NORMAL，生成未知遗体并从携带物品中随机保留 1~3 件写入 WorldHistory
@@ -1681,12 +1723,27 @@ export function finalizeDeathCheck(
   causeOfDeath: LocalizedText,
   rng: () => number = Math.random
 ): { state: GameState; world: WorldHistory } {
-  if (state.phase === 'VICTORY' || state.phase === 'GAME_OVER') {
+  // 伤害入口已锁定终局，但只有这里能提交遗体。重放过期行动不能再次推进世界。
+  const pendingDeath = state.hp <= 0 && state.ending === 'DEATH_NORMAL' && !state.generatedCorpse;
+  if (state.phase !== 'PLAYING' && !pendingDeath) {
     return { state, world };
   }
+  const previous = world.pastRuns.find(run => run.generation === state.generation);
+  if (previous) {
+    const died = previous.ending === 'DEATH_NORMAL';
+    return {
+      state: {
+        ...state,
+        phase: died || previous.ending === 'DEVOURED_BY_WILDS' ? 'GAME_OVER' : 'VICTORY',
+        ending: previous.ending, hp: died ? 0 : state.hp, combat: null, trade: null,
+        generatedCorpse: world.corpses.find(corpse => corpse.generation === state.generation) ?? null,
+      },
+      world,
+    };
+  }
+  if (state.generation !== world.generation) return { state, world };
 
-  // 先检查是否已满足胜利结局
-  if (state.ending === 'VICTORY_BEACON' || state.ending === 'VICTORY_COVENANT') {
+  if (state.hp > 0 && (state.ending === 'VICTORY_BEACON' || state.ending === 'VICTORY_COVENANT')) {
     const nextWorld: WorldHistory = {
       ...world,
       generation: world.generation + 1,
@@ -1710,11 +1767,7 @@ export function finalizeDeathCheck(
 
   if (state.hp <= 0) {
     // 普通死亡：在死亡地点生成未知遗体，随机保留几件携带物品
-    const carryPool: ItemId[] = [];
-    for (const item of state.inventory) {
-      if (item.quantity > 0) carryPool.push(item.itemId);
-    }
-    const shuffled = [...carryPool].sort(() => rng() - 0.5);
+    const shuffled = state.inventory.filter(item => item.quantity > 0).sort(() => rng() - 0.5);
     const keepCount =
       shuffled.length === 0
         ? 0
@@ -1725,7 +1778,8 @@ export function finalizeDeathCheck(
                 rng() * (CORPSE_CONFIG.maxRetainedItems - CORPSE_CONFIG.minRetainedItems + 1)
               )
           );
-    const retained = shuffled.slice(0, keepCount);
+    // 冻结死亡时选中的实例，保留其数量及所有可序列化附加属性。
+    const retained = structuredClone(shuffled.slice(0, keepCount));
 
     const corpse: UnknownCorpse = {
       id: `corpse_gen${state.generation}_${Date.now().toString(36)}`,
@@ -1759,6 +1813,7 @@ export function finalizeDeathCheck(
         ...state,
         phase: 'GAME_OVER',
         ending: 'DEATH_NORMAL',
+        hp: 0,
         combat: null,
         trade: null,
         generatedCorpse: corpse,
@@ -1768,7 +1823,7 @@ export function finalizeDeathCheck(
   }
 
   // 检查是否触发特殊死亡「被荒野吞噬」（无任何可用体力行动且无可用恢复手段）
-  if (!canPerformAnyStaminaAction(state) && !hasAnyStaminaRecoveryOption(state)) {
+  if (!canPerformAnyStaminaAction(state, world) && !hasAnyStaminaRecoveryOption(state, world)) {
     const nextWorld: WorldHistory = {
       ...world,
       generation: world.generation + 1,
@@ -1795,8 +1850,8 @@ export function finalizeDeathCheck(
         generatedCorpse: null,
         lastOutcome: {
           narrative: {
-            zh: '你的体力彻底耗尽，手中既无可用食物药剂，理智与环境也不容再战或休眠。风雪合拢，你被荒野彻底吞噬，连一具遗体也未曾留下。',
-            en: 'Exhausted with zero stamina actions or recovery left, the storm swallows you whole—leaving neither corpse nor relic behind.',
+            zh: '你已无力继续行动，也找不到恢复体力的办法。风雪合拢，荒野吞噬了你，连一具遗体也未曾留下。',
+            en: 'Too exhausted to act and with no way to recover, you vanish into the storm, leaving neither corpse nor relic behind.',
           },
           badges: [{ kind: 'status', label: { zh: '被荒野吞噬', en: 'Devoured by Wilds' }, tone: 'negative' }],
           worldRemembered: false,
@@ -1812,7 +1867,7 @@ export function finalizeDeathCheck(
 }
 
 /**
- * 为当前节点选取下一个事件（支持玫瑰魅力四射、延迟事件、前代未知遗体、高/低理智、荒野呼唤权重、低体力防卡档加权）
+ * 为当前节点选取下一个事件（委托统一事件选择器，保留 100% 兼容接口）
  */
 export function selectNextEventForNode(
   state: GameState,
@@ -1820,141 +1875,12 @@ export function selectNextEventForNode(
   nodeId: string,
   rng: () => number = Math.random
 ): { eventId: string; state: GameState } {
-  let nextState = state;
-  const node = MAP_NODES[nodeId];
+  return selectNextEvent(state, world, nodeId, rng);
+}
 
-  // 1. 玫瑰花语「魅力四射」：下一次行动被替换为随机友好 NPC
-  if (nextState.flowerLanguage.oneShot.replaceNextActionWithFriendlyNpc) {
-    nextState = {
-      ...nextState,
-      flowerLanguage: {
-        ...nextState.flowerLanguage,
-        oneShot: {
-          ...nextState.flowerLanguage.oneShot,
-          replaceNextActionWithFriendlyNpc: false,
-        },
-      },
-    };
-    const friendlyNpcEvents = ['npc_erin_encounter', 'npc_lin_encounter', 'npc_kael_encounter', 'npc_marrow_encounter']
-      .filter((evId) => {
-        const npcId = GAME_EVENTS_MAP[evId]?.npcId;
-        return !npcId || (!world.slainUniqueNpcIds.includes(npcId) && !nextState.slainNpcIdsThisRun.includes(npcId));
-      });
-    if (friendlyNpcEvents.length > 0) {
-      const picked = friendlyNpcEvents[Math.floor(rng() * friendlyNpcEvents.length)];
-      return { eventId: picked, state: nextState };
-    }
-  }
-
-  // 2. 延迟触发事件到期（如雪人肉/雪绒花引来的雪人）
-  const dueDelayed = nextState.delayedEvents.find((d) => d.remainingActions <= 0);
-  if (dueDelayed) {
-    nextState = {
-      ...nextState,
-      delayedEvents: nextState.delayedEvents.filter((d) => d.id !== dueDelayed.id),
-    };
-    return { eventId: dueDelayed.eventId, state: nextState };
-  }
-
-  // 3. 跨周目未知遗体事件（仅当前节点存在未搜刮遗体且玩家在当前局未忽略时）
-  const unlootedCorpse = world.corpses.find(
-    (c) => c.nodeId === nodeId && !c.looted && c.items.length > 0
-  );
-  if (unlootedCorpse && nextState.currentEventId !== 'history_unknown_corpse') {
-    return { eventId: 'history_unknown_corpse', state: nextState };
-  }
-
-  // 4. 固定主线节点事件（未见过且节点指定，或核心终点节点）
-  if (node?.mainStoryEventId) {
-    if (
-      nodeId === 'wilds_core' ||
-      !nextState.seenUniqueEvents.includes(node.mainStoryEventId)
-    ) {
-      return { eventId: node.mainStoryEventId, state: nextState };
-    }
-  }
-
-  // 5. 区域池加权抽取
-  const eligible = GAME_EVENTS.filter((ev) => {
-    if (ev.poolTags.includes('delayed_only') || ev.category === 'history') return false;
-    if (ev.id === 'main_camp_departure' || ev.id === 'main_wilds_core_finale') return false;
-    if (ev.unique && nextState.seenUniqueEvents.includes(ev.id)) return false;
-    if (ev.minWildsCall !== undefined && nextState.wildsCall < ev.minWildsCall) return false;
-    if (ev.maxWildsCall !== undefined && nextState.wildsCall > ev.maxWildsCall) return false;
-    if (ev.minSanity !== undefined && nextState.sanity < ev.minSanity) return false;
-    if (ev.maxSanity !== undefined && nextState.sanity > ev.maxSanity) return false;
-    if (ev.npcId) {
-      const npcDef = NPCS_CATALOG[ev.npcId];
-      if (npcDef?.isUnique && (world.slainUniqueNpcIds.includes(ev.npcId) || nextState.slainNpcIdsThisRun.includes(ev.npcId))) {
-        return false;
-      }
-    }
-    if (ev.condition && !ev.condition(nextState)) return false;
-
-    const tagMatch = node
-      ? ev.poolTags.some((tag) => node.eventPoolTags.includes(tag))
-      : true;
-    return tagMatch || ev.id === 'growth_talking_mushroom' || ev.id === 'growth_cursed_blade';
-  });
-
-  if (eligible.length === 0) {
-    return { eventId: 'event_forgotten_supply_cache', state: nextState };
-  }
-
-  const weighted = eligible.map((ev) => {
-    let w = ev.priority;
-
-    // 荒野呼唤影响高级/低级事件概率
-    if (nextState.wildsCall >= WILDS_CALL_CONFIG.highTierCallThreshold) {
-      const delta = nextState.wildsCall - WILDS_CALL_CONFIG.highTierCallThreshold;
-      if (ev.priority >= 70) {
-        w *= 1 + delta * WILDS_CALL_CONFIG.highTierWeightBonusPerPoint;
-      } else {
-        w *= Math.max(
-          WILDS_CALL_CONFIG.minLowTierWeightFactor,
-          1 - delta * WILDS_CALL_CONFIG.lowTierWeightPenaltyPerPoint
-        );
-      }
-    }
-
-    // 咒刃成长事件：理智越高再次遭遇的概率越高
-    if (ev.id === 'growth_cursed_blade') {
-      w *= 0.6 + (nextState.sanity / 100) * 1.4;
-    }
-
-    // 暗裔遗种「融入暗影」：提高遭遇暗裔 NPC 的概率
-    if (
-      nextState.flowerLanguage.permanent.includes('shadow_meld') &&
-      (ev.npcId === 'nyx' || ev.npcId === 'darkkin_drifter')
-    ) {
-      w *= 2.4;
-    }
-
-    // 后台隐藏防卡档机制：体力较低时提高能恢复体力的事件出现概率
-    if (
-      nextState.stamina <= RESOURCE_CONFIG.antiSoftlockStaminaThreshold &&
-      ev.providesStaminaRecovery
-    ) {
-      w *= RESOURCE_CONFIG.antiSoftlockWeightMultiplier;
-    }
-
-    // 避免连续原地重复同一非主线事件
-    if (ev.id === nextState.currentEventId && eligible.length > 1) {
-      w *= 0.15;
-    }
-
-    return { ev, w };
-  });
-
-  const totalW = weighted.reduce((acc, item) => acc + item.w, 0);
-  let roll = rng() * totalW;
-  for (const entry of weighted) {
-    roll -= entry.w;
-    if (roll <= 0) {
-      return { eventId: entry.ev.id, state: nextState };
-    }
-  }
-  return { eventId: weighted[0].ev.id, state: nextState };
+function enterNextEvent(state: GameState, world: WorldHistory, rng: () => number): GameState {
+  const picked = selectNextEventForNode(state, world, state.currentNodeId, rng);
+  return enterEvent(picked.state, picked.eventId, { reason: 'encounter' });
 }
 
 /**
@@ -1966,7 +1892,9 @@ export function moveToMapNode(
   targetNodeId: string,
   rng: () => number = Math.random
 ): { state: GameState; world: WorldHistory; error?: LocalizedText } {
-  if (state.phase !== 'PLAYING' || state.combat) return { state, world };
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
+  if (state.combat) return { state, world };
   const current = MAP_NODES[state.currentNodeId];
   const target = MAP_NODES[targetNodeId];
   if (!current || !target || !current.connections.includes(targetNodeId)) {
@@ -1999,6 +1927,8 @@ export function moveToMapNode(
     ...next,
     turn: nextTurn,
     currentNodeId: targetNodeId,
+    trade: null,
+    tradeRevision: (state.tradeRevision ?? 0) + 1,
     wildsCall: nextWildsCall,
     weather: nextWeather,
     visitedNodeIds: next.visitedNodeIds.includes(targetNodeId)
@@ -2033,27 +1963,18 @@ export function moveToMapNode(
 
   const ticked = applyActionTick(next, rng);
   next = ticked.state;
+  if (next.hp <= 0) return finalizeDeathCheck(next, nextWorld, { zh: `倒在前往${target.name.zh}的雪路上`, en: `Fell on the trail to ${target.name.en}` }, rng);
 
-  const picked = selectNextEventForNode(next, nextWorld, targetNodeId, rng);
   next = {
-    ...picked.state,
-    currentEventId: picked.eventId,
-    seenUniqueEvents: picked.state.seenUniqueEvents.includes(picked.eventId)
-      ? picked.state.seenUniqueEvents
-      : [...picked.state.seenUniqueEvents, picked.eventId],
+    ...enterNextEvent(next, nextWorld, rng),
     lastOutcome: {
       narrative: {
         zh: `你跋涉抵达了【${target.name.zh}】${chartMsgZh}。`,
         en: `You arrive at [${target.name.en}]${chartMsgEn}.`,
       },
-      badges: [
-        { kind: 'stamina', label: { zh: `-${moveCost} 体力`, en: `-${moveCost} Stamina` }, tone: 'neutral' },
-        ...(nextWildsCall > state.wildsCall
-          ? [{ kind: 'wilds' as const, label: { zh: `荒野呼唤 ${nextWildsCall}`, en: `Wilds Call ${nextWildsCall}` }, tone: 'amber' as const }]
-          : []),
-      ],
+      badges: buildOutcomeDeltaBadges(state, next),
       worldRemembered: false,
-      wasDamage: false,
+      wasDamage: next.hp < state.hp,
       turnStamp: nextTurn,
     },
   };
@@ -2074,7 +1995,9 @@ export function investigateCurrentNode(
   world: WorldHistory,
   rng: () => number = Math.random
 ): { state: GameState; world: WorldHistory; error?: LocalizedText } {
-  if (state.phase !== 'PLAYING' || state.combat) return { state, world };
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
+  if (state.combat) return { state, world };
   if (state.investigatedNodeIds.includes(state.currentNodeId)) {
     return {
       state,
@@ -2136,14 +2059,15 @@ export function investigateCurrentNode(
 
   const ticked = applyActionTick(next, rng);
   next = ticked.state;
+  if (next.hp <= 0) return finalizeDeathCheck(next, nextWorld, actionDeath, rng);
 
   next = {
     ...next,
     lastOutcome: {
       narrative: { zh: gainMsgZh, en: gainMsgEn },
-      badges: [{ kind: 'stamina', label: { zh: `-${cost} 体力`, en: `-${cost} Stamina` }, tone: 'neutral' }],
+      badges: buildOutcomeDeltaBadges(state, next),
       worldRemembered: false,
-      wasDamage: false,
+      wasDamage: next.hp < state.hp,
       turnStamp: nextTurn,
     },
   };
@@ -2159,7 +2083,9 @@ export function restAtCurrentNode(
   world: WorldHistory,
   rng: () => number = Math.random
 ): { state: GameState; world: WorldHistory; error?: LocalizedText } {
-  if (state.phase !== 'PLAYING' || state.combat) return { state, world };
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
+  if (state.combat) return { state, world };
   if (state.sanity < RESOURCE_CONFIG.lowSanityThreshold) {
     return {
       state,
@@ -2184,6 +2110,7 @@ export function restAtCurrentNode(
 
   const ticked = applyActionTick(next, rng);
   next = ticked.state;
+  if (next.hp <= 0) return finalizeDeathCheck(next, world, actionDeath, rng);
   next = {
     ...next,
     lastOutcome: {
@@ -2191,11 +2118,9 @@ export function restAtCurrentNode(
         zh: `你在避风处短暂休整，恢复了 ${RESOURCE_CONFIG.restStaminaGain} 体力、${RESOURCE_CONFIG.restHpGain} 生命与些许理智。`,
         en: `Brief rest restores +${RESOURCE_CONFIG.restStaminaGain} Stamina, +${RESOURCE_CONFIG.restHpGain} HP, and Sanity.`,
       },
-      badges: [
-        { kind: 'stamina', label: { zh: `+${RESOURCE_CONFIG.restStaminaGain} 体力`, en: `+${RESOURCE_CONFIG.restStaminaGain} Stamina` }, tone: 'positive' },
-      ],
+      badges: buildOutcomeDeltaBadges(state, next),
       worldRemembered: false,
-      wasDamage: false,
+      wasDamage: next.hp < state.hp,
       turnStamp: nextTurn,
     },
   };
@@ -2207,6 +2132,7 @@ export function restAtCurrentNode(
  * 招募 / 解散同行者（按配置影响理智）
  */
 export function recruitCompanion(state: GameState, npcId: string): GameState {
+  if (!canAct(state)) return state;
   const npc = NPCS_CATALOG[npcId];
   if (!npc || !npc.companionAbility || !npc.abilityDesc) return state;
   let next = state;
@@ -2228,6 +2154,7 @@ export function recruitCompanion(state: GameState, npcId: string): GameState {
 }
 
 export function dismissCompanion(state: GameState): GameState {
+  if (!canAct(state)) return state;
   if (!state.companion) return state;
   const compName = state.companion.name;
   let next: GameState = { ...state, companion: null };
@@ -2250,34 +2177,155 @@ export function dismissCompanion(state: GameState): GameState {
 /**
  * 交易购买与出售
  */
+function countInventoryQuantity(state: GameState, itemId: ItemId): number {
+  let total = 0;
+  for (const item of state.inventory) {
+    if (item.itemId === itemId && item.quantity > 0) total += item.quantity;
+  }
+  return total;
+}
+
+function validateResolutionCosts(
+  state: GameState,
+  res: EventResolution
+): LocalizedText | undefined {
+  const requiredById = new Map<ItemId, number>();
+  for (const id of res.removeItems ?? []) {
+    requiredById.set(id, (requiredById.get(id) ?? 0) + 1);
+  }
+  for (const req of res.removeItemsExact ?? []) {
+    if (req.quantity > 0) {
+      requiredById.set(req.itemId, (requiredById.get(req.itemId) ?? 0) + req.quantity);
+    }
+  }
+  for (const [id, needed] of requiredById.entries()) {
+    if (countInventoryQuantity(state, id) < needed) {
+      const def = ITEMS_CATALOG[id];
+      return {
+        zh: `物品不足：需要 ${needed} 份 ${def.name.zh}`,
+        en: `Insufficient items: need ${needed}× ${def.name.en}`,
+      };
+    }
+  }
+  if (res.removeItemGroup && res.removeItemGroup.totalQuantity > 0) {
+    const idSet = new Set(res.removeItemGroup.itemIds);
+    const total = state.inventory.reduce(
+      (sum, it) => (it.quantity > 0 && idSet.has(it.itemId) ? sum + it.quantity : sum),
+      0
+    );
+    if (total < res.removeItemGroup.totalQuantity) {
+      return {
+        zh: `所需同类物品不足（需 ${res.removeItemGroup.totalQuantity} 份）`,
+        en: `Insufficient grouped items (need ${res.removeItemGroup.totalQuantity})`,
+      };
+    }
+  }
+  if (res.consumeFireDurability && res.consumeFireDurability > 0) {
+    const hasFire = state.inventory.some(
+      (it) =>
+        it.quantity > 0 &&
+        ITEMS_CATALOG[it.itemId]?.isFireSource &&
+        (it.durability ?? 0) >= res.consumeFireDurability!
+    );
+    if (!hasFire) {
+      return {
+        zh: `没有耐久足够的火源（需 ${res.consumeFireDurability} 点耐久）`,
+        en: `No fire source with >= ${res.consumeFireDurability} durability`,
+      };
+    }
+  }
+  return undefined;
+}
+
 export function buyFromTradeSession(
   state: GameState,
   itemId: ItemId,
   rng: () => number = Math.random
 ): { state: GameState; error?: LocalizedText } {
-  if (!state.trade || state.trade.refusedReason) return { state };
+  const res = buyFromTradeSessionWithWorld(state, undefined, itemId, rng);
+  return res.error ? { state: res.state, error: res.error } : { state: res.state };
+}
+
+/**
+ * 支持跨周目商路首件折扣消费的购买入口
+ */
+export function buyFromTradeSessionWithWorld(
+  state: GameState,
+  world: WorldHistory | undefined,
+  itemId: ItemId,
+  rng: () => number = Math.random
+): { state: GameState; world?: WorldHistory; error?: LocalizedText } {
+  if (!canAct(state) || !state.trade || state.trade.refusedReason || !tradeBelongsToRun(state, world)) {
+    return world ? { state, world } : { state };
+  }
   const offer = state.trade.offers.find((o) => o.itemId === itemId);
-  if (!offer || offer.stock <= 0) return { state };
+  if (!offer || offer.stock <= 0) return world ? { state, world } : { state };
   if (state.gold < offer.price) {
-    return { state, error: { zh: '金币不足', en: 'Not enough Gold' } };
+    return { state, ...(world ? { world } : {}), error: { zh: '金币不足', en: 'Not enough Gold' } };
+  }
+  if (state.trade.firstItemDiscountActive) {
+    if (!world || getConsumableCaravanDiscountGen(world, state.generation) === null) {
+      return {
+        state,
+        ...(world ? { world } : {}),
+        error: {
+          zh: '商路首件折扣已失效或已消费，请重新核验交易价格',
+          en: 'Caravan first-item discount is no longer valid',
+        },
+      };
+    }
   }
 
   let next = { ...state, gold: state.gold - offer.price };
   const granted = grantItemToState(next, itemId, 1, rng);
   next = granted.state;
 
-  const updatedOffers = state.trade.offers.map((o) =>
-    o.itemId === itemId ? { ...o, stock: o.stock - 1 } : o
-  );
-  const relBonus = 3;
   const npcId = state.trade.npcId;
   const fac = state.trade.faction;
+  const relBonus = 3;
+
+  let nextWorld = world;
+  let updatedTrade = {
+    ...state.trade,
+    offers: state.trade.offers.map((o) => (o.itemId === itemId ? { ...o, stock: o.stock - 1 } : o)),
+  };
+
+  // 首件跨周目折扣仅生效一次：购买首件后立刻消费凭据并还原后续商品价格
+  if (state.trade.firstItemDiscountActive && nextWorld) {
+    const consumed = applyCaravanRelationAction(nextWorld, 'consume_discount', state.generation);
+    if (!consumed.changed) {
+      return {
+        state,
+        world,
+        error: {
+          zh: '商路首件折扣已失效或已消费，请重新核验交易价格',
+          en: 'Caravan first-item discount is no longer valid',
+        },
+      };
+    }
+    nextWorld = consumed.world;
+    const rebuilt = buildNpcTradeSession(npcId, {
+      ...next,
+      npcRelations: { ...next.npcRelations, [npcId]: (next.npcRelations[npcId] ?? 0) + relBonus },
+      factionReputations: { ...next.factionReputations, [fac]: (next.factionReputations[fac] ?? 0) + 1 },
+    }, nextWorld);
+    const stockById = new Map(updatedTrade.offers.map((o) => [o.itemId, o.stock]));
+    updatedTrade = {
+      ...rebuilt,
+      firstItemDiscountActive: false,
+      offers: rebuilt.offers.map((o) => ({
+        ...o,
+        stock: stockById.get(o.itemId) ?? o.stock,
+      })),
+    };
+  }
 
   next = {
     ...next,
     npcRelations: { ...next.npcRelations, [npcId]: (next.npcRelations[npcId] ?? 0) + relBonus },
     factionReputations: { ...next.factionReputations, [fac]: (next.factionReputations[fac] ?? 0) + 1 },
-    trade: { ...state.trade, offers: updatedOffers },
+    tradeRevision: state.trade.revision + 1,
+    trade: { ...updatedTrade, revision: state.trade.revision + 1 },
     lastOutcome: {
       narrative: {
         zh: `花费 ${offer.price} 金币购入了[[${ITEMS_CATALOG[granted.grantedIds[0]].name.zh}]]。`,
@@ -2289,11 +2337,11 @@ export function buyFromTradeSession(
       turnStamp: next.turn + 1,
     },
   };
-  return { state: next };
+  return nextWorld ? { state: next, world: nextWorld } : { state: next };
 }
 
 export function sellItemToTradeSession(state: GameState, instanceId: string): GameState {
-  if (!state.trade || state.trade.refusedReason) return state;
+  if (!canAct(state) || !state.trade || state.trade.refusedReason || !tradeBelongsToRun(state)) return state;
   const target = state.inventory.find((it) => it.instanceId === instanceId && it.quantity > 0);
   if (!target) return state;
   const def = ITEMS_CATALOG[target.itemId];
@@ -2302,6 +2350,8 @@ export function sellItemToTradeSession(state: GameState, instanceId: string): Ga
   next = {
     ...next,
     gold: next.gold + sellPrice,
+    tradeRevision: state.trade.revision + 1,
+    trade: { ...state.trade, revision: state.trade.revision + 1 },
     lastOutcome: {
       narrative: {
         zh: `以 ${sellPrice} 金币出售了[[${def.name.zh}]]。`,
@@ -2317,7 +2367,8 @@ export function sellItemToTradeSession(state: GameState, instanceId: string): Ga
 }
 
 export function closeTradeSession(state: GameState): GameState {
-  return { ...state, trade: null };
+  if (!canAct(state) || !state.trade) return state;
+  return { ...state, trade: null, tradeRevision: (state.tradeRevision ?? 0) + 1 };
 }
 
 /**
@@ -2329,41 +2380,53 @@ export function resolveEventChoice(
   choiceId: string,
   rng: () => number = Math.random
 ): { state: GameState; world: WorldHistory; error?: LocalizedText } {
-  if (state.phase !== 'PLAYING' || state.combat) return { state, world };
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
+  if (state.combat || state.trade) return { state, world };
   const event = GAME_EVENTS_MAP[state.currentEventId];
   if (!event) return { state, world };
 
-  let next = state;
-  let actualChoiceId = choiceId;
-
-  // 黑浆果：下一次选择完全随机
-  const legalChoices = event.choices.filter((c) => {
-    const av = evaluateChoiceAvailability(c, next);
-    return av.visible && !av.disabledReason;
-  });
-  if (next.statuses.randomizeNextChoice && legalChoices.length > 0) {
-    const rand = legalChoices[Math.floor(rng() * legalChoices.length)];
-    actualChoiceId = rand.id;
-    next = {
-      ...next,
-      statuses: { ...next.statuses, randomizeNextChoice: false },
-    };
+  // 必须先验证原始请求，过期点击不能消费黑浆果或触发另一个选项。
+  const choices = event.choices.map((choice) => ({
+    choice,
+    ...evaluateChoiceAvailability(choice, state, world),
+  }));
+  const legal = choices.filter((entry) => entry.visible && !entry.disabledReason);
+  const requested = legal.find((entry) => entry.choice.id === choiceId);
+  if (!requested) {
+    return { state, world, error: choices.find((entry) => entry.choice.id === choiceId)?.disabledReason };
   }
-
-  const choice = event.choices.find((c) => c.id === actualChoiceId);
-  if (!choice) return { state, world };
-
-  const av = evaluateChoiceAvailability(choice, next);
-  if (!av.visible || av.disabledReason) {
-    return { state, world, error: av.disabledReason };
-  }
+  const randomize = state.statuses.randomizeNextChoice;
+  const { choice } = randomize ? legal[Math.floor(rng() * legal.length)] : requested;
+  let next = randomize
+    ? { ...state, statuses: { ...state.statuses, randomizeNextChoice: false } }
+    : state;
 
   // 消耗选项体力
   if ((choice.staminaCost ?? 0) > 0) {
     next = applyStaminaSpend(next, choice.staminaCost ?? 0);
   }
 
-  const res: EventResolution = choice.resolve(next);
+  const res: EventResolution = resolveChoiceEffect(event, choice, next, world, rng);
+  const costErr = validateResolutionCosts(next, res);
+  if (costErr) {
+    return { state, world, error: costErr };
+  }
+  const goldCost = Math.max(0, choice.goldCost ?? res.goldCost ?? 0);
+  if (goldCost > 0) {
+    if (next.gold < goldCost) {
+      return { state, world, error: { zh: `需要 ${goldCost} 金币`, en: `Need ${goldCost} Gold` } };
+    }
+    next = { ...next, gold: next.gold - goldCost };
+  }
+  const manaCost = Math.max(0, choice.manaCost ?? res.manaCost ?? 0);
+  if (manaCost > 0) {
+    if (next.mana < manaCost) {
+      return { state, world, error: { zh: `法力不足（需 ${manaCost}）`, en: `Need ${manaCost} Mana` } };
+    }
+    next = { ...next, mana: next.mana - manaCost };
+  }
+
   const nextTurn = next.turn + 1;
   let nextWorld = world;
   const badges: DeltaBadge[] = [];
@@ -2374,12 +2437,22 @@ export function resolveEventChoice(
   }
   if (res.hpDelta) {
     next = applyHpDelta(next, res.hpDelta);
+    if (next.hp <= 0) {
+      return finalizeDeathCheck({ ...next, turn: nextTurn }, nextWorld, event.title, rng);
+    }
     badges.push({
       kind: 'hp',
       label: { zh: `${res.hpDelta > 0 ? '+' : ''}${res.hpDelta} 生命`, en: `${res.hpDelta > 0 ? '+' : ''}${res.hpDelta} HP` },
       tone: res.hpDelta > 0 ? 'positive' : 'negative',
     });
   }
+  const recorded = recordEventResolution(next, nextWorld, event, choice, {
+    completedTurn: nextTurn,
+    grantedMemoryFlag: res.addMemory?.flag,
+    grantedWorldFlags: res.addWorldFlags,
+  });
+  next = recorded.state;
+  nextWorld = recorded.world;
   if (res.staminaDelta) {
     next = { ...next, stamina: clamp(next.stamina + res.staminaDelta, 0, next.maxStamina) };
   }
@@ -2414,6 +2487,67 @@ export function resolveEventChoice(
       next = consumeItemFromState(next, id, 1);
     }
   }
+  if (res.removeItemsExact) {
+    for (const req of res.removeItemsExact) {
+      if (req.quantity > 0) {
+        next = consumeItemFromState(next, req.itemId, req.quantity);
+      }
+    }
+  }
+  if (res.removeItemGroup && res.removeItemGroup.totalQuantity > 0) {
+    let remainingGroup = res.removeItemGroup.totalQuantity;
+    for (const id of res.removeItemGroup.itemIds) {
+      if (remainingGroup <= 0) break;
+      const available = countInventoryQuantity(next, id);
+      if (available > 0) {
+        const take = Math.min(available, remainingGroup);
+        next = consumeItemFromState(next, id, take);
+        remainingGroup -= take;
+      }
+    }
+  }
+  if (res.consumeFireDurability && res.consumeFireDurability > 0) {
+    const cost = res.consumeFireDurability;
+    const fireTarget = next.inventory.find(
+      (it) => it.quantity > 0 && ITEMS_CATALOG[it.itemId]?.isFireSource && (it.durability ?? 0) >= cost
+    );
+    if (fireTarget) {
+      next = {
+        ...next,
+        inventory: next.inventory
+          .map((it) =>
+            it.instanceId === fireTarget.instanceId
+              ? { ...it, durability: (it.durability ?? 0) - cost }
+              : it
+          )
+          .filter((it) => !(it.itemId === 'pine_torch' && (it.durability ?? 0) <= 0)),
+      };
+      badges.push({
+        kind: 'item',
+        label: { zh: `火源耐久 -${cost}`, en: `Fire Dur -${cost}` },
+        tone: 'neutral',
+      });
+    }
+  }
+  if (res.inflictStatuses && res.inflictStatuses.length > 0) {
+    for (const st of res.inflictStatuses) {
+      if (st === 'poisoned') {
+        if (next.statuses.poisonImmuneActions <= 0) {
+          next = { ...next, statuses: { ...next.statuses, poisoned: true } };
+          badges.push({ kind: 'status', label: { zh: '中毒', en: 'Poisoned' }, tone: 'negative' });
+        } else {
+          badges.push({
+            kind: 'status',
+            label: { zh: '免疫中毒', en: 'Poison Immune' },
+            tone: 'positive',
+          });
+        }
+      } else if (st === 'bleeding') {
+        next = { ...next, statuses: { ...next.statuses, bleeding: true } };
+        badges.push({ kind: 'status', label: { zh: '流血', en: 'Bleeding' }, tone: 'negative' });
+      }
+    }
+  }
   if (res.addItems) {
     for (const id of res.addItems) {
       const granted = grantItemToState(next, id, 1, rng);
@@ -2428,6 +2562,29 @@ export function resolveEventChoice(
   }
   if (res.unlockSpell && !next.knownSpells.includes(res.unlockSpell)) {
     next = { ...next, knownSpells: [...next.knownSpells, res.unlockSpell] };
+  }
+  if (res.removeModifierId) {
+    next = {
+      ...next,
+      modifiers: next.modifiers.filter((m) => m.id !== res.removeModifierId),
+    };
+  }
+  if (res.addModifierId) {
+    const modDef = BLESSING_CURSE_CATALOG[res.addModifierId];
+    if (modDef && !next.modifiers.some((m) => m.id === modDef.id)) {
+      next = {
+        ...next,
+        modifiers: [
+          ...next.modifiers,
+          { id: modDef.id, kind: modDef.kind, remainingActions: modDef.defaultDuration },
+        ],
+      };
+      badges.push({
+        kind: 'status',
+        label: { zh: modDef.nameZh, en: modDef.nameEn },
+        tone: modDef.kind === 'blessing' ? 'positive' : 'negative',
+      });
+    }
   }
   if (res.incrementMushroomFeed) {
     const nextFeeds = next.growth.talkingMushroom.feeds + 1;
@@ -2483,29 +2640,123 @@ export function resolveEventChoice(
     next = dismissCompanion(next);
   }
 
-  // 搜刮前代未知遗体（标记已搜刮防复制物品）
+  // 搜刮使用与触发相同的筛选。失败时返回原状态，体力、随机效果和物品均不结算。
   if (res.lootCorpseId) {
     const targetCorpse = nextWorld.corpses.find(
-      (c) => c.nodeId === res.lootCorpseId && !c.looted
+      (c) => c.nodeId === res.lootCorpseId && getAvailableCorpseItems(c).length > 0
     );
-    if (targetCorpse) {
-      for (const itemId of targetCorpse.items) {
-        const granted = grantItemToState(next, itemId, 1, rng);
-        next = granted.state;
-        const def = ITEMS_CATALOG[granted.grantedIds[0]];
-        badges.push({
-          kind: 'item',
-          label: { zh: `遗物 +${def.name.zh}`, en: `Looted +${def.name.en}` },
-          tone: 'amber',
-        });
+    if (!targetCorpse) {
+      return { state, world, error: { zh: '没有可领取的遗物', en: 'No unclaimed relics' } };
+    }
+    const availableEntries = getAvailableCorpseItems(targetCorpse);
+    const mergedTaken = new Set(targetCorpse.takenItemKeys ?? []);
+    for (const entry of availableEntries) {
+      const relic = entry.item;
+      // 旧档仅存类型，按原先的一件默认物品兼容，永久标明无法还原的来源。
+      const item: InventoryItem = typeof relic === 'string'
+        ? { ...createInventoryItem(relic, 1, rng), legacyRecreated: true }
+        : structuredClone(relic);
+      if (next.inventory.some(existing => existing.instanceId === item.instanceId)) {
+        return { state, world, error: { zh: '遗物实例已存在', en: 'Duplicate relic instance' } };
       }
+      next = receiveInstance(next, item);
+      mergedTaken.add(entry.key);
+      const name = ITEMS_CATALOG[item.itemId].name;
+      badges.push({
+        kind: 'item',
+        label: item.legacyRecreated
+          ? { zh: `旧档重建 +${name.zh}（原属性未知）`, en: `Recreated +${name.en} (original stats unknown)` }
+          : { zh: `遗物 +${name.zh}`, en: `Looted +${name.en}` },
+        tone: 'amber',
+      });
+    }
+    nextWorld = {
+      ...nextWorld,
+      corpses: nextWorld.corpses.map((c) =>
+        c.id === targetCorpse.id
+          ? { ...c, takenItemKeys: Array.from(mergedTaken), looted: true }
+          : c
+      ),
+    };
+  }
+
+  // 真实前任遗体单件转移（如 E01）：保留实例全部属性并标记原物已被取走，绝不复制或凭空生成
+  if (res.transferCorpseRelicFromNodes && res.transferCorpseRelicFromNodes.length > 0) {
+    const nodeSet = new Set(res.transferCorpseRelicFromNodes);
+    const candidates = nextWorld.corpses
+      .filter((c) => {
+        if (!nodeSet.has(c.nodeId) || c.looted) return false;
+        const pastRun = nextWorld.pastRuns.find((r) => r.generation === c.generation);
+        if (pastRun && pastRun.ending !== 'DEATH_NORMAL') return false;
+        return getAvailableCorpseItems(c).length > 0;
+      })
+      .flatMap((c) =>
+        getAvailableCorpseItems(c)
+          .filter(
+            (entry) =>
+              typeof entry.item === 'string' ||
+              !next.inventory.some((existing) => existing.instanceId === (entry.item as InventoryItem).instanceId)
+          )
+          .map((entry) => ({ corpse: c, entry }))
+      );
+
+    if (candidates.length > 0) {
+      const picked = candidates[Math.floor(rng() * candidates.length)];
+      const relic = picked.entry.item;
+      const transferredItem: InventoryItem =
+        typeof relic === 'string'
+          ? { ...createInventoryItem(relic, 1, rng), legacyRecreated: true }
+          : structuredClone(relic);
+      next = receiveInstance(next, transferredItem);
+      const nextTaken = Array.from(
+        new Set([...(picked.corpse.takenItemKeys ?? []), picked.entry.key])
+      );
+      const nowLooted = nextTaken.length >= picked.corpse.items.length;
       nextWorld = {
         ...nextWorld,
         corpses: nextWorld.corpses.map((c) =>
-          c.id === targetCorpse.id ? { ...c, looted: true } : c
+          c.id === picked.corpse.id
+            ? { ...c, takenItemKeys: nextTaken, looted: nowLooted }
+            : c
         ),
       };
+      const itemName = ITEMS_CATALOG[transferredItem.itemId].name;
+      badges.push({
+        kind: 'item',
+        label: { zh: `前任遗物 +${itemName.zh}`, en: `Transferred Relic +${itemName.en}` },
+        tone: 'amber',
+      });
     }
+  }
+
+  if (res.ravenAction) {
+    const applied = applyRavenRelationAction(nextWorld, res.ravenAction, next.generation);
+    if (res.ravenAction === 'redeem_memory' && !applied.changed) {
+      return {
+        state,
+        world,
+        error: { zh: '没有可赎回的前任典当记忆', en: 'No pawned memory available to redeem' },
+      };
+    }
+    nextWorld = applied.world;
+  }
+  const caravanActions = [
+    ...(res.caravanAction ? [res.caravanAction] : []),
+    ...(res.caravanActions ?? []),
+  ];
+  for (const action of caravanActions) {
+    nextWorld = applyCaravanRelationAction(nextWorld, action, next.generation).world;
+  }
+  if (res.orchardAction) {
+    const applied = applyOrchardRelationAction(nextWorld, res.orchardAction, next.generation);
+    if (res.orchardAction === 'consume_gentle' && !applied.changed) {
+      return {
+        state,
+        world,
+        error: { zh: '当前未生效「温和果园」标记', en: 'No active Gentle Orchard state' },
+      };
+    }
+    nextWorld = applied.world;
   }
 
   if (res.scheduleDelayedEvent) {
@@ -2521,6 +2772,10 @@ export function resolveEventChoice(
         },
       ],
     };
+  }
+
+  if (res.setWeather) {
+    next = { ...next, weather: res.setWeather };
   }
 
   if (res.addMemory && !next.worldMemory.some((m) => m.flag === res.addMemory!.flag)) {
@@ -2543,7 +2798,7 @@ export function resolveEventChoice(
       ending: res.triggerEnding,
       lastOutcome: {
         narrative: res.narrative,
-        badges,
+        badges: buildOutcomeDeltaBadges(state, next, badges),
         worldRemembered: Boolean(res.addMemory),
         wasDamage: false,
         turnStamp: nextTurn,
@@ -2559,9 +2814,9 @@ export function resolveEventChoice(
       ...started.nextState,
       lastOutcome: {
         narrative: res.narrative,
-        badges,
+        badges: buildOutcomeDeltaBadges(state, started.nextState, badges),
         worldRemembered: Boolean(res.addMemory),
-        wasDamage: false,
+        wasDamage: started.nextState.hp < state.hp,
         turnStamp: nextTurn,
       },
     };
@@ -2569,15 +2824,15 @@ export function resolveEventChoice(
   }
 
   if (res.openTradeNpcId) {
-    const trade = buildNpcTradeSession(res.openTradeNpcId, next);
+    const trade = buildNpcTradeSession(res.openTradeNpcId, next, nextWorld);
     next = {
       ...next,
       trade,
       lastOutcome: {
         narrative: res.narrative,
-        badges,
+        badges: buildOutcomeDeltaBadges(state, next, badges),
         worldRemembered: Boolean(res.addMemory),
-        wasDamage: false,
+        wasDamage: next.hp < state.hp,
         turnStamp: nextTurn,
       },
     };
@@ -2587,20 +2842,19 @@ export function resolveEventChoice(
   // 普通事件选项推进 Tick
   const ticked = applyActionTick(next, rng);
   next = ticked.state;
+  if (next.hp <= 0) return finalizeDeathCheck(next, nextWorld, actionDeath, rng);
+
+  const finalBadges = buildOutcomeDeltaBadges(state, next, badges);
 
   // 多选多事件继续留在本事件内
   if (choice.stayInMultiEvent) {
-    const pickedList = next.multiEventPickedChoiceIds.includes(choice.id)
-      ? next.multiEventPickedChoiceIds
-      : [...next.multiEventPickedChoiceIds, choice.id];
     next = {
       ...next,
-      multiEventPickedChoiceIds: pickedList,
       lastOutcome: {
         narrative: res.narrative,
-        badges,
+        badges: finalBadges,
         worldRemembered: Boolean(res.addMemory),
-        wasDamage: (res.hpDelta ?? 0) < 0,
+        wasDamage: next.hp < state.hp,
         turnStamp: nextTurn,
       },
     };
@@ -2608,19 +2862,13 @@ export function resolveEventChoice(
   }
 
   // 切换到下一事件
-  const picked = selectNextEventForNode(next, nextWorld, next.currentNodeId, rng);
   next = {
-    ...picked.state,
-    currentEventId: picked.eventId,
-    multiEventPickedChoiceIds: [],
-    seenUniqueEvents: picked.state.seenUniqueEvents.includes(picked.eventId)
-      ? picked.state.seenUniqueEvents
-      : [...picked.state.seenUniqueEvents, picked.eventId],
+    ...enterNextEvent(next, nextWorld, rng),
     lastOutcome: {
       narrative: res.narrative,
-      badges,
+      badges: finalBadges,
       worldRemembered: Boolean(res.addMemory),
-      wasDamage: (res.hpDelta ?? 0) < 0,
+      wasDamage: next.hp < state.hp,
       turnStamp: nextTurn,
     },
   };
@@ -2644,19 +2892,21 @@ export function performCombatAttack(
   state: GameState,
   world: WorldHistory,
   rng: () => number = Math.random
-): { state: GameState; world: WorldHistory } {
+): { state: GameState; world: WorldHistory; error?: LocalizedText } {
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
   if (!state.combat) return { state, world };
   const callbacks = createCombatCallbacks(rng);
   const res = executeCombatPhysicalAttack(state, world, callbacks);
+  if (res.state === state) return res;
   let next = { ...res.state, turn: res.state.turn + 1 };
 
   if (res.victoryNarrative) {
     const ticked = applyActionTick(next, rng);
     next = ticked.state;
-    const picked = selectNextEventForNode(next, res.world, next.currentNodeId, rng);
+    if (next.hp <= 0) return finalizeDeathCheck(next, res.world, actionDeath, rng);
     next = {
-      ...picked.state,
-      currentEventId: picked.eventId,
+      ...enterNextEvent(next, res.world, rng),
       lastOutcome: {
         narrative: res.victoryNarrative,
         badges: [{ kind: 'status', label: { zh: '战斗胜利', en: 'Victory' }, tone: 'positive' }],
@@ -2675,18 +2925,20 @@ export function performCombatSpell(
   spellId: SpellId,
   rng: () => number = Math.random
 ): { state: GameState; world: WorldHistory } {
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
   if (!state.combat) return { state, world };
   const callbacks = createCombatCallbacks(rng);
   const res = executeCombatSpell(state, world, spellId, callbacks);
+  if (res.state === state) return res;
   let next = { ...res.state, turn: res.state.turn + 1 };
 
   if (res.victoryNarrative) {
     const ticked = applyActionTick(next, rng);
     next = ticked.state;
-    const picked = selectNextEventForNode(next, res.world, next.currentNodeId, rng);
+    if (next.hp <= 0) return finalizeDeathCheck(next, res.world, actionDeath, rng);
     next = {
-      ...picked.state,
-      currentEventId: picked.eventId,
+      ...enterNextEvent(next, res.world, rng),
       lastOutcome: {
         narrative: res.victoryNarrative,
         badges: [{ kind: 'status', label: { zh: '法术制胜', en: 'Spell Victory' }, tone: 'positive' }],
@@ -2704,32 +2956,28 @@ export function attemptCombatRetreat(
   world: WorldHistory,
   rng: () => number = Math.random
 ): { state: GameState; world: WorldHistory; error?: LocalizedText } {
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
   if (!state.combat) return { state, world };
-  const cost = computeEffectiveStaminaCost(state, COMBAT_CONFIG.retreatStaminaCost);
-  if (
-    !isSoloShadowMeld(state) &&
-    state.flowerLanguage.inversionActionsLeft <= 0 &&
-    state.stamina < cost
-  ) {
-    return { state, world, error: { zh: `体力不足以撤退（需要 ${cost}）`, en: `Need ${cost} Stamina to retreat` } };
-  }
+  const preview = computeRetreatPreview(state);
+  if (!preview.canRetreat) return { state, world, error: preview.disabledReason };
+  const change = preview.staminaDelta > 0 ? `+${preview.staminaDelta}` : preview.staminaDelta;
 
   let next = applyStaminaSpend(state, COMBAT_CONFIG.retreatStaminaCost);
   const enemyName = state.combat.enemyName;
   next = { ...next, combat: null, turn: next.turn + 1 };
   const ticked = applyActionTick(next, rng);
   next = ticked.state;
+  if (next.hp <= 0) return finalizeDeathCheck(next, world, actionDeath, rng);
 
-  const picked = selectNextEventForNode(next, world, next.currentNodeId, rng);
   next = {
-    ...picked.state,
-    currentEventId: picked.eventId,
+    ...enterNextEvent(next, world, rng),
     lastOutcome: {
       narrative: {
         zh: `你甩开【${enemyName.zh}】撤出战场，喘息着退回安全距离。`,
         en: `You disengage from [${enemyName.en}] and catch your breath.`,
       },
-      badges: [{ kind: 'stamina', label: { zh: `撤退 -${cost} 体力`, en: `Retreat -${cost}` }, tone: 'neutral' }],
+      badges: [{ kind: 'stamina', label: { zh: `撤退 ${change} 体力`, en: `Retreat ${change}` }, tone: 'neutral' }],
       worldRemembered: false,
       wasDamage: false,
       turnStamp: next.turn,
@@ -2738,10 +2986,35 @@ export function attemptCombatRetreat(
   return finalizeDeathCheck(next, world, { zh: '撤退时力竭身亡', en: 'Exhausted while retreating' }, rng);
 }
 
-/**
- * AI 自由行动引擎接管结算：
- * AI 只负责叙事和风险意图识别；伤害、体力、物品消耗和死亡全部由游戏引擎确定性结算。
- */
+/** 网络响应只提供叙事与意图。基于当前角色重新裁定，不信任响应中的 delta。 */
+export function resolveImproviseResponse(
+  state: GameState, world: WorldHistory, rawInput: string, response: unknown,
+  rng: () => number = Math.random
+): { state: GameState; world: WorldHistory; error?: LocalizedText } {
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
+  const ai = parseImproviseAiPayload(
+    response && typeof response === 'object' && 'ai' in response ? response.ai : null
+  );
+  if (!ai) {
+    return { state, world, error: { zh: '无法解析叙事响应', en: 'Invalid narrative response' } };
+  }
+  const delta = computeDeterministicImproviseOutcome({
+    rawInput, ai,
+    realInventoryIds: state.inventory.filter(item => item.quantity > 0).map(item => item.itemId),
+    weather: state.weather, baseCombat: state.baseCombat, wildsCall: state.wildsCall,
+  });
+  return applyAiImproviseOutcome(state, world, {
+    narrative: ai.short_narrative,
+    riskTier: delta.effectiveRiskTier,
+    hpDelta: delta.hpDelta,
+    staminaCost: delta.staminaCost,
+    goldDelta: delta.goldDelta,
+    advanceTurn: delta.advanceTurn,
+  }, rng);
+}
+
+/** 仅结算引擎裁定的行动成本。旧接口的金币、标记与回声字段一律忽略。 */
 export function applyAiImproviseOutcome(
   state: GameState,
   world: WorldHistory,
@@ -2751,46 +3024,36 @@ export function applyAiImproviseOutcome(
     hpDelta: number;
     staminaCost: number;
     goldDelta: number;
-    grantedFlag: string | null;
-    worldEchoNote: string | null;
+    grantedFlag?: string | null;
+    worldEchoNote?: string | null;
     advanceTurn: boolean;
   },
   rng: () => number = Math.random
-): { state: GameState; world: WorldHistory } {
+): { state: GameState; world: WorldHistory; error?: LocalizedText } {
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
+  if (state.combat || state.trade) return { state, world };
+  if (!payload || typeof payload.narrative !== 'string' || !payload.narrative.trim() ||
+      !VALID_RISK_TIERS.has(payload.riskTier) || typeof payload.advanceTurn !== 'boolean' ||
+      !Number.isFinite(payload.hpDelta) || payload.hpDelta > 0 || payload.staminaCost <= 0) {
+    return { state, world, error: { zh: '无效的行动结算', en: 'Invalid action outcome' } };
+  }
+  const error = actionStaminaError(state, payload.staminaCost);
+  if (error) return { state, world, error };
+
   let next = applyStaminaSpend(state, payload.staminaCost);
   next = applyHpDelta(next, payload.hpDelta);
-  next = {
-    ...next,
-    gold: Math.max(0, next.gold + payload.goldDelta),
-    turn: next.turn + 1,
-  };
-
-  if (payload.grantedFlag && payload.worldEchoNote) {
-    if (!next.worldMemory.some((m) => m.flag === payload.grantedFlag)) {
-      next = {
-        ...next,
-        worldMemory: [
-          ...next.worldMemory,
-          {
-            flag: payload.grantedFlag,
-            label: { zh: payload.worldEchoNote, en: payload.worldEchoNote },
-            turn: next.turn,
-          },
-        ],
-        lastHighlightedFlag: payload.grantedFlag,
-      };
-    }
+  next = { ...next, turn: next.turn + 1 };
+  if (next.hp <= 0) {
+    return finalizeDeathCheck(next, world, { zh: '行动失算死于风雪', en: 'Perished during improvised action' }, rng);
   }
 
   const ticked = applyActionTick(next, rng);
   next = ticked.state;
+  if (next.hp <= 0) return finalizeDeathCheck(next, world, actionDeath, rng);
 
   if (payload.advanceTurn && !next.combat) {
-    const picked = selectNextEventForNode(next, world, next.currentNodeId, rng);
-    next = {
-      ...picked.state,
-      currentEventId: picked.eventId,
-    };
+    next = enterNextEvent(next, world, rng);
   }
 
   next = {
@@ -2805,15 +3068,8 @@ export function applyAiImproviseOutcome(
               tone: (payload.hpDelta > 0 ? 'positive' : 'negative') as 'positive' | 'negative',
             }]
           : []),
-        ...(payload.goldDelta !== 0
-          ? [{
-              kind: 'gold' as const,
-              label: { zh: `+${payload.goldDelta} 金币`, en: `+${payload.goldDelta} Gold` },
-              tone: 'amber' as const,
-            }]
-          : []),
       ],
-      worldRemembered: Boolean(payload.grantedFlag),
+      worldRemembered: false,
       wasDamage: payload.hpDelta < 0,
       turnStamp: next.turn,
     },
@@ -2823,15 +3079,25 @@ export function applyAiImproviseOutcome(
 }
 
 /**
- * 持久化助手：统一保存局内与跨周目世界历史
+ * 持久化助手：事务式原子提交局内快照与跨周目世界历史（同步核心，兼容既有测试）
  */
-export function persistRunAndWorld(state: GameState, world: WorldHistory): void {
-  saveWorldHistory(world);
-  if (state.phase === 'PLAYING') {
-    saveActiveRun(state);
-  } else if (state.phase === 'VICTORY' || state.phase === 'GAME_OVER') {
-    clearActiveRun();
-  }
+export function persistRunAndWorld(
+  state: GameState,
+  world: WorldHistory,
+  options?: CommitOptions
+): PersistResult {
+  return commitRunAndWorld(state, world, options);
+}
+
+/**
+ * 异步排他锁持久化入口（浏览器同源多标签页 Web Locks 串行化）
+ */
+export function persistRunAndWorldAsync(
+  state: GameState,
+  world: WorldHistory,
+  options?: CommitOptions
+): Promise<PersistResult> {
+  return commitRunAndWorldAsync(state, world, options);
 }
 
 export { getEquippedWeapon, loadWorldHistory };

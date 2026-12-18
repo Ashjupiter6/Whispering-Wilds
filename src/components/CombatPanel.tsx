@@ -1,6 +1,7 @@
 import { Sword, Sparkles, ShieldAlert, LogOut, Snowflake, Skull } from 'lucide-react';
-import { computePhysicalDamagePreview, getEquippedWeapon } from '../game/combat.ts';
-import { COMBAT_CONFIG } from '../game/config.ts';
+import {
+  combatSpellAvailability, computePhysicalDamagePreview, computeRetreatPreview, getEquippedWeapon,
+} from '../game/combat.ts';
 import { ITEMS_CATALOG } from '../game/data/items.ts';
 import { SPELLS_CATALOG } from '../game/data/spells.ts';
 import type { GameState, Language, SpellId } from '../game/types.ts';
@@ -28,6 +29,9 @@ export function CombatPanel({
   if (!combat) return null;
 
   const preview = computePhysicalDamagePreview(state);
+  const retreat = computeRetreatPreview(state);
+  const retreatChange = retreat.staminaDelta > 0 ? `+${retreat.staminaDelta}` : retreat.staminaDelta;
+  const staminaChange = preview.staminaGain > 0 ? `+${preview.staminaGain}` : -preview.staminaCost;
   const weapon = getEquippedWeapon(state);
   const enemyHpPct = Math.max(0, Math.min(100, Math.round((combat.enemyHp / combat.enemyMaxHp) * 100)));
 
@@ -118,17 +122,16 @@ export function CombatPanel({
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <button
           type="button"
-          disabled={isBusy}
+          disabled={isBusy || !preview.canAttack}
+          title={preview.disabledReason?.[lang]}
           onClick={onPhysicalAttack}
-          className="flex min-h-[42px] items-center justify-center gap-2 rounded-[4px] bg-[#8f2424] px-4 py-2 font-display text-sm font-semibold text-[#fdf8ec] transition-colors hover:bg-[#731c1c]"
+          className="flex min-h-[42px] items-center justify-center gap-2 rounded-[4px] bg-[#8f2424] px-4 py-2 font-display text-sm font-semibold text-[#fdf8ec] transition-colors hover:bg-[#731c1c] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Sword className="h-4 w-4" />
           <span>
-            {lang === 'zh'
-              ? preview.isCursedBlade
-                ? '咒刃斩击 (0体力/0饱食)'
-                : `物理攻击 (-${COMBAT_CONFIG.attackStaminaCost}体力 / -${COMBAT_CONFIG.attackSatietyCost}饱食)`
-              : `Strike (${preview.finalDamage} DMG)`}
+            {preview.disabledReason?.[lang] ?? (lang === 'zh'
+              ? `${preview.isCursedBlade ? '咒刃斩击' : '物理攻击'} (${staminaChange}体力 / ${-preview.satietyCost}饱食)`
+              : `Strike (${preview.finalDamage} DMG, ${staminaChange} Stamina / ${-preview.satietyCost} Satiety)`)}
           </span>
         </button>
 
@@ -153,11 +156,8 @@ export function CombatPanel({
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {state.knownSpells.map((spellId) => {
               const spell = SPELLS_CATALOG[spellId];
-              const lowMana = state.mana < spell.manaCost;
-              const sanityBlocked =
-                spell.maxSanityRequirement !== undefined &&
-                state.sanity >= spell.maxSanityRequirement;
-              const disabled = isBusy || lowMana || sanityBlocked;
+              const { canCast, sanityBlocked } = combatSpellAvailability(state, spellId);
+              const disabled = isBusy || !canCast;
               return (
                 <button
                   key={spellId}
@@ -194,12 +194,13 @@ export function CombatPanel({
       {combat.escapeAllowed && (
         <button
           type="button"
-          disabled={isBusy}
+          disabled={isBusy || !retreat.canRetreat}
+          title={retreat.disabledReason?.[lang]}
           onClick={onRetreat}
-          className="inline-flex min-h-[34px] items-center justify-center gap-1.5 self-end rounded-[3px] border border-[#241911]/20 bg-[#ebe0c5] px-3 py-1 font-ledger text-xs text-[#4b392a] hover:bg-[#e1d0a8]"
+          className="inline-flex min-h-[34px] items-center justify-center gap-1.5 self-end rounded-[3px] border border-[#241911]/20 bg-[#ebe0c5] px-3 py-1 font-ledger text-xs text-[#4b392a] hover:bg-[#e1d0a8] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <LogOut className="h-3.5 w-3.5" />
-          <span>{lang === 'zh' ? `尝试撤退 (-${COMBAT_CONFIG.retreatStaminaCost}体力)` : 'Retreat'}</span>
+          <span>{lang === 'zh' ? `尝试撤退 (${retreatChange}体力)` : `Retreat (${retreatChange} Stamina)`}</span>
         </button>
       )}
 

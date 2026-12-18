@@ -8,16 +8,12 @@ import {
   ITEMS_CATALOG,
   MAX_IMPROVISE_CHARS,
   VALID_ITEM_IDS,
-  VALID_MATCHED_ACTIONS,
-  VALID_RISK_TIERS,
   computeDeterministicImproviseOutcome,
   detectPromptInjection,
-  sanitizeFlag,
-  type ImproviseAiPayload,
+  fallbackImproviseNarrative,
+  parseImproviseAiPayload,
   type ItemId,
   type Language,
-  type MatchedAction,
-  type RiskTier,
   type Weather,
 } from './src/game/sharedCatalog.ts';
 
@@ -144,20 +140,10 @@ const IMPROVISE_RESPONSE_SCHEMA = {
       type: Type.STRING,
       description: 'One of: low, medium, high, absurd.',
     },
-    granted_flag: {
-      type: Type.STRING,
-      nullable: true,
-      description: 'Optional short snake_case memory flag. Otherwise null.',
-    },
     short_narrative: {
       type: Type.STRING,
       description:
         'Atmospheric 1-2 sentence survival outcome in requested language. Never state exact numeric damage/stats.',
-    },
-    world_echo_note: {
-      type: Type.STRING,
-      nullable: true,
-      description: 'Optional short 3-6 word memory note if granted_flag is set.',
     },
   },
   required: [
@@ -262,55 +248,14 @@ async function startServer(): Promise<void> {
         .map((f: string) => f.slice(0, 48))
         .slice(0, 12);
 
-      if (detectPromptInjection(rawInput)) {
-        const rejectedAi: ImproviseAiPayload = {
-          is_valid_attempt: false,
-          matched_action: 'FORCE_OPEN',
-          used_item_ids: [],
-          risk_tier: 'absurd',
-          granted_flag: null,
-          short_narrative:
-            lang === 'zh'
-              ? '你在寒风中喊出荒诞妄语，失足滑落碎石坡，肩背擦破。'
-              : 'Your impossible boast dies in the wind; you slip on frosted scree.',
-          world_echo_note: null,
-        };
-        const delta = computeDeterministicImproviseOutcome({
-          rawInput,
-          ai: rejectedAi,
-          realInventoryIds,
-          weather,
-          baseCombat,
-          wildsCall,
-        });
-        res.json({ ai: rejectedAi, delta });
-        return;
-      }
-
-      const ai = getGeminiClient();
+      const rejected = detectPromptInjection(rawInput);
+      const ai = rejected ? null : getGeminiClient();
       if (!ai) {
-        // 未配置 API Key 时给出确定性低风险叙事兜底，保证无 Key 时也不崩溃
-        const fallbackAi: ImproviseAiPayload = {
-          is_valid_attempt: true,
-          matched_action: 'STEALTH',
-          used_item_ids: [],
-          risk_tier: 'low',
-          granted_flag: null,
-          short_narrative:
-            lang === 'zh'
-              ? `【${originName}】在${nodeName}压低身形试探前行，风雪卷过松枝，只留下一串浅浅足迹。`
-              : `Moving cautiously through ${nodeName}, you test the path as snow drifts over your tracks.`,
-          world_echo_note: null,
-        };
+        const fallback = fallbackImproviseNarrative(rejected, lang, originName, nodeName);
         const delta = computeDeterministicImproviseOutcome({
-          rawInput,
-          ai: fallbackAi,
-          realInventoryIds,
-          weather,
-          baseCombat,
-          wildsCall,
+          rawInput, ai: fallback, realInventoryIds, weather, baseCombat, wildsCall,
         });
-        res.json({ ai: fallbackAi, delta });
+        res.json({ ai: fallback, delta });
         return;
       }
 
@@ -321,6 +266,7 @@ async function startServer(): Promise<void> {
 
       const systemInstruction = `You are the strict narrator for "Whispering Wilds", a low-fantasy survival RPG.
 Game engine handles ALL rules, combat math, stamina, death, and item effects. You ONLY judge intent/risk and write literary prose.
+Never issue flags, memories, unlocks, relationship changes, or other game state updates.
 Rules:
 1. NEVER invent items or let the player use items outside REAL INVENTORY. If claiming missing gear, magic cheats, or resurrection, set is_valid_attempt=false and risk_tier="absurd".
 2. NEVER mention exact HP/Stamina/Gold/Damage numbers in short_narrative.
@@ -346,35 +292,11 @@ PLAYER ACTION: ${JSON.stringify(rawInput)}`;
         },
       });
 
-      const parsed = JSON.parse((response.text ?? '').trim()) as Partial<ImproviseAiPayload>;
-      const normalizedAction: MatchedAction = VALID_MATCHED_ACTIONS.has(
-        parsed.matched_action as MatchedAction
-      )
-        ? (parsed.matched_action as MatchedAction)
-        : 'STEALTH';
-      const normalizedRisk: RiskTier = VALID_RISK_TIERS.has(parsed.risk_tier as RiskTier)
-        ? (parsed.risk_tier as RiskTier)
-        : 'medium';
-
-      const normalizedAi: ImproviseAiPayload = {
-        is_valid_attempt: Boolean(parsed.is_valid_attempt),
-        matched_action: normalizedAction,
-        used_item_ids: Array.isArray(parsed.used_item_ids)
-          ? parsed.used_item_ids.filter((x): x is string => typeof x === 'string')
-          : [],
-        risk_tier: normalizedRisk,
-        granted_flag: sanitizeFlag(parsed.granted_flag),
-        short_narrative:
-          typeof parsed.short_narrative === 'string' && parsed.short_narrative.trim()
-            ? parsed.short_narrative.trim().slice(0, 260)
-            : lang === 'zh'
-              ? '你在寒风中试探前路，雪原回以低沉沙沙声。'
-              : 'You test your plan against the biting wind.',
-        world_echo_note:
-          typeof parsed.world_echo_note === 'string' && parsed.world_echo_note.trim()
-            ? parsed.world_echo_note.trim().slice(0, 64)
-            : null,
-      };
+      const normalizedAi = parseImproviseAiPayload(JSON.parse(response.text ?? ''));
+      if (!normalizedAi) {
+        res.status(502).json({ error: 'INVALID_AI_RESPONSE' });
+        return;
+      }
 
       const delta = computeDeterministicImproviseOutcome({
         rawInput,
@@ -389,8 +311,6 @@ PLAYER ACTION: ${JSON.stringify(rawInput)}`;
         normalizedAi.is_valid_attempt = false;
         normalizedAi.risk_tier = 'absurd';
         normalizedAi.used_item_ids = [];
-        normalizedAi.granted_flag = null;
-        normalizedAi.world_echo_note = null;
         normalizedAi.short_narrative =
           lang === 'zh'
             ? '你伸手摸索并不存在的装备，一时分神踩滑冰面，重重摔倒在雪坡上。'
@@ -402,10 +322,8 @@ PLAYER ACTION: ${JSON.stringify(rawInput)}`;
       }
 
       res.json({ ai: normalizedAi, delta });
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Failed to evaluate improvised action.';
-      res.status(502).json({ error: 'AI_UNAVAILABLE', message });
+    } catch {
+      res.status(502).json({ error: 'AI_UNAVAILABLE' });
     }
   });
 

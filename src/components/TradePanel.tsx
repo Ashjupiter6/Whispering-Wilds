@@ -39,9 +39,10 @@ export function TradePanel({ lang, state, onBuy, onSell, onClose }: TradePanelPr
           <button
             type="button"
             onClick={onClose}
+            aria-label={lang === 'zh' ? '关闭交易面板' : 'Close trade panel'}
             className="inline-flex h-8 w-8 items-center justify-center rounded-[3px] border border-[#241911]/20 bg-[#efe4ca] text-[#241911] hover:bg-[#e2d0a8]"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -53,6 +54,38 @@ export function TradePanel({ lang, state, onBuy, onSell, onClose }: TradePanelPr
         </div>
       ) : (
         <>
+          {trade.caravanWantedSurcharge && (
+            <div
+              role="status"
+              className="rounded-[4px] border border-[#8f2424]/40 bg-[#8f2424]/10 px-3 py-2 text-xs text-[#7d1b1b]"
+            >
+              <div className="font-display font-bold">
+                {lang === 'zh' ? '商队通缉 · 商品价格翻倍' : 'Caravan Wanted · Double Prices'}
+              </div>
+              <p className="mt-0.5 text-[11px]">
+                {lang === 'zh'
+                  ? '因你背负商队通缉，本场商队/行商全部商品售价已按原价 2 倍计算。'
+                  : 'Wanted status doubles all prices offered by this caravan merchant.'}
+              </p>
+            </div>
+          )}
+
+          {trade.firstItemDiscountActive && !trade.caravanWantedSurcharge && (
+            <div
+              role="status"
+              className="rounded-[4px] border border-[#285935]/35 bg-[#eef5ee] px-3 py-2 text-xs text-[#1d4026]"
+            >
+              <div className="font-display font-bold">
+                {lang === 'zh' ? '商路馈赠 · 首件商品 85 折' : 'Caravan Gift · 15% Off First Item'}
+              </div>
+              <p className="mt-0.5 text-[11px]">
+                {lang === 'zh'
+                  ? '适用范围：仅限本周目首次购入行商/商队任意 1 件商品（购入后其余商品恢复原价）。'
+                  : 'Applies once to your first purchase from Caravan/Peddler merchants this run.'}
+              </p>
+            </div>
+          )}
+
           <div>
             <div className="mb-1.5 font-ledger text-[11px] font-semibold text-[#65503e]">
               {lang === 'zh' ? '对方出售（商品随种族、声誉与荒野呼唤变化）：' : 'Merchant Wares:'}
@@ -61,6 +94,8 @@ export function TradePanel({ lang, state, onBuy, onSell, onClose }: TradePanelPr
               {trade.offers.map((offer) => {
                 const def = ITEMS_CATALOG[offer.itemId];
                 const canAfford = state.gold >= offer.price && offer.stock > 0;
+                const hasPriceDiff =
+                  offer.originalPrice !== undefined && offer.originalPrice !== offer.price;
                 return (
                   <div
                     key={offer.itemId}
@@ -77,18 +112,27 @@ export function TradePanel({ lang, state, onBuy, onSell, onClose }: TradePanelPr
                       </div>
                       <p className="text-[11px] text-[#4f3d2e]">{def.badge[lang]}</p>
                     </div>
-                    <button
-                      type="button"
-                      disabled={!canAfford}
-                      onClick={() => onBuy(offer.itemId)}
-                      className={`min-h-[32px] shrink-0 rounded-[3px] px-2.5 py-1 font-ledger text-xs font-semibold ${
-                        canAfford
-                          ? 'bg-[#a85412] text-[#fdf8ec] hover:bg-[#89420c]'
-                          : 'cursor-not-allowed bg-[#dfd0ae] text-[#65503e]'
-                      }`}
-                    >
-                      {offer.price} {lang === 'zh' ? '金币购买' : 'Gold'}
-                    </button>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {hasPriceDiff && (
+                        <span className="font-ledger text-[11px] text-[#65503e] line-through">
+                          {lang === 'zh'
+                            ? `原价 ${offer.originalPrice} 金币`
+                            : `Was ${offer.originalPrice}G`}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        disabled={!canAfford}
+                        onClick={() => onBuy(offer.itemId)}
+                        className={`min-h-[32px] shrink-0 rounded-[3px] px-2.5 py-1 font-ledger text-xs font-semibold ${
+                          canAfford
+                            ? 'bg-[#a85412] text-[#fdf8ec] hover:bg-[#89420c]'
+                            : 'cursor-not-allowed bg-[#dfd0ae] text-[#65503e]'
+                        }`}
+                      >
+                        {offer.price} {lang === 'zh' ? '金币购买' : 'Gold'}
+                      </button>
+                    </div>
                   </div>
                 );
               })}

@@ -1,0 +1,182 @@
+# 项目交接与只读工程审计
+
+> **当前基线**　磁盘 `V0.3.0`，分支 `v0.1.1-hardening`，HEAD `01ebbea`。工作区包含未提交的核心实现、事件、测试与设计资料。仅复制 Git 已跟踪的修改会遗漏运行必需模块。后续接手先重新检查工作区。
+
+开发入口见 [README](../README.md) · [AI 规范](../AGENTS.md) · [架构](ARCHITECTURE.md) · [变更记录](../CHANGELOG.md) · [路线图](../ROADMAP.md)。
+
+## 当前交接
+
+| 项目 | 依据或结论 |
+| --- | --- |
+| 游戏版本 | [config.ts](../src/game/config.ts) 的 `APP_VERSION = 'V0.3.0'`，标题页使用 `APP_VERSION_LABEL` |
+| 包元数据 | `package.json` 仍为 `react-example@0.0.0`，不能据此推断游戏版本 |
+| Git | 本地所有引用共 4 次提交，无标签。`main` 和本地远端跟踪引用 `origin/main` 在 `e4d83c0`。当前分支领先其 2 次提交，未联网核对远端 |
+| 当前协作 | Antigravity 负责事件内容及相关实现。Codex 负责工程、测试、代码质量、机制审查与后续核心系统。本阶段仅新增六份维护文档 |
+| 最近验证 | Node.js `v24.19.0`、npm `11.17.0`、本地 TypeScript `7.0.2`。类型检查通过，Node 报告 145 项通过。未做生产构建或真实浏览器验收 |
+| 下一步建议 | 先保护未跟踪源码及测试的完整性，协调注册表和事件包的提交边界。优先补存档身份、旧档恢复两组回归，再处理脱困、交易与事件施法差异 |
+
+## 模块进度
+
+按已观察到的功能和缺口交接，避免用主观百分比代替验收。
+
+| 模块 | 当前可确认 | 完成边界 |
+| --- | --- | --- |
+| 远征与生存 | 开局、天气、移动、调查、休整、五项资源、荒野呼唤、状态与祝诅均有实现 | 核心规则有回归。非战斗恢复资格存在待查差异 |
+| 背包与成长 | 食物、花语、配方、修理强化、甘蔗、蘑菇与咒刃成长 | 既有玩法有验收。未定材料和合成链不计入目录 |
+| 纯文字战斗 | 攻击、施法、撤退、反击、同行辅助、战利品、耗尽判定 | R-01 有边界回归。事件施法成本需另审 |
+| NPC 与经济 | 同行、关系、五阵营声誉、杀戮气息、交易、首件折扣和通缉加价 | 部分世界关系前置仅在测试构造。交易中移动保留旧会话 |
+| 事件与叙事 | 双池、优先通道、条件、限次、冷却、延迟、连续剧情、记忆与凭据 | 注册校验和抽样通过。Batch 2 部分分支隔离 |
+| 终局与世界 | 普通死亡、吞噬、烽火、契约，跨代测绘、实例遗物、唯一死亡和历代摘要 | 有跨代回归。全流程实机验收待做 |
+| 持久化 | 旧档读取、V2 双信封、排他锁、冲突检测、写入失败恢复与死亡重试 | 有内存故障注入和并发测试。两个接口边界见下文 |
+| UI 与服务端 | 中英文、音效、地图与反馈、历史摘要、统计、自由行动和终局纪事 | 部分组件静态渲染和共享规则已测。Express、外部服务和真实浏览器未联调 |
+
+## 内容清点
+
+按运行时生产导出计数。事件按唯一 ID，物品、法术、敌人和 NPC 按目录键。物品实例、临时测试事件、设计稿条目、动态姓名和仅在文案中出场的人物不单独累计。
+
+| 内容 | 数量 | 核对位置与口径 |
+| --- | ---: | --- |
+| 事件 | **152** | [注册表](../src/game/events/registry.ts)的 `GAME_EVENTS` 与 `GAME_EVENTS_MAP` 各 152，`validateEventRegistry()` 返回 `[]` |
+| 事件选项 | **440** | 旧包 67、Batch 2 共 49、V0.3.0 共 324。310 个 `effect`、103 个 `resolve`、27 个隔离。413 个未隔离选项仍受条件限制 |
+| 物品 | **49** | [ITEMS_CATALOG](../src/game/data/items.ts)含食物 21、花卉 7、武器 5、药品 4、工具 2、材料 3、遗物 2、法卷 5 |
+| 其中武器 | **5** | `category === 'weapon'`。`rusty_dagger`、`hunter_spear`、`ember_blade`、`frost_axe`、`cursed_blade` |
+| 法术 | **5** | [SPELLS_CATALOG](../src/game/data/spells.ts)含余烬弹、霜针术、低语缝合、清明结界、深渊凝视。法卷已计入物品 |
+| 敌人 | **14** | [ENEMIES_CATALOG](../src/game/data/npcs.ts)含 11 个带 `npcId` 的战斗定义。敌人与 NPC 统计有交集 |
+| NPC | **11** | 同文件 `NPCS_CATALOG` 含 7 个唯一、4 个非唯一。巨鹿兼有 NPC 和敌人定义 |
+| 其他 | 5 种出身、14 个节点 | [出身](../src/game/data/origins.ts)、[地图](../src/game/data/map.ts)。按连接从营地可达全部节点。另有 3 个烹饪配方、2 个野外制作配方 |
+
+**事件拆分**
+
+| 集合 | 数量 | 对应内容 |
+| --- | ---: | --- |
+| `legacyEvents.ts` | 24 | 与 HEAD 的 `src/game/data/events.ts` 顶层事件 ID 及顺序一致。包含主线、遗体、成长和延迟等特殊入口 |
+| `arcMycelium.ts` | 4 | E01、E03、E07、E12 |
+| `arcRavenTrade.ts` | 4 | E05、E06、E11、E13 |
+| `v030*.ts` 共 10 包 | 120 | 探索 20、采集 12、生存危机 12、NPC 交易 12、战斗 10、仪式 8、理智 10、跨周目 12、连续剧情 16、非常稀有 8 |
+
+- 按 `weightModel` 分，旧池 24 个，新池 128 个。新池按 `rarity` 分为普通 67、稀有 53、非常稀有 8。其中还有特殊触发限制，不能把注册数当成一次抽取的候选数。
+- 全库 6 个 `delayed_only`，其中 1 个来自旧包、5 个来自 V0.3.0。连续剧情 16 个事件分属四条链，各四段。
+- 27 个隔离选项全部在 Batch 2。按 `pendingFeatureTag` 分类，未注册物品 14、敌人 5、法术 6、异常状态 1、凯德 E07 分支 1。E07 只剩离开。`balance:pending` 当前为 0，不代表全部设计已定稿。
+- 原始设计的 22 个编号仅有 8 个按 `code` 注册。未按编号注册的 14 个和相关前置见[原稿对照](../ROADMAP.md)。V0.3.0 扩展包单独统计。
+
+### 复核数量
+
+在项目根目录使用 Node 24。以下命令直接加载生产目录，不启动服务，不读取玩家存档。
+
+```sh
+node --input-type=module -e "
+import { GAME_EVENTS as events, GAME_EVENTS_MAP as index, validateEventRegistry } from './src/game/events/registry.ts'
+import { ITEMS_CATALOG as items } from './src/game/data/items.ts'
+import { SPELLS_CATALOG as spells } from './src/game/data/spells.ts'
+import { ENEMIES_CATALOG as enemies, NPCS_CATALOG as npcs } from './src/game/data/npcs.ts'
+const count = obj => Object.keys(obj).length
+const choices = events.flatMap(e => e.choices)
+const pending = events.flatMap(e => e.choices.filter(c => e.pendingFeatureTag || c.pendingFeatureTag || c.condition?.pendingFeatureTag))
+console.log({events: events.length, index: count(index), choices: choices.length, pending: pending.length,
+  items: count(items), weapons: Object.values(items).filter(i => i.category === 'weapon').length,
+  spells: count(spells), enemies: count(enemies), npcs: count(npcs), errors: validateEventRegistry()})
+"
+```
+
+## 测试证据与限制
+
+本次使用工作区既有依赖，直接调用本地 `tsc --noEmit --pretty false`，退出码 0。设置 `TSX_DISABLE_CACHE=1` 后执行 `node --test --test-reporter=tap "tests/*.test.ts"`。共 13 个测试文件，另有 `v011-fixtures.ts` 共享夹具。Node 报告 **145 通过，0 失败，0 跳过，0 取消，0 待办**。
+
+| 测试组 | 文件数 | Node 计数 | 本次结果 |
+| --- | ---: | ---: | --- |
+| `v01-acceptance` | 1 | 1 | 通过。自定义脚本覆盖编号 1–13，9 与 10 合并，不能把脚本内编号再加到 Node 总数 |
+| `v011-*` | 4 | 36 | 经济、规则、跨代存档、并发和中断通过。含未跟踪的 14 项持久化审计 |
+| `v021-*` | 3 | 73 | 核心规则 34、事件加固 20、R-01 战斗 19 通过 |
+| `v022-*` | 4 | 27 | 事件系统 7、Batch 2 事件 8、数值 6、交互 QA 6 通过 |
+| `v030-events-expansion` | 1 | 8 | 注册、配额、内容约束、条件、跨代、剧情链、延迟、存读和抽样通过 |
+
+[抽样用例](../tests/v030-events-expansion.test.ts)使用种子 `20260303`，120 组构造状态各抽取 1,000 次。旧池命中 45,086 次，新池 74,914 次，占 62.43%。新池内部普通／稀有／非常稀有约为 68.74%／25.84%／5.42%。连续重复率约 0.87%。新增非延迟事件命中 115/115，五个延迟目标另有父事件调度检查。抽样预置了历史、剧情进度和资源条件，未模拟 120,000 局真实冒险。
+
+**未执行**　干净安装、Vite 生产构建、Express 启动、真实 Gemini 调用、浏览器端到端与多标签页实测。构建插件会写入现有 `dist/`，服务会加载本地环境并可能写入统计文件。本次不执行这些步骤。现有静态渲染与受控存储测试不能替代实机检查。
+
+## 只读审计发现
+
+以下检查仅在独立 Node 进程中构造状态与内存存储，未接触真实玩家数据。它们是本次补充探查，未加入上面的 145 项回归，也未修改任何实现。优先级和验收建议见[路线图](../ROADMAP.md)。
+
+| 发现 | 复现条件和实际结果 | 证据边界 |
+| --- | --- | --- |
+| V2 双端缺失提交身份 | 首次成功保存后重读同一角色与世界。两侧同时带错误 `storageCommitId` 返回 `VERSION_CONFLICT`。保持同一版本和角色，将两侧提交 ID 同时设为 `undefined`，异步提交成功，版本从 1 升到 2 | [storage.ts](../src/game/storage.ts) 的 `commitRunAndWorldCore` 有兼容例外。证明调用层存在校验缺口，未发现实际玩家数据丢失 |
+| 旧档恢复入口不一致 | 用两键裸 JSON 构造第 1 代世界和第 2 代角色，读回 `MIGRATION_WARNING / INCONSISTENT_LEGACY`。按标题页流程创建新角色并传 `RECOVER_NEW_RUN`，返回 `CORRUPTED_STORAGE` | [TitleCard](../src/components/TitleCard.tsx) 的 `canRecoverIntoWorld` 包括迁移告警，[App](../src/App.tsx) 传恢复模式，存档层仅放行 `MISSING_ACTIVE_RUN` |
+| 非战斗恢复判断可能造成卡局 | 在 `wilds_core` 终局事件构造空包、0 体力、5 理智、10 法力、已学低语缝合。行动检测为假，恢复检测为真，终局检查仍为 `PLAYING`。调用 `performCombatSpell` 返回原状态 | [engine.ts](../src/game/engine.ts) 的 `hasAnyStaminaRecoveryOption` 将此法术计为野外出路。未见通用野外施法入口。尚未以自然操作重放整个过程 |
+| 交易切图后仍有效 | 流亡猎手从营地移动到 `pine_trail`，固定 RNG 为 0.214 命中马罗。选择 `open_marrow_trade`，再用 0.95 移动到 `hunter_cabin`，当前事件已更换，`state.trade.npcId` 仍为 `marrow` | `moveToMapNode` 和 App 的地图禁用条件都检查战斗。是否允许交易跟随移动需要明确 |
+| 事件施法数值差异 | 枚举带单一 `requiredSpellsAny` 的 13 个 V0.3.0 选项。6 个选项按低于目录的法力值仍可结算，见下表 | 用 `enterEvent` 构造选项现场，验证了实际扣费门槛。尚需区分掌握条件、独立交互和实际施法 |
+| 世界关系尚未全部串联 | 事件包可见赎回、平怨、解除通缉、消费温和果园等。未见对应的 `pawn_memory`、`trigger_grudge`、`trigger_wanted`、`grant_gentle` 或提前结账签约与领取的生产动作 | [关系模块](../src/game/events/worldRelations.ts)与 [Batch 2 测试](../tests/v022-batch2-events.test.ts)有底层处理和前置构造。E11 首件折扣已有授予与消费路径，需分开评价 |
+
+**法力对照**　数据来自 [法术目录](../src/game/data/spells.ts)及 [V0.3.0 事件包](../src/game/events/packs/)。列出的数值是要求的法力，未抵扣可能获得的回复。
+
+| 法术 | 目录成本 | 事件选项及当前成本 |
+| --- | ---: | --- |
+| 霜针术 | 10 | `v3_exp_icicles_frost_needle` 4、`v3_cri_ice_frost_spell` 6、`v3_cmb_boar_spell_frost` 8 |
+| 低语缝合 | 10 | `v3_for_log_spell_nurture` 6、`v3_cmb_fungoid_mend_soothe` 6 |
+| 深渊凝视 | 14 | `v3_san_mirror_abyssal` 6 |
+
+### 工程与技术债
+
+- `engine.ts` 约 2,985 行、`storage.ts` 约 1,796 行、`App.tsx` 约 1,243 行。行动、持久化和事件接入常同时改动。优先补行为回归，再按职责拆分，避免并行重构同一段。
+- `package.json` 没有 `test` 脚本，`lint` 只做类型检查。仓库并存 npm 与 Bun 锁文件，未见仓库内 CI 工作流。先确认工具链再变更依赖。
+- 数值基准末尾部分“待定”描述已落后于实现，测试名称中的 24 和 32 也只指子集。维护时优先复核代码、断言和实际执行结果。
+- 本地运行统计没有被忽略。`.env` 已被忽略，当前索引无此文件，本地可见历史中该精确路径变更次数为 0。仅检查路径和忽略规则，未查看文件内容，不据此宣称历史中不存在任何秘密。
+
+## Git 与工作区差异
+
+| 核对项 | 接手时 | 新增六份文档后 |
+| --- | ---: | ---: |
+| 已跟踪且未暂存的修改 | 17 | 17 |
+| 暂存区变更 | 0 | 0 |
+| 未跟踪文件，按 `-uall` 逐文件统计 | 35 | 41 |
+| 状态条目合计 | 52 | 58 |
+
+`git diff --shortstat -- server.ts src` 给出 **17 个文件，+4,026 / −2,231 行**。这里不含未跟踪文件。`git diff --check` 对这些跟踪差异通过。Git 提示部分文件下次处理时可能从 LF 转为 CRLF，本次未转换。未跟踪的原始修订稿有 5 行行尾空白，保持原样。
+
+| 范围 | 已核对的文件 |
+| --- | --- |
+| 已跟踪修改 17 | `server.ts`、`src/App.tsx`，组件 `CharacterTab`、`CombatPanel`、`EndChronicleCard`、`HudAndMemory`、`TitleCard`、`TradePanel`、`WildsMap`，游戏模块 `combat`、`config`、`data/events`、`data/npcs`、`engine`、`sharedCatalog`、`storage`、`types` |
+| 未跟踪源码 22 | `actionRules.ts`、`crossRunSummary.ts`、`eventProgress.ts`、`outcomeBadges.ts`，`events/` 下 5 个基础模块和 `packs/` 下 13 个事件包 |
+| 未跟踪测试 9 | `v011-persistence-audit`、3 份 `v021-*`、4 份 `v022-*`、`v030-events-expansion` |
+| 既有未跟踪资料与数据 4 | [原始设计](design/random-events-design.md)、[修订稿](design/random-events-v021-revision.md)、[平衡表](design/v022-balance-baseline.md)，另有运行时 `data/expedition_stats.json` |
+| 本阶段新增 6 | 根目录 `README.md`、`CHANGELOG.md`、`AGENTS.md`、`ROADMAP.md` 和 `docs/PROJECT_STATUS.md`、`docs/ARCHITECTURE.md` |
+
+**主要交付风险**　HEAD 中 `data/events.ts` 直接定义 24 个事件，现已改成转发到未跟踪的 `registry.ts`。该模块静态导入所有事件包。单独提交已跟踪修改会缺失模块。`storage.ts` 也依赖新的进度、行动与关系模块，不能单独摘出覆盖旧版。
+
+### 复核记录
+
+文档写入前后分别检查了已有的 84 个文件，包括 `src/`、`public/`、`tests/`、`docs/design/`、运行统计和根目录的 10 个项目文件。按相同路径顺序计算的内容汇总 SHA-256 一致。未将环境文件、Git 内部数据、依赖或构建目录纳入指纹。两次状态清单的新增项正好是本阶段六份文档。
+
+下次接手可用以下只读命令核对基线。前两条区分本地分支和提交，随后分别核对暂存区、跟踪差异和未跟踪文件。
+
+```sh
+git --no-optional-locks status --short --branch --untracked-files=all
+git --no-optional-locks log --all --format="%h %cI %s"
+git --no-optional-locks diff --cached --name-status
+git --no-optional-locks diff --stat -- server.ts src
+git --no-optional-locks diff --check -- server.ts src
+git --no-optional-locks ls-files --others --exclude-standard
+```
+
+## 建议的分批提交方案
+
+以下仅为审阅和后续提交建议。未暂存、提交、推送或切换分支。先与 Antigravity 核对最新文件归属。每批须在能代表该批内容的独立环境验证，当前全工作区通过不能证明中间版本通过。
+
+| 批次 | 建议范围 | 依赖与检查 |
+| --- | --- | --- |
+| 1 设计依据 | 现有 `docs/design/` 三份资料 | 保留原稿与提案状态。检查本机绝对链接和行尾空白，另行协调修改 |
+| 2 自由行动协议 | `server.ts` 与 `src/game/sharedCatalog.ts` | 一起核对响应白名单、无密钥回退和旧客户端字段。客户端重算依赖第 3 批，若无法保持中间兼容就合并 |
+| 3 核心与存档 | `types`、`config`、`actionRules`、`combat`、`engine`、`storage`、`eventProgress`、`outcomeBadges`、`data/events`、`data/npcs`、事件基础模块及 `legacyEvents`。同时纳入 `App.tsx`、存档与战斗相关 UI、`v011-persistence-audit`、`v021-*`、`v022-events-system` | 保持所有导入闭合。按代码段拆分注册表时，本批只接入旧池，保留其 24 个 ID 和顺序。检查旧档、双信封、终局、体耗、AI 权限及旧池对照 |
+| 4 Batch 2 与配套界面 | `arcMycelium`、`arcRavenTrade` 及对应注册段，`crossRunSummary`、人物、交易、地图、反馈相关组件和 App 对应调用，`v022-batch2-*`、`v022-gameplay-qa-fixes` | 依赖第 3 批。核对 32 个事件子集、27 项隔离、实例转移、交易折扣与静态渲染。组件新属性需和调用方一起提交 |
+| 5 V0.3.0 扩展 | 10 个 `v030*.ts` 包、全部对应注册段、版本标签、配套类型与 `v030-events-expansion.test.ts` | 与内容负责人确认。核对 152 个 ID、分类配额、延迟和剧情链，再跑全量测试及生产构建 |
+| 6 长期维护资料 | 本阶段六份文档 | 按实际提交后的 HEAD、计数和测试结果刷新交接。检查相对链接及版本表述 |
+
+第 3–5 批涉及共享文件的不同代码段。若不能安全拆开 `registry.ts`、类型、引擎和 App，建议将这三批作为一个完整可运行的提交，仍按上表分组审阅。禁止为拆批而回退或覆盖当前磁盘成果。运行计数、密钥、依赖目录和构建产物不入批次。
+
+## 每次交接如何更新
+
+先记录当次分支、HEAD、应用版本和未跟踪范围。按上方命令重算目录，运行类型检查与测试，注明新增用例、失败、未跑项目和环境。随后更新模块边界、决策状态、正在编辑的文件和下一步负责人。保留本次审计作为有明确基线的记录，新的检查不要沿用旧结果。
+
+| 基线 | 负责方与范围 | 结果 | 待接续 |
+| --- | --- | --- | --- |
+| `01ebbea` 上的 V0.3.0 工作区 | Codex，首轮文档与只读审计 | 六份中文文档，类型检查及 145 项通过 | 与 Antigravity 协调事件批次，按上文记录补充存档与机制回归 |

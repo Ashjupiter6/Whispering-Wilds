@@ -9,7 +9,9 @@ import type {
   RaceId,
   TradeItemOffer,
   TradeSession,
+  WorldHistory,
 } from '../types.ts';
+import { getConsumableCaravanDiscountGen, isCaravanWanted } from '../events/worldRelations.ts';
 import { ITEMS_CATALOG } from './items.ts';
 
 export const RACE_LABELS: Record<RaceId, LocalizedText> = {
@@ -267,6 +269,22 @@ const EPHEMERAL_NAME_POOLS: Record<string, LocalizedText[]> = {
   ],
 };
 
+export function pickEphemeralNpcName(
+  npcId: string,
+  generation: number,
+  encounterSeq: number,
+  previousNameZh?: string
+): LocalizedText {
+  const npc = NPCS_CATALOG[npcId];
+  const pool = EPHEMERAL_NAME_POOLS[npcId];
+  if (!pool || pool.length === 0) return npc?.name ?? { zh: npcId, en: npcId };
+  let idx = Math.abs(generation + encounterSeq) % pool.length;
+  if (previousNameZh && pool.length > 1 && pool[idx].zh === previousNameZh) {
+    idx = (idx + 1) % pool.length;
+  }
+  return pool[idx];
+}
+
 export function resolveNpcDisplayName(npcId: string, state: GameState): LocalizedText {
   const npc = NPCS_CATALOG[npcId];
   if (!npc) return { zh: npcId, en: npcId };
@@ -274,10 +292,7 @@ export function resolveNpcDisplayName(npcId: string, state: GameState): Localize
   if (state.ephemeralNpcNames[npcId]) {
     return state.ephemeralNpcNames[npcId];
   }
-  const pool = EPHEMERAL_NAME_POOLS[npcId];
-  if (!pool || pool.length === 0) return npc.name;
-  const idx = (state.generation + state.turn) % pool.length;
-  return pool[idx];
+  return pickEphemeralNpcName(npcId, state.generation, state.activeEventSeq ?? 1);
 }
 
 /**
@@ -484,12 +499,20 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
 /**
  * 动态生成 NPC 交易会话：商品池与价格随 NPC 身份、种族、阵营声誉、杀戮气息与荒野呼唤变化
  */
-export function buildNpcTradeSession(npcId: string, state: GameState): TradeSession {
+export function buildNpcTradeSession(
+  npcId: string,
+  state: GameState,
+  world?: WorldHistory
+): TradeSession {
   const npc = NPCS_CATALOG[npcId];
   const displayName = resolveNpcDisplayName(npcId, state);
+  const owner = {
+    nodeId: state.currentNodeId, runId: state.runId ?? '', generation: state.generation,
+    revision: state.tradeRevision ?? 0,
+  };
   const factionRep = state.factionReputations[npc.faction] ?? 0;
   const npcRel = state.npcRelations[npcId] ?? 0;
-  const hasRafflesiaHostility = state.worldMemory.some((m) => m.flag === 'rafflesia_hostile_all');
+  const hasRafflesiaHostility = state.flowerLanguage.usedFlowersThisRun.includes('rafflesia');
   const hasShadowMeldHostility =
     state.flowerLanguage.permanent.includes('shadow_meld') && npc.race !== 'darkkin';
   const hasKillingAura = state.killingAuraRaces.includes(npc.race);
@@ -514,6 +537,7 @@ export function buildNpcTradeSession(npcId: string, state: GameState): TradeSess
 
   if (refusedReason) {
     return {
+      ...owner,
       npcId,
       npcName: displayName,
       race: npc.race,
@@ -523,12 +547,25 @@ export function buildNpcTradeSession(npcId: string, state: GameState): TradeSess
     };
   }
 
-  const priceFactor =
+  const basePriceFactor =
     factionRep >= REPUTATION_CONFIG.friendlyReputationThreshold || npcRel >= 20
       ? REPUTATION_CONFIG.friendlyPriceFactor
       : factionRep < 0
         ? REPUTATION_CONFIG.waryPriceFactor
         : 1.0;
+
+  let priceFactor = basePriceFactor;
+  let firstItemDiscountActive = false;
+  let caravanWantedSurcharge = false;
+  if (world && (npcId === 'wanderer_peddler' || npcId === 'marrow')) {
+    if (isCaravanWanted(world)) {
+      priceFactor *= 2;
+      caravanWantedSurcharge = true;
+    } else if (getConsumableCaravanDiscountGen(world, state.generation) !== null) {
+      firstItemDiscountActive = true;
+      priceFactor *= REPUTATION_CONFIG.friendlyPriceFactor;
+    }
+  }
 
   const baseList = npc.baseStockIds ?? ['field_bandage', 'antidote', 'whetstone'];
   const offers: TradeItemOffer[] = [];
@@ -547,18 +584,38 @@ export function buildNpcTradeSession(npcId: string, state: GameState): TradeSess
       continue;
     }
     const price = Math.max(2, Math.round(def.basePrice * priceFactor));
+    const originalPrice =
+      firstItemDiscountActive || caravanWantedSurcharge
+        ? Math.max(2, Math.round(def.basePrice * basePriceFactor))
+        : undefined;
     offers.push({
       itemId,
       price,
+      ...(originalPrice !== undefined ? { originalPrice } : {}),
       stock: def.stackable ? 2 : 1,
     });
   }
 
   return {
+    ...owner,
     npcId,
     npcName: displayName,
     race: npc.race,
     faction: npc.faction,
     offers,
+    ...(firstItemDiscountActive ? { firstItemDiscountActive: true } : {}),
+    ...(caravanWantedSurcharge ? { caravanWantedSurcharge: true } : {}),
   };
+}
+
+/** 读档与交易入口共用。旧会话缺少来源时不能推定它属于当前节点。 */
+export function tradeBelongsToRun(state: GameState, world?: WorldHistory): boolean {
+  const trade = state.trade;
+  return !!trade && !state.combat && !!state.runId && trade.runId === state.runId &&
+    trade.generation === state.generation && trade.nodeId === state.currentNodeId &&
+    Number.isSafeInteger(trade.revision) && trade.revision >= 0 && trade.revision === (state.tradeRevision ?? 0) &&
+    Object.hasOwn(NPCS_CATALOG, trade.npcId) && Array.isArray(trade.offers) &&
+    trade.offers.every(offer => offer && Object.hasOwn(ITEMS_CATALOG, offer.itemId) &&
+      Number.isSafeInteger(offer.price) && offer.price > 0 && Number.isSafeInteger(offer.stock) && offer.stock >= 0) &&
+    (!world || (world.generation === state.generation && !world.slainUniqueNpcIds.includes(trade.npcId)));
 }

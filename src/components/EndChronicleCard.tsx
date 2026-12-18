@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Copy, Check, RotateCcw, RefreshCw, Skull, Flame } from 'lucide-react';
+import { APP_VERSION } from '../game/config.ts';
 import { ITEMS_CATALOG } from '../game/data/items.ts';
 import { MAP_NODES } from '../game/data/map.ts';
 import type { GameState, Language, WorldHistory } from '../game/types.ts';
@@ -50,8 +51,8 @@ export function EndChronicleCard({
   const handleCopyShare = async () => {
     const cardText =
       lang === 'zh'
-        ? `低语荒野 V0.1（第${state.generation}代 ${state.origin.name.zh}）— ${heading}\n抵达：${currentNodeName} · 回合 ${state.turn} · 金币 ${state.gold}\n「${state.chronicle ?? ''}」`
-        : `Whispering Wilds V0.1 (Gen ${state.generation} ${state.origin.name.en}) — ${heading}\nLocation: ${currentNodeName} · Turns ${state.turn} · Gold ${state.gold}\n"${state.chronicle ?? ''}"`;
+        ? `低语荒野 ${APP_VERSION}（第${state.generation}代 ${state.origin.name.zh}）— ${heading}\n抵达：${currentNodeName} · 回合 ${state.turn} · 金币 ${state.gold}\n「${state.chronicle ?? ''}」`
+        : `Whispering Wilds ${APP_VERSION} (Gen ${state.generation} ${state.origin.name.en}) — ${heading}\nLocation: ${currentNodeName} · Turns ${state.turn} · Gold ${state.gold}\n"${state.chronicle ?? ''}"`;
     try {
       await navigator.clipboard.writeText(cardText);
       setCopied(true);
@@ -94,7 +95,7 @@ export function EndChronicleCard({
           {isDevoured ? (
             <p className="font-medium">
               {lang === 'zh'
-                ? '体力彻底枯竭且无任何恢复手段，触发【被荒野吞噬】：未在死亡地点生成遗体，也未留下任何随身物品。但已测绘的地图与唯一NPC死亡历史仍将延续至下一代。'
+                ? '你没有留下遗体或随身物品。下一代仍会继承已测绘的地图和唯一 NPC 的死亡记录。'
                 : 'Devoured by the Wilds: No corpse or retained items were left behind. Charted nodes and slain unique NPCs still persist.'}
             </p>
           ) : state.generatedCorpse ? (
@@ -106,7 +107,10 @@ export function EndChronicleCard({
               </p>
               <p className="mt-1 font-ledger text-[11px] text-[#4b392a]">
                 {state.generatedCorpse.items.length > 0
-                  ? state.generatedCorpse.items.map((id) => ITEMS_CATALOG[id].name[lang]).join(' · ')
+                  ? state.generatedCorpse.items.map((item) => {
+                      const id = typeof item === 'string' ? item : item.itemId;
+                      return ITEMS_CATALOG[id].name[lang];
+                    }).join(' · ')
                   : lang === 'zh'
                     ? '随身行囊空空，未留下物品。'
                     : 'No items retained.'}

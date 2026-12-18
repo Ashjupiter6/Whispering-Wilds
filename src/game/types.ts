@@ -119,6 +119,8 @@ export interface InventoryItem {
   /** 甘蔗剩余可用次数与初始总长度 */
   charges?: number;
   maxCharges?: number;
+  /** 旧档仅有物品类型，实例由目录默认值重建，原实例属性不可考。 */
+  legacyRecreated?: true;
 }
 
 /**
@@ -276,16 +278,26 @@ export interface CombatState {
 export interface TradeItemOffer {
   itemId: ItemId;
   price: number;
+  originalPrice?: number;
   stock: number;
 }
 
 export interface TradeSession {
+  /** 只在开市时的旅人、节点与当前报价内有效。 */
+  nodeId: string;
+  runId: string;
+  generation: number;
+  revision: number;
   npcId: string;
   npcName: LocalizedText;
   race: RaceId;
   faction: FactionId;
   refusedReason?: LocalizedText;
   offers: TradeItemOffer[];
+  /** 是否触发跨周目商路首件折扣 */
+  firstItemDiscountActive?: boolean;
+  /** 是否处于商队通缉加价状态 */
+  caravanWantedSurcharge?: boolean;
 }
 
 export interface GrowthProgress {
@@ -306,33 +318,177 @@ export interface DelayedEventEntry {
   sourceNote: LocalizedText;
 }
 
+export type EventWeightModel = 'legacy' | 'rarity';
+export type NewEventRarity = 'common' | 'rare' | 'very_rare';
+export type EventArcId =
+  | 'core'
+  | 'mycelium'
+  | 'physician'
+  | 'raven_trade'
+  | 'bone_throne'
+  | 'parchment_cycle'
+  | 'wilds_v3'
+  | 'shadowless_traveler'
+  | 'second_camp'
+  | 'buried_bell'
+  | 'hungry_god';
+
+export type V3EventCategory =
+  | 'exploration'
+  | 'foraging'
+  | 'survival_crisis'
+  | 'npc_trade'
+  | 'combat'
+  | 'sanity'
+  | 'ritual'
+  | 'cross_run'
+  | 'story_chain'
+  | 'very_rare';
+export type EventRepeatScope =
+  | 'repeatable'
+  | 'once_per_node'
+  | 'once_per_run'
+  | 'limited_per_run'
+  | 'once_per_world';
+export type PendingFeatureTag =
+  | 'spell:blizzard'
+  | 'spell:wilds_blessing'
+  | 'spell:abundance'
+  | 'spell:alchemy'
+  | 'spell:blade_dance'
+  | 'spell:fireblast'
+  | 'spell:you_are_pig'
+  | 'spell:charm'
+  | 'spell:reverse_technique'
+  | 'spell:shadow'
+  | 'item:unregistered'
+  | 'enemy:unregistered'
+  | 'status:unregistered'
+  | 'balance:pending'
+  | 'companion:kael_e07';
+
+export interface EventRepeatPolicy {
+  scope: EventRepeatScope;
+  maxPerRun?: number;
+  cooldownTurns?: number;
+}
+
+export interface WorldEventClaim {
+  eventId: string;
+  choiceId: string;
+  generation: number;
+  grantedWorldFlags: string[];
+}
+
+export interface EventRewardPoolEntry {
+  weight: number;
+  itemId?: ItemId;
+  goldDelta?: number;
+  addModifierId?: string;
+}
+
+export interface EventRewardPool {
+  rolls: number;
+  entries: EventRewardPoolEntry[];
+}
+
+/** 新事件声明式事件级触发条件（legacy 事件通过兼容适配器保留原逻辑） */
+export interface EventTriggerCondition {
+  allowedNodeIds?: string[];
+  excludedNodeIds?: string[];
+  minWildsCall?: number;
+  maxWildsCall?: number;
+  minSanity?: number;
+  maxSanity?: number;
+  minGeneration?: number;
+  maxGeneration?: number;
+  minPastRuns?: number;
+  requiresAnyCorpse?: boolean;
+  requiresSlainUniqueNpcIds?: string[];
+  forbidSlainUniqueNpcIds?: string[];
+  minFactionReputation?: { faction: FactionId; value: number };
+  maxFactionReputation?: { faction: FactionId; value: number };
+  requiredKillingAuraRace?: RaceId;
+  forbidKillingAuraRace?: RaceId;
+  requiredCompletedEventsAll?: string[];
+  requiredWorldFlagsAll?: string[];
+  excludedWorldFlagsAny?: string[];
+  requiredRunFlagsAll?: string[];
+  excludedRunFlagsAny?: string[];
+  requiredItemsAny?: ItemId[];
+  requiredSpellsAny?: SpellId[];
+  requiredCompanionNpcId?: string;
+  customPredicate?: (state: GameState, world: WorldHistory) => boolean;
+}
+
 export interface EventChoiceCondition {
   requiredItemsAny?: ItemId[];
+  requiredItemsAll?: Array<{ itemId: ItemId; quantity: number }>;
+  requiredItemGroup?: { itemIds: readonly ItemId[]; totalQuantity: number; label: LocalizedText };
+  requireFireSourceDurability?: number;
+  requireRavenGrudge?: boolean;
+  forbidRavenGrudge?: boolean;
+  requireCaravanWanted?: boolean;
+  forbidCaravanWanted?: boolean;
+  requireUnredeemedPawnedMemory?: boolean;
+  requireUnconsumedGentleOrchard?: boolean;
   requiredFlagsAll?: string[];
   excludedFlagsAny?: string[];
+  requiredRunFlagsAll?: string[];
+  excludedRunFlagsAny?: string[];
+  requiredWorldFlagsAll?: string[];
+  excludedWorldFlagsAny?: string[];
+  requiredSpellsAny?: SpellId[];
+  requiredCompanionNpcId?: string;
   minGold?: number;
+  minMana?: number;
+  minHp?: number;
   minStamina?: number;
+  minWildsCall?: number;
+  maxWildsCall?: number;
+  minGeneration?: number;
   maxSanity?: number;
   minSanity?: number;
   minBaseCombat?: number;
   minNpcRelation?: { npcId: string; value: number };
   minFactionReputation?: { faction: FactionId; value: number };
+  maxFactionReputation?: { faction: FactionId; value: number };
   /** 拒绝杀死过该种族的玩家，或有杀戮气息锁定 */
   forbidKillingAuraRace?: RaceId;
+  /** 未接入特性占位标签（Fail-Closed，不得触发替代奖励） */
+  pendingFeatureTag?: PendingFeatureTag;
   /** 若不满足条件是否隐藏整个选项（默认显示但锁定并给原因；若是隐藏门槛则不直接暴露未达成详情） */
   hiddenIfUnmet?: boolean;
 }
+
+export type CaravanRelationAction =
+  | 'trigger_wanted'
+  | 'clear_wanted'
+  | 'increment_trust'
+  | 'grant_discount'
+  | 'consume_discount';
 
 export interface EventChoice {
   id: string;
   label: LocalizedText;
   hint?: LocalizedText;
   staminaCost?: number;
+  goldCost?: number;
+  manaCost?: number;
   isSleepAction?: boolean;
+  pendingFeatureTag?: PendingFeatureTag;
+  /** 声明该选项合法产出的局内记忆标记（供存档恢复凭据核验） */
+  declaredMemoryFlags?: string[];
+  /** 声明该选项仅在终局才合法产出的局内记忆标记（活跃局不可伪造） */
+  declaredEndingMemoryFlags?: string[];
+  /** 声明该选项合法产出的跨周目世界标记（同步进 WorldHistory.worldEventClaims） */
+  declaredWorldFlags?: string[];
   condition?: EventChoiceCondition;
   /** 多选多时选完本项后不立刻跳走，而是记录已选并可继续选其他项 */
   stayInMultiEvent?: boolean;
-  resolve: (state: GameState) => EventResolution;
+  /** 纯数据声明式效果（与 resolve 至少提供其一） */
+  effect?: DeclarativeEventEffect;
+  resolve?: (state: GameState, world?: WorldHistory, rng?: () => number) => EventResolution;
 }
 
 export interface EventResolution {
@@ -344,12 +500,33 @@ export interface EventResolution {
   sanityDelta?: number;
   manaDelta?: number;
   goldDelta?: number;
+  goldCost?: number;
+  manaCost?: number;
   wildsCallDelta?: number;
   baseCombatDelta?: number;
   addItems?: ItemId[];
   removeItems?: ItemId[];
+  removeItemsExact?: Array<{ itemId: ItemId; quantity: number }>;
+  removeItemGroup?: { itemIds: readonly ItemId[]; totalQuantity: number };
+  consumeFireDurability?: number;
+  inflictStatuses?: Array<'poisoned' | 'bleeding'>;
+  transferCorpseRelicFromNodes?: string[];
+  ravenAction?:
+    | 'trigger_grudge'
+    | 'appease_grudge'
+    | 'pawn_memory'
+    | 'redeem_memory'
+    | 'sign_early_checkout'
+    | 'claim_early_checkout';
+  caravanAction?: CaravanRelationAction;
+  caravanActions?: CaravanRelationAction[];
+  orchardAction?: 'grant_gentle' | 'consume_gentle';
   setWeather?: Weather;
   addMemory?: { flag: string; label: LocalizedText };
+  addWorldFlags?: string[];
+  addModifierId?: string;
+  removeModifierId?: string;
+  rewardPool?: EventRewardPool;
   unlockSpell?: SpellId;
   grantPoisonSpore?: boolean;
   incrementMushroomFeed?: boolean;
@@ -366,8 +543,16 @@ export interface EventResolution {
   triggerEnding?: EndingType;
 }
 
+export type DeclarativeEventEffect = EventResolution;
+
 export interface GameEvent {
   id: string;
+  code?: string;
+  arc?: EventArcId;
+  v3Category?: V3EventCategory;
+  weightModel?: EventWeightModel;
+  rarity?: NewEventRarity;
+  baseWeight?: number;
   title: LocalizedText;
   description: LocalizedText;
   category: 'main' | 'random' | 'conditional' | 'growth' | 'delayed' | 'history';
@@ -380,15 +565,36 @@ export interface GameEvent {
   minSanity?: number;
   maxSanity?: number;
   unique?: boolean;
+  repeatPolicy?: EventRepeatPolicy;
+  trigger?: EventTriggerCondition;
+  pendingFeatureTag?: PendingFeatureTag;
   priority: number;
   /** 是否受低体力防卡档系统加权 */
   providesStaminaRecovery?: boolean;
-  condition?: (state: GameState) => boolean;
+  weightModifiers?: {
+    scaleWithSanity?: boolean;
+    boostWithShadowMeld?: boolean;
+    boostWhenHasFlag?: { flag: string; multiplier: number };
+  };
+  condition?: (state: GameState, world?: WorldHistory) => boolean;
+  /** 动态描述渲染钩子（用于引用前任死因或跨事件状态提示） */
+  renderDescription?: (state: GameState, world: WorldHistory) => LocalizedText;
   choices: EventChoice[];
 }
 
 export interface DeltaBadge {
-  kind: 'hp' | 'stamina' | 'satiety' | 'sanity' | 'mana' | 'gold' | 'wilds' | 'item' | 'status' | 'memory';
+  kind:
+    | 'hp'
+    | 'stamina'
+    | 'satiety'
+    | 'sanity'
+    | 'mana'
+    | 'gold'
+    | 'wilds'
+    | 'reputation'
+    | 'item'
+    | 'status'
+    | 'memory';
   label: LocalizedText;
   tone: 'positive' | 'negative' | 'amber' | 'neutral';
 }
@@ -424,8 +630,39 @@ export interface UnknownCorpse {
   generation: number;
   originName: LocalizedText;
   causeOfDeath: LocalizedText;
-  items: ItemId[];
+  /** 新遗体保存实例快照。旧档的 ID 列表只在实际领取时重建。 */
+  items: InventoryItem[] | ItemId[];
+  /** 已通过单件遗物转移（如 E01）被取走的条目键，保证 items 快照只读不变且不复制 */
+  takenItemKeys?: string[];
   looted: boolean;
+}
+
+export interface RavenWorldRelation {
+  grudgeSeq: number;
+  appeasedSeq: number;
+  pawnedMemoryGens: number[];
+  redeemedMemoryGens: number[];
+  earlyCheckoutSignedGens: number[];
+  earlyCheckoutClaimedGens: number[];
+}
+
+export interface CaravanWorldRelation {
+  wantedSeq: number;
+  clearedWantedSeq: number;
+  trustCount: number;
+  discountGrantedGens: number[];
+  discountConsumedGens: number[];
+}
+
+export interface OrchardWorldRelation {
+  gentleGrantedGens: number[];
+  gentleConsumedGens: number[];
+}
+
+export interface WorldRelations {
+  raven: RavenWorldRelation;
+  caravan: CaravanWorldRelation;
+  orchard: OrchardWorldRelation;
 }
 
 export interface PastRunSummary {
@@ -442,11 +679,16 @@ export interface PastRunSummary {
  */
 export interface WorldHistory {
   generation: number;
+  storageVersion?: number;
+  storageCommitId?: string;
   chartedNodes: Record<string, { discoveredAtGen: number; note: LocalizedText }>;
   corpses: UnknownCorpse[];
   slainUniqueNpcIds: string[];
   historicalNotoriety: number; // 历史恶名，供后代世界叙事感知
   worldFlags: string[];
+  completedWorldEvents?: string[];
+  worldEventClaims?: Record<string, WorldEventClaim>;
+  worldRelations?: WorldRelations;
   pastRuns: PastRunSummary[];
 }
 
@@ -454,6 +696,9 @@ export interface GameState {
   phase: GamePhase;
   ending: EndingType;
   generation: number;
+  runId?: string;
+  storageVersion?: number;
+  storageCommitId?: string;
   origin: CharacterOrigin;
 
   /** 核心生存属性 */
@@ -509,7 +754,20 @@ export interface GameState {
   currentEventId: string;
   multiEventPickedChoiceIds: string[];
   seenUniqueEvents: string[];
+  completedUniqueEvents: string[];
+  /** 本局内的领取范围 -> 实际结算选项，随 run 存读和重置。 */
+  eventRewardClaims: Record<string, string>;
+  /** 遭遇/展示次数（仅用于统计与叙事展示，不扣减限次或触发冷却；读档恢复不递增） */
+  eventSeenCounts?: Record<string, number>;
+  /** 完成有效结算次数（用于 limited_per_run 封锁与进度审计，单调不减） */
+  eventCompletionCounts?: Record<string, number>;
+  /** 各事件最近一次完成有效结算时的回合数（cooldownTurns 计时起点） */
+  eventLastCompletedTurn?: Record<string, number>;
+  /** 当前事件遭遇序号（每次真正进入事件递增，读档恢复不变） */
+  activeEventSeq?: number;
   combat: CombatState | null;
+  /** 移动、关闭和成交后递增，防止返回原节点或挂回旧报价。 */
+  tradeRevision?: number;
   trade: TradeSession | null;
 
   /** 叙事记忆与结算 */
