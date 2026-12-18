@@ -17,6 +17,7 @@ import type {
   CombatState,
   GameState,
   InventoryItem,
+  ItemId,
   LocalizedText,
   SpellId,
   WorldHistory,
@@ -388,7 +389,8 @@ function finalizeCombatVictory(
   state: GameState,
   world: WorldHistory,
   combat: CombatState,
-  callbacks: CombatTurnCallbacks
+  callbacks: CombatTurnCallbacks,
+  options?: { usedWeaponItemId?: ItemId }
 ): { state: GameState; world: WorldHistory; summaryNarrative: LocalizedText } {
   const enemy = ENEMIES_CATALOG[combat.enemyId];
   let nextState = state;
@@ -415,9 +417,9 @@ function finalizeCombatVictory(
     droppedNamesEn.push(def.name.en);
   }
 
-  // 咒刃击杀恢复理智
-  const equipped = getEquippedWeapon(nextState);
-  if (equipped?.itemId === 'cursed_blade') {
+  // 咒刃击杀恢复理智（兼容末点耐久击杀后武器已归零卸下的场景）
+  const killWeaponItemId = options?.usedWeaponItemId ?? getEquippedWeapon(nextState)?.itemId;
+  if (killWeaponItemId === 'cursed_blade') {
     nextState = callbacks.applySanityChange(nextState, STATUS_CONFIG.cursedBladeKillSanityGain);
   }
 
@@ -465,6 +467,7 @@ export function executeCombatPhysicalAttack(
   let nextState = state;
   const nextCombat: CombatState = { ...state.combat, logs: [...state.combat.logs] };
   const weapon = getEquippedWeapon(nextState);
+  const usedWeaponItemId = weapon?.itemId;
 
   // 1. 攻击资源消耗：咒刃攻击不消耗体力和饱食度；独自融入暗影不消耗体力/饱食
   if (preview.rawStaminaCost > 0) {
@@ -489,15 +492,29 @@ export function executeCombatPhysicalAttack(
   });
 
   if (weapon) {
+    let brokeEquippedWeapon = false;
     nextState = {
       ...nextState,
       inventory: nextState.inventory.map((item) => {
         if (item.instanceId !== weapon.instanceId) return item;
         const nextDur = Math.max(0, (item.durability ?? 1) - 1);
         const nextUses = (item.uses ?? 0) + 1;
+        if (nextDur <= 0 && nextState.equippedWeaponInstanceId === item.instanceId) {
+          brokeEquippedWeapon = true;
+        }
         return { ...item, durability: nextDur, uses: nextUses };
       }),
     };
+    if (brokeEquippedWeapon) {
+      nextState = {
+        ...nextState,
+        equippedWeaponInstanceId: null,
+      };
+      nextCombat.logs.push({
+        zh: `【${ITEMS_CATALOG[weapon.itemId].name.zh}】耐久耗尽，已自动卸下（保留于行囊中，可用磨刀石修复）。`,
+        en: `[${ITEMS_CATALOG[weapon.itemId].name.en}] reached 0 durability and was unequipped (kept in inventory for repair).`,
+      });
+    }
   }
 
   // 3. 甘蔗额外攻击（剩余长度 > 50%，不消耗长度）
@@ -530,7 +547,7 @@ export function executeCombatPhysicalAttack(
 
   // 检查是否获胜
   if (nextCombat.enemyHp <= 0) {
-    const won = finalizeCombatVictory(nextState, world, nextCombat, callbacks);
+    const won = finalizeCombatVictory(nextState, world, nextCombat, callbacks, { usedWeaponItemId });
     return { state: won.state, world: won.world, victoryNarrative: won.summaryNarrative };
   }
 

@@ -252,22 +252,29 @@ export function applySanityDelta(
 
   const rounded = delta > 0 ? Math.max(1, Math.round(delta)) : Math.min(-1, Math.round(delta));
   const nextSanity = clamp(state.sanity + rounded, 0, state.maxSanity);
-
-  // 理智再次达到满值时解除烟瘾（烟草自身回满那一刻不立即自解）
-  let nextStatuses = state.statuses;
-  if (!options?.fromTobacco && nextStatuses.nicotineAddiction && nextSanity >= state.maxSanity) {
-    nextStatuses = {
-      ...nextStatuses,
-      nicotineAddiction: false,
-      nicotineCountdown: 0,
-    };
-  }
-
-  return {
+  const updated: GameState = {
     ...state,
     sanity: nextSanity,
-    statuses: nextStatuses,
   };
+  // 理智再次达到满值时解除烟瘾（烟草自身回满那一刻不立即自解）
+  return options?.fromTobacco ? updated : clearNicotineIfFullSanity(updated);
+}
+
+/**
+ * 幂等检查：理智已达上限时解除烟瘾（保留其余 statuses 字段）
+ */
+export function clearNicotineIfFullSanity(state: GameState): GameState {
+  if (state.sanity >= state.maxSanity && state.statuses.nicotineAddiction) {
+    return {
+      ...state,
+      statuses: {
+        ...state.statuses,
+        nicotineAddiction: false,
+        nicotineCountdown: 0,
+      },
+    };
+  }
+  return state;
 }
 
 /**
@@ -770,19 +777,26 @@ function applySingleFoodEffect(
   if (fx.restoreAllToFull) {
     nextState = {
       ...nextState,
-      hp: nextState.maxHp,
       stamina: nextState.maxStamina,
       satiety: nextState.maxSatiety,
-      sanity: nextState.maxSanity,
       mana: nextState.maxMana,
     };
+    const hpDiff = nextState.maxHp - nextState.hp;
+    if (hpDiff > 0) {
+      nextState = applyHpDelta(nextState, hpDiff);
+    }
+    const sanDiff = nextState.maxSanity - nextState.sanity;
+    nextState =
+      sanDiff > 0
+        ? applySanityDelta(nextState, sanDiff)
+        : clearNicotineIfFullSanity(nextState);
     notes.push({
       zh: '全部基础状态已恢复至满值！',
       en: 'All core resources restored to full!',
     });
   }
 
-  if (fx.hpDelta) {
+  if (!fx.restoreAllToFull && fx.hpDelta) {
     nextState = applyHpDelta(nextState, fx.hpDelta);
     if (nextState.hp <= 0) return { state: nextState, notes };
   }
@@ -818,13 +832,16 @@ function applySingleFoodEffect(
     };
   }
 
-  if (fx.sanityToFull) {
-    nextState = {
-      ...nextState,
-      sanity: nextState.maxSanity,
-    };
-  } else if (fx.sanityDelta) {
-    nextState = applySanityDelta(nextState, fx.sanityDelta);
+  if (!fx.restoreAllToFull) {
+    if (fx.sanityToFull) {
+      const sanDiff = nextState.maxSanity - nextState.sanity;
+      nextState =
+        sanDiff > 0
+          ? applySanityDelta(nextState, sanDiff)
+          : clearNicotineIfFullSanity(nextState);
+    } else if (fx.sanityDelta) {
+      nextState = applySanityDelta(nextState, fx.sanityDelta);
+    }
   }
 
   // 中毒判断（奶白蘑菇免疫期内不会中毒）
@@ -1096,6 +1113,38 @@ export function eatFoodItem(
 }
 
 /**
+ * 统一火源实例选择策略：
+ * 1. 优先非武器类火源（如 pine_torch），仅无可用火把时才回退火源武器（如 ember_blade）；
+ * 2. 同类火源优先未装备 → 强化等级更低 → 剩余耐久更低。
+ */
+export function pickFireSourceInstance(
+  inventory: InventoryItem[],
+  minDurability: number,
+  equippedWeaponInstanceId?: string | null
+): InventoryItem | undefined {
+  const candidates = inventory.filter(
+    (it) =>
+      it.quantity > 0 &&
+      ITEMS_CATALOG[it.itemId]?.isFireSource &&
+      (it.durability ?? 0) >= minDurability
+  );
+  if (candidates.length === 0) return undefined;
+  candidates.sort((a, b) => {
+    const wepA = ITEMS_CATALOG[a.itemId]?.category === 'weapon' ? 1 : 0;
+    const wepB = ITEMS_CATALOG[b.itemId]?.category === 'weapon' ? 1 : 0;
+    if (wepA !== wepB) return wepA - wepB;
+    const eqA = equippedWeaponInstanceId && a.instanceId === equippedWeaponInstanceId ? 1 : 0;
+    const eqB = equippedWeaponInstanceId && b.instanceId === equippedWeaponInstanceId ? 1 : 0;
+    if (eqA !== eqB) return eqA - eqB;
+    const enhA = a.enhanceLevel ?? 0;
+    const enhB = b.enhanceLevel ?? 0;
+    if (enhA !== enhB) return enhA - enhB;
+    return (a.durability ?? 0) - (b.durability ?? 0);
+  });
+  return candidates[0];
+}
+
+/**
  * 统一烹饪系统：消耗火把 1 点耐久 OR 消耗 50 点体力将生肉/野猪肉/麋鹿肉烤熟
  */
 export function cookFoodWithMethod(
@@ -1124,10 +1173,10 @@ export function cookFoodWithMethod(
 
   let nextState = state;
   if (method === 'torch') {
-    const fireItem = nextState.inventory.find(
-      (it) =>
-        (it.itemId === 'pine_torch' || it.itemId === 'ember_blade') &&
-        (it.durability ?? 0) >= STATUS_CONFIG.cookTorchDurabilityCost
+    const fireItem = pickFireSourceInstance(
+      nextState.inventory,
+      STATUS_CONFIG.cookTorchDurabilityCost,
+      nextState.equippedWeaponInstanceId
     );
     if (!fireItem) {
       return {
@@ -1136,15 +1185,18 @@ export function cookFoodWithMethod(
         error: { zh: '没有耐久足够的松脂火把或火源', en: 'No torch/fire source with durability' },
       };
     }
+    const nextFireDur = Math.max(0, (fireItem.durability ?? 1) - STATUS_CONFIG.cookTorchDurabilityCost);
     nextState = {
       ...nextState,
       inventory: nextState.inventory
         .map((it) =>
-          it.instanceId === fireItem.instanceId
-            ? { ...it, durability: (it.durability ?? 1) - STATUS_CONFIG.cookTorchDurabilityCost }
-            : it
+          it.instanceId === fireItem.instanceId ? { ...it, durability: nextFireDur } : it
         )
         .filter((it) => !(it.itemId === 'pine_torch' && (it.durability ?? 0) <= 0)),
+      equippedWeaponInstanceId:
+        nextFireDur <= 0 && nextState.equippedWeaponInstanceId === fireItem.instanceId
+          ? null
+          : nextState.equippedWeaponInstanceId,
     };
   } else {
     const cost = computeEffectiveStaminaCost(nextState, STATUS_CONFIG.cookStaminaCost);
@@ -2652,19 +2704,20 @@ export function resolveEventChoice(
   }
   if (res.consumeFireDurability && res.consumeFireDurability > 0) {
     const cost = res.consumeFireDurability;
-    const fireTarget = next.inventory.find(
-      (it) => it.quantity > 0 && ITEMS_CATALOG[it.itemId]?.isFireSource && (it.durability ?? 0) >= cost
-    );
+    const fireTarget = pickFireSourceInstance(next.inventory, cost, next.equippedWeaponInstanceId);
     if (fireTarget) {
+      const nextFireDur = Math.max(0, (fireTarget.durability ?? 0) - cost);
       next = {
         ...next,
         inventory: next.inventory
           .map((it) =>
-            it.instanceId === fireTarget.instanceId
-              ? { ...it, durability: (it.durability ?? 0) - cost }
-              : it
+            it.instanceId === fireTarget.instanceId ? { ...it, durability: nextFireDur } : it
           )
           .filter((it) => !(it.itemId === 'pine_torch' && (it.durability ?? 0) <= 0)),
+        equippedWeaponInstanceId:
+          nextFireDur <= 0 && next.equippedWeaponInstanceId === fireTarget.instanceId
+            ? null
+            : next.equippedWeaponInstanceId,
       };
       badges.push({
         kind: 'item',
