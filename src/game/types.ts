@@ -272,6 +272,8 @@ export interface CombatState {
   immuneAllDamageThisCombat: boolean;
   demonFlowerApplied: boolean;
   escapeAllowed: boolean;
+  /** 本场已有成功施法（含付费）。旧档可能仅记录了下方的免蓝标记。 */
+  hasCastSpell?: boolean;
   shadowMeldFreeSpellUsed?: boolean;
   /** 标记本场战斗由玩家主动袭杀/劫掠 NPC 发起（用于区分主动袭杀与自卫反击） */
   initiatedByPlayerAssault?: boolean;

@@ -5,6 +5,7 @@ import {
 import { ITEMS_CATALOG } from '../game/data/items.ts';
 import { SPELLS_CATALOG } from '../game/data/spells.ts';
 import type { GameState, Language, SpellId } from '../game/types.ts';
+import { combatSpellText } from './combatSpellText.ts';
 
 interface CombatPanelProps {
   lang: Language;
@@ -157,6 +158,7 @@ export function CombatPanel({
             {state.knownSpells.map((spellId) => {
               const spell = SPELLS_CATALOG[spellId];
               const { canCast, sanityBlocked } = combatSpellAvailability(state, spellId);
+              const { cost, description } = combatSpellText(state, spell, lang);
               const disabled = isBusy || !canCast;
               return (
                 <button
@@ -170,18 +172,16 @@ export function CombatPanel({
                       : 'border-[#2d5a7b]/35 bg-[#e6eef2] hover:bg-[#d8e6ed]'
                   }`}
                 >
-                  <div className="flex w-full items-center justify-between font-ledger text-xs font-semibold text-[#1d3f57]">
+                  <div className="flex w-full flex-wrap items-center justify-between gap-1 font-ledger text-xs font-semibold text-[#1d3f57]">
                     <span>{spell.name[lang]}</span>
-                    <span>
-                      {spell.manaCost} {lang === 'zh' ? '法力' : 'MP'}
-                    </span>
+                    <span>{cost}</span>
                   </div>
                   <span className="mt-0.5 text-[11px] text-[#4b392a]">
                     {sanityBlocked
                       ? lang === 'zh'
                         ? `需理智 < ${spell.maxSanityRequirement}`
                         : `Need Sanity < ${spell.maxSanityRequirement}`
-                      : spell.description[lang]}
+                      : description}
                   </span>
                 </button>
               );

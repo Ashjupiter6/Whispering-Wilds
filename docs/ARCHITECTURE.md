@@ -106,6 +106,14 @@ flowchart TD
 - **撤退和续战**使用 `computeRetreatPreview`、`attemptCombatRetreat` 和 `checkCombatContinuation`。战斗中只计真实可执行的战斗、准备与恢复手段。读档或行囊变动后重新检查，避免重放上一回合。
 - **交易**由 `buildNpcTradeSession` 按阵营、关系、敌意与世界状态生成报价和库存。`buyFromTradeSessionWithWorld` 核销首件折扣并保留已减库存，出售按实例操作。`TradePanel` 关闭后回到当前剧情。交易中切图的边界见[审计](PROJECT_STATUS.md)。
 
+### V0.3.2 Batch 2.1 战斗边界
+
+主攻击结算后立刻记录致死武器，耐久归零、甘蔗追击、同行者辅助和毒伤都不改变归属。法术和毒伤结算不得查询胜利时的装备发放咒刃理智。
+
+`getEffectiveCombatSpellManaCost` 同时服务资格、扣费、续战和双语文字预览。新战斗把 `hasCastSpell` 和 `shadowMeldFreeSpellUsed` 置为 false。首次成功施法写入前者，确实免蓝才写入后者。兼容仅含旧免蓝标记的战斗。两者都缺失时没有可靠的历史证据，保留旧档首次机会。
+
+同一角色正常提交时，若前后都在战斗中，只有遭遇序号 `activeEventSeq` 和 `turn` 都前进才允许重置施法记录。战斗由事件选项开启，胜利和撤退通过 `enterNextEvent` 进入新遭遇，普通战斗回合、行囊操作和恢复存档保持遭遇序号不变。以后若允许同一遭遇连续开战，需先引入独立战斗身份并补充兼容测试。
+
 ## 双信封与冲突保护
 
 [storage.ts](../src/game/storage.ts) 维护同源浏览器存储。两个键不具备跨键原子写入能力，协议用 WORLD 确认已提交的版本，并在 RUN 保留可匹配的槽位。

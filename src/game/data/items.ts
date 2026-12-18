@@ -502,7 +502,10 @@ export const ITEMS_CATALOG: Record<ItemId, ItemDefinition> = {
     id: 'darkkin_relic_flower',
     category: 'flower',
     name: { zh: '暗裔遗种', en: 'Darkkin Relic Bloom' },
-    description: { zh: '事件花卉 · 独行时免除除生命外所有消耗，引来暗裔并与其余所有种族交恶。', en: 'Event Flower · Sanity +50, solo actions cost only HP, more Darkkin, hostile to all other races.' },
+    description: {
+      zh: '事件花卉 · 理智 +50。独行时免体力消耗，每场战斗首次成功施法时若独行则免法力。更易遇见暗裔，与其他种族交恶。',
+      en: 'Event Flower · +50 Sanity. Solo actions cost no Stamina. The first successful spell each combat costs no Mana if cast solo. More Darkkin encounters, hostility with other races.',
+    },
     badge: { zh: '事件花卉 · 理智+50 · 融入暗影', en: 'Event Flower · Sanity +50 · Shadow Meld' },
     basePrice: 45,
     stackable: true,

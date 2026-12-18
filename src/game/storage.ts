@@ -365,8 +365,19 @@ export function validateWorldHistory(raw: unknown): raw is WorldHistory {
   return true;
 }
 
+/** 兼容旧档缺项，拒绝用数字、字符串或 null 冒充布尔标记。 */
+function validCombatSpellHistory(combat: unknown): boolean {
+  if (combat === null || combat === undefined) return true;
+  if (!isPlainRecord(combat)) return false;
+  const { hasCastSpell, shadowMeldFreeSpellUsed } = combat;
+  return (hasCastSpell === undefined || typeof hasCastSpell === 'boolean') &&
+    (shadowMeldFreeSpellUsed === undefined || typeof shadowMeldFreeSpellUsed === 'boolean') &&
+    !(hasCastSpell === false && shadowMeldFreeSpellUsed === true);
+}
+
 export function validateGameState(raw: unknown): raw is GameState {
   if (!isPlainRecord(raw)) return false;
+  if (!validCombatSpellHistory(raw.combat)) return false;
   if (
     raw.phase !== 'TITLE' &&
     raw.phase !== 'PLAYING' &&
@@ -1130,6 +1141,16 @@ function hasSemanticRegression(
     // 同一局的领取和完成记录只能追加。显式重开不继承原角色的限次。
     const previous = snap.activeRun;
     if (mode === 'NORMAL' && previous) {
+      // 同一旅人每次遭遇最多开始一场战斗。胜利或撤退经 enterEvent 递增序号，
+      // 战斗回合、行囊操作和读档都不会递增。只有新遭遇才能重置施法记录。
+      const prior = previous.combat;
+      const current = candidateState.combat;
+      if (prior && current) {
+        const newEncounter = (candidateState.activeEventSeq ?? 0) > (previous.activeEventSeq ?? 0) &&
+          candidateState.turn > previous.turn;
+        if (!newEncounter && ((prior.hasCastSpell && !current.hasCastSpell) ||
+            (prior.shadowMeldFreeSpellUsed && !current.shadowMeldFreeSpellUsed))) return true;
+      }
       if (previous.seenUniqueEvents.some(id => !candidateState.seenUniqueEvents?.includes(id)) ||
           previous.completedUniqueEvents.some(id => !candidateState.completedUniqueEvents?.includes(id)) ||
           Object.entries(previous.eventRewardClaims).some(([key, choice]) =>
@@ -1263,7 +1284,7 @@ function commitRunAndWorldCore(
     return { ok: false, version: snap.version, commitId: snap.commitId, reason: 'INVALID_STATE', latestSnapshot: snap };
   }
 
-  if (state.phase === 'TITLE') {
+  if (state.phase === 'TITLE' || !validCombatSpellHistory(state.combat)) {
     return {
       ok: false,
       version: snap.version,

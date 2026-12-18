@@ -9,16 +9,20 @@ import { MAP_NODES } from '../src/game/data/map.ts';
 import { SPELLS_CATALOG } from '../src/game/data/spells.ts';
 import {
   attemptCombatRetreat,
+  performCombatAttack,
   performCombatSpell,
   persistRunAndWorldAsync,
   recruitCompanion,
 } from '../src/game/engine.ts';
 import { isLegacyEventEligible } from '../src/game/events/conditions.ts';
 import { LEGACY_GAME_EVENTS } from '../src/game/events/packs/legacyEvents.ts';
+import type { GameState } from '../src/game/types.ts';
 import {
   loadStorageSnapshotAsync,
   resetMemoryStorageForTests,
   RUN_STORAGE_KEY,
+  validateGameState,
+  WORLD_STORAGE_KEY,
 } from '../src/game/storage.ts';
 import { fixedRoll, newSession } from './v011-fixtures.ts';
 
@@ -154,7 +158,10 @@ test('V0.3.2-B1-T5 旧存档缺失 shadowMeldFreeSpellUsed 字段时读档兼容
 
   assert.ok((await persistRunAndWorldAsync(state, world)).ok);
   const rawRun = JSON.parse(store.get(RUN_STORAGE_KEY)!);
+  assert.equal(rawRun.current.state.combat.shadowMeldFreeSpellUsed, false);
+  assert.equal(rawRun.current.state.combat.hasCastSpell, false);
   delete rawRun.current.state.combat.shadowMeldFreeSpellUsed;
+  delete rawRun.current.state.combat.hasCastSpell;
   store.set(RUN_STORAGE_KEY, JSON.stringify(rawRun));
 
   const snap = await loadStorageSnapshotAsync();
@@ -167,6 +174,137 @@ test('V0.3.2-B1-T5 旧存档缺失 shadowMeldFreeSpellUsed 字段时读档兼容
   const castRes = performCombatSpell(snap.activeRun, snap.world, 'frost_needle', fixedRoll);
   assert.equal(castRes.state.mana, 0);
   assert.equal(castRes.state.combat?.shadowMeldFreeSpellUsed, true);
+});
+
+for (const free of [true, false]) {
+  test('B2.1 ' + (free ? '免费' : '付费') + '首施存读、同场防回退和同敌新战斗', async t => {
+    const store = installIsolatedStorage(t);
+    const { state, world } = setupSoloShadowBattle(free ? 0 : 10);
+    const input = free ? state : recruitCompanion(state, 'erin');
+    const cast = performCombatSpell(input, world, 'frost_needle', fixedRoll);
+    assert.ok((await persistRunAndWorldAsync(cast.state, cast.world)).ok);
+    const snap = await loadStorageSnapshotAsync();
+    assert.equal(snap.status, 'OK');
+    const saved = snap.activeRun;
+    assert.ok(saved?.combat);
+    assert.equal(saved.combat.hasCastSpell, true);
+    assert.equal(saved.combat.shadowMeldFreeSpellUsed, free);
+    const solo = { ...saved, companion: null };
+    assert.equal(combatSpellAvailability(solo, 'frost_needle').canCast, false);
+    assert.equal(performCombatSpell(solo, snap.world, 'frost_needle', fixedRoll).state, solo);
+    const before = new Map(store);
+    for (const value of [false, undefined]) {
+      const reset = { ...saved.combat, hasCastSpell: value, shadowMeldFreeSpellUsed: value };
+      const result = await persistRunAndWorldAsync({ ...saved, combat: reset }, snap.world);
+      assert.equal(result.reason, 'VERSION_CONFLICT');
+      assert.deepEqual(store, before);
+    }
+    const retreated = attemptCombatRetreat(solo, snap.world, fixedRoll);
+    assert.equal(retreated.state.combat, null);
+    assert.ok(retreated.state.activeEventSeq! > saved.activeEventSeq!);
+    const next = createCombatState(saved.combat.enemyId, retreated.state).nextState;
+    assert.equal(combatSpellAvailability(next, 'frost_needle').canCast, true);
+    assert.ok((await persistRunAndWorldAsync(next, retreated.world)).ok);
+    assert.equal((await loadStorageSnapshotAsync()).activeRun?.combat?.hasCastSpell, false);
+  });
+}
+
+test('B2.1 同场普攻推进回合不能回退首施记录，过期快照也不能重新提交', async t => {
+  const store = installIsolatedStorage(t);
+  const { state, world } = setupSoloShadowBattle(0);
+  assert.ok((await persistRunAndWorldAsync(state, world)).ok);
+  const start = await loadStorageSnapshotAsync();
+  const cast = performCombatSpell(start.activeRun!, start.world, 'frost_needle', fixedRoll);
+  assert.ok((await persistRunAndWorldAsync(cast.state, cast.world)).ok);
+  const used = await loadStorageSnapshotAsync();
+  const hit = performCombatAttack(used.activeRun!, used.world, fixedRoll);
+  assert.ok(hit.state.combat);
+  assert.equal(hit.state.turn, used.activeRun!.turn + 1);
+  assert.equal(hit.state.activeEventSeq, used.activeRun!.activeEventSeq);
+  const before = new Map(store);
+  const reset = { ...hit.state.combat, hasCastSpell: false, shadowMeldFreeSpellUsed: false };
+  for (const combat of [reset, { ...reset, enemyId: 'wild_boar' },
+    { ...hit.state.combat, shadowMeldFreeSpellUsed: false }]) {
+    assert.equal((await persistRunAndWorldAsync({ ...hit.state, combat }, hit.world)).reason, 'VERSION_CONFLICT');
+  }
+  assert.equal((await persistRunAndWorldAsync(start.activeRun!, start.world)).reason, 'VERSION_CONFLICT');
+  assert.deepEqual(store, before);
+  assert.ok((await persistRunAndWorldAsync(hit.state, hit.world)).ok);
+  const final = await loadStorageSnapshotAsync();
+  assert.equal(final.activeRun?.combat?.hasCastSpell, true);
+  assert.equal(combatSpellAvailability(final.activeRun!, 'frost_needle').canCast, false);
+});
+
+test('B2.1 旧裸档和 V2 仅保留原免蓝标记时不重新获得资格', async t => {
+  const store = installIsolatedStorage(t);
+  const { state, world } = setupSoloShadowBattle(0);
+  const cast = performCombatSpell(state, world, 'frost_needle', fixedRoll);
+  const old = structuredClone(cast.state);
+  delete old.combat!.hasCastSpell;
+  assert.equal(old.combat?.shadowMeldFreeSpellUsed, true);
+  assert.ok((await persistRunAndWorldAsync(old, cast.world)).ok);
+  for (const legacy of [false, true]) {
+    if (legacy) {
+      store.set(RUN_STORAGE_KEY, JSON.stringify(old));
+      store.set(WORLD_STORAGE_KEY, JSON.stringify(cast.world));
+    }
+    const snap = await loadStorageSnapshotAsync();
+    assert.equal(snap.status, 'OK');
+    assert.equal(snap.isLegacyV1, legacy);
+    assert.ok(snap.activeRun?.combat);
+    assert.equal(combatSpellAvailability(snap.activeRun, 'frost_needle').canCast, false);
+    const reset = { ...snap.activeRun.combat, shadowMeldFreeSpellUsed: false };
+    assert.equal((await persistRunAndWorldAsync({ ...snap.activeRun, combat: reset }, snap.world)).reason,
+      'VERSION_CONFLICT');
+  }
+});
+
+test('B2.1 非法施法标记在写入前被拦截，损坏的当前槽不能绕过读取校验', async t => {
+  const store = installIsolatedStorage(t);
+  const { state, world } = setupSoloShadowBattle(0);
+  assert.ok((await persistRunAndWorldAsync(state, world)).ok);
+  const snap = await loadStorageSnapshotAsync();
+  const saved = snap.activeRun;
+  assert.ok(saved?.combat);
+  const before = new Map(store);
+  for (const key of ['hasCastSpell', 'shadowMeldFreeSpellUsed']) {
+    for (const value of [0, 1, '', 'false', null, {}, []]) {
+      const invalid: GameState = { ...saved, combat: { ...saved.combat, [key]: value } };
+      assert.equal(validateGameState(structuredClone(invalid)), false);
+      assert.equal(combatSpellAvailability(invalid, 'frost_needle').canCast, false);
+      assert.equal((await persistRunAndWorldAsync(invalid, snap.world)).reason, 'INVALID_STATE');
+      assert.deepEqual(store, before);
+      const envelope = JSON.parse(before.get(RUN_STORAGE_KEY)!);
+      envelope.current.state.combat[key] = value;
+      store.set(RUN_STORAGE_KEY, JSON.stringify(envelope));
+      const corrupt = await loadStorageSnapshotAsync();
+      assert.equal(corrupt.status, 'CORRUPTED');
+      assert.equal(corrupt.activeRun, null);
+      store.set(RUN_STORAGE_KEY, before.get(RUN_STORAGE_KEY)!);
+    }
+  }
+  const inconsistent = { ...saved, combat: { ...saved.combat, hasCastSpell: false, shadowMeldFreeSpellUsed: true } };
+  assert.equal((await persistRunAndWorldAsync(inconsistent, snap.world)).reason, 'INVALID_STATE');
+  assert.deepEqual(store, before);
+});
+
+test('B2.1 当前槽异常时匹配 WORLD 的 previous 槽仍保留首施记录', async t => {
+  const store = installIsolatedStorage(t);
+  const { state, world } = setupSoloShadowBattle(0);
+  const cast = performCombatSpell(state, world, 'frost_needle', fixedRoll);
+  assert.ok((await persistRunAndWorldAsync(cast.state, cast.world)).ok);
+  const snap = await loadStorageSnapshotAsync();
+  const committedWorld = store.get(WORLD_STORAGE_KEY)!;
+  assert.ok((await persistRunAndWorldAsync(snap.activeRun!, snap.world)).ok);
+  const prepared = JSON.parse(store.get(RUN_STORAGE_KEY)!);
+  prepared.current.state.combat.hasCastSpell = null;
+  store.set(RUN_STORAGE_KEY, JSON.stringify(prepared));
+  store.set(WORLD_STORAGE_KEY, committedWorld);
+  const restored = await loadStorageSnapshotAsync();
+  assert.equal(restored.status, 'OK');
+  assert.equal(restored.commitId, snap.commitId);
+  assert.equal(restored.activeRun?.combat?.hasCastSpell, true);
+  assert.equal(combatSpellAvailability(restored.activeRun!, 'frost_needle').canCast, false);
 });
 
 test('V0.3.2-B1-T6 npc_nyx_low_sanity 条件矩阵不再被顶层 maxSanity 短路', () => {
