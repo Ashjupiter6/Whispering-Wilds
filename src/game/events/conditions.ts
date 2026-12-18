@@ -16,7 +16,7 @@ import {
   isCaravanWanted,
   isRavenGrudgeActive,
 } from './worldRelations.ts';
-import type { EventChoice, GameEvent, GameState, LocalizedText, MapNode, PendingFeatureTag, WorldHistory } from '../types.ts';
+import type { EventChoice, GameEvent, GameState, LocalizedText, MapNode, PendingFeatureTag, SpellId, WorldHistory } from '../types.ts';
 
 function getPendingFeatureMessage(tag: PendingFeatureTag): LocalizedText {
   if (tag.startsWith('spell:')) {
@@ -82,6 +82,31 @@ function hasFireSourceWithDurability(state: GameState, minDurability: number): b
     const def = ITEMS_CATALOG[entry.itemId];
     return Boolean(def?.isFireSource && (entry.durability ?? 0) >= minDurability);
   });
+}
+
+/**
+ * 校验已掌握法术的特殊使用限制（例如深渊凝视要求理智 < 55），
+ * 与战斗面板 combatSpellAvailability 共用同一法术表门槛。
+ */
+function getSpellSpecialRestrictionError(
+  state: GameState,
+  requiredSpellsAny: readonly SpellId[]
+): LocalizedText | undefined {
+  const known = requiredSpellsAny.filter((spellId) => state.knownSpells.includes(spellId));
+  if (known.length === 0) return undefined;
+  const hasUsableSpell = known.some((spellId) => {
+    const maxSanityReq = SPELLS_CATALOG[spellId]?.maxSanityRequirement;
+    return maxSanityReq === undefined || state.sanity < maxSanityReq;
+  });
+  if (hasUsableSpell) return undefined;
+  const restricted = known
+    .map((spellId) => SPELLS_CATALOG[spellId])
+    .find((spell) => spell?.maxSanityRequirement !== undefined);
+  if (!restricted || restricted.maxSanityRequirement === undefined) return undefined;
+  return {
+    zh: `施放「${restricted.name.zh}」需理智 < ${restricted.maxSanityRequirement}`,
+    en: `[${restricted.name.en}] requires Sanity < ${restricted.maxSanityRequirement}`,
+  };
 }
 
 /**
@@ -428,7 +453,8 @@ export function evaluateChoiceAvailability(
       }
       if (
         cond.requiredSpellsAny &&
-        !cond.requiredSpellsAny.some((spellId) => state.knownSpells.includes(spellId))
+        (!cond.requiredSpellsAny.some((spellId) => state.knownSpells.includes(spellId)) ||
+          Boolean(getSpellSpecialRestrictionError(state, cond.requiredSpellsAny)))
       ) {
         return { visible: false };
       }
@@ -600,6 +626,16 @@ export function evaluateChoiceAvailability(
         visible: true,
         disabledReason: { zh: `需掌握法术: ${namesZh}`, en: `Requires spell: ${namesEn}` },
       };
+    }
+
+    if (cond.requiredSpellsAny) {
+      const spellRestrictionErr = getSpellSpecialRestrictionError(state, cond.requiredSpellsAny);
+      if (spellRestrictionErr) {
+        return {
+          visible: true,
+          disabledReason: spellRestrictionErr,
+        };
+      }
     }
 
     if (cond.minHp !== undefined && state.hp <= cond.minHp) {

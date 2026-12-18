@@ -42,7 +42,9 @@ import {
   COOKING_RECIPES,
   FIELD_CRAFT_RECIPES,
   FOOD_EFFECTS,
+  getFieldCraftIngredients,
   ITEMS_CATALOG,
+  type FieldCraftRecipe,
   type FoodEffectDefinition,
 } from './data/items.ts';
 import { MAP_NODES } from './data/map.ts';
@@ -126,20 +128,31 @@ export function createInventoryItem(
 /** 将一个独立实例放入背包，沿用自动装备与咒刃限制，不重建实例或触发新食物替换。 */
 function receiveInstance(state: GameState, item: InventoryItem): GameState {
   const autoEquip = ITEMS_CATALOG[item.itemId].category === 'weapon' && state.equippedWeaponInstanceId === null;
-  const next = {
+  const next: GameState = {
     ...state,
     inventory: [...state.inventory, item],
     equippedWeaponInstanceId: autoEquip ? item.instanceId : state.equippedWeaponInstanceId,
   };
   if (item.itemId === 'cursed_blade') {
-    next.maxSanity = Math.max(
-      RESOURCE_CONFIG.sanityMinCapFloor,
-      state.maxSanity - STATUS_CONFIG.cursedBladeSanityCapPenalty
-    );
-    next.sanity = Math.min(state.sanity, next.maxSanity);
+    if (!state.cursedBladeCapApplied) {
+      next.maxSanity = Math.max(
+        RESOURCE_CONFIG.sanityMinCapFloor,
+        state.maxSanity - STATUS_CONFIG.cursedBladeSanityCapPenalty
+      );
+      next.sanity = Math.min(state.sanity, next.maxSanity);
+      next.cursedBladeCapApplied = true;
+    }
+    next.growth = {
+      ...next.growth,
+      cursedBlade: { ...next.growth.cursedBlade, rewarded: true },
+    };
   }
   if (item.itemId === 'toxic_spore_gland') {
     next.hasToxicSpore = true;
+    next.growth = {
+      ...next.growth,
+      talkingMushroom: { ...next.growth.talkingMushroom, rewarded: true },
+    };
   }
   return next;
 }
@@ -700,12 +713,21 @@ export function canPerformAnyStaminaAction(state: GameState, world?: WorldHistor
 export function recordWorldKill(
   state: GameState,
   world: WorldHistory,
-  params: { npcId?: string; isUniqueNpc?: boolean; race?: RaceId; faction?: FactionId }
-): { state: GameState; world: WorldHistory; auraTriggered: boolean } {
-  if (state.generation !== world.generation || !canAct(state)) return { state, world, auraTriggered: false };
+  params: {
+    npcId?: string;
+    isUniqueNpc?: boolean;
+    race?: RaceId;
+    faction?: FactionId;
+    initiatedByPlayerAssault?: boolean;
+  }
+): { state: GameState; world: WorldHistory; auraTriggered: boolean; caravanWantedTriggered?: boolean } {
+  if (state.generation !== world.generation || !canAct(state)) {
+    return { state, world, auraTriggered: false };
+  }
   let nextState = state;
   let nextWorld = world;
   let auraTriggered = false;
+  let caravanWantedTriggered = false;
 
   if (params.npcId) {
     const nextSlainThisRun = nextState.slainNpcIdsThisRun.includes(params.npcId)
@@ -759,7 +781,22 @@ export function recordWorldKill(
     };
   }
 
-  return { state: nextState, world: nextWorld, auraTriggered };
+  // C1：仅在玩家主动袭杀马罗或荒原行商时幂等触发跨周目【商队通缉】（排除劫匪自卫、离队或剧情消失）
+  if (
+    params.initiatedByPlayerAssault &&
+    (params.npcId === 'marrow' || params.npcId === 'wanderer_peddler')
+  ) {
+    const wantedRes = applyCaravanRelationAction(nextWorld, 'trigger_wanted', nextState.generation);
+    nextWorld = wantedRes.world;
+    caravanWantedTriggered = wantedRes.changed;
+  }
+
+  return {
+    state: nextState,
+    world: nextWorld,
+    auraTriggered,
+    ...(caravanWantedTriggered ? { caravanWantedTriggered: true } : {}),
+  };
 }
 
 /**
@@ -1654,9 +1691,9 @@ function consumeBestCandidateInstance(state: GameState, itemId: ItemId, count = 
   };
 }
 
-export function attemptCraftFieldRecipe(
+export function attemptCraftFieldRecipeDefinition(
   state: GameState,
-  recipeId: string,
+  recipe: FieldCraftRecipe,
   rng: () => number = Math.random
 ): { state: GameState; error?: LocalizedText } {
   if (!canAct(state)) return { state };
@@ -1666,14 +1703,9 @@ export function attemptCraftFieldRecipe(
       error: { zh: '战斗中无法进行野外锻造', en: 'Cannot forge equipment during combat' },
     };
   }
-  const recipe = FIELD_CRAFT_RECIPES.find((r) => r.id === recipeId);
-  if (!recipe) return { state };
 
-  const requiredCounts = new Map<ItemId, number>();
-  for (const ingId of recipe.ingredients) {
-    requiredCounts.set(ingId, (requiredCounts.get(ingId) ?? 0) + 1);
-  }
-  for (const [ingId, needed] of requiredCounts.entries()) {
+  const required = getFieldCraftIngredients(recipe);
+  for (const { itemId: ingId, quantity: needed } of required) {
     if (countInventoryQuantity(state, ingId) < needed) {
       const def = ITEMS_CATALOG[ingId];
       return {
@@ -1686,10 +1718,61 @@ export function attemptCraftFieldRecipe(
     }
   }
 
+  const rawStaminaCost = recipe.staminaCost ?? 0;
+  if (rawStaminaCost > 0) {
+    const effectiveCost = computeEffectiveStaminaCost(state, rawStaminaCost);
+    if (
+      !isSoloShadowMeld(state) &&
+      state.flowerLanguage.inversionActionsLeft <= 0 &&
+      state.stamina < effectiveCost
+    ) {
+      return {
+        state,
+        error: { zh: `体力不足（需要 ${effectiveCost}）`, en: `Need ${effectiveCost} Stamina` },
+      };
+    }
+  }
+
   let next = state;
-  for (const [ingId, needed] of requiredCounts.entries()) {
+  for (const { itemId: ingId, quantity: needed } of required) {
     next = consumeBestCandidateInstance(next, ingId, needed);
   }
+
+  const fireCost = recipe.fireDurabilityCost ?? 0;
+  if (fireCost > 0) {
+    const fireItem = pickFireSourceInstance(
+      next.inventory,
+      fireCost,
+      next.equippedWeaponInstanceId
+    );
+    if (!fireItem) {
+      return {
+        state,
+        error: {
+          zh: `没有耐久足够的火源（需要 ${fireCost} 点火源耐久）`,
+          en: `No fire source with enough durability (need ${fireCost})`,
+        },
+      };
+    }
+    const nextFireDur = Math.max(0, (fireItem.durability ?? 1) - fireCost);
+    next = {
+      ...next,
+      inventory: next.inventory
+        .map((it) =>
+          it.instanceId === fireItem.instanceId ? { ...it, durability: nextFireDur } : it
+        )
+        .filter((it) => !(it.itemId === 'pine_torch' && (it.durability ?? 0) <= 0)),
+      equippedWeaponInstanceId:
+        nextFireDur <= 0 && next.equippedWeaponInstanceId === fireItem.instanceId
+          ? null
+          : next.equippedWeaponInstanceId,
+    };
+  }
+
+  if (rawStaminaCost > 0) {
+    next = applyStaminaSpend(next, rawStaminaCost);
+  }
+
   const granted = grantItemToState(next, recipe.result, 1, rng);
   next = granted.state;
   const outDef = ITEMS_CATALOG[granted.grantedIds[0]];
@@ -1709,6 +1792,23 @@ export function attemptCraftFieldRecipe(
       },
     },
   };
+}
+
+export function attemptCraftFieldRecipe(
+  state: GameState,
+  recipeId: string,
+  rng: () => number = Math.random
+): { state: GameState; error?: LocalizedText } {
+  if (!canAct(state)) return { state };
+  if (state.combat) {
+    return {
+      state,
+      error: { zh: '战斗中无法进行野外锻造', en: 'Cannot forge equipment during combat' },
+    };
+  }
+  const recipe = FIELD_CRAFT_RECIPES.find((r) => r.id === recipeId);
+  if (!recipe) return { state };
+  return attemptCraftFieldRecipeDefinition(state, recipe, rng);
 }
 
 export function craftFieldRecipe(
@@ -2243,10 +2343,27 @@ export function investigateCurrentNode(
       };
     }
   } else if (next.sanity < RESOURCE_CONFIG.lowSanityThreshold) {
-    next = grantItemToState(next, 'unknown_tuber', 1, rng).state;
-    next = applySanityDelta(next, -4);
-    gainMsgZh = '雾中的低语扰乱了判断，你只摸到一块[[不知名块根]]，且未能记录新地图。';
-    gainMsgEn = 'Whispers blur your sight; you unearth an [[Unknown Tuber]] without charting.';
+    const hasValidNyxCompanion =
+      next.companion?.npcId === 'nyx' &&
+      next.companion.ability === 'darkkin_insight' &&
+      !next.slainNpcIdsThisRun.includes('nyx') &&
+      !nextWorld.slainUniqueNpcIds.includes('nyx');
+
+    if (hasValidNyxCompanion) {
+      const nyxBonusPool: ItemId[] = ['blue_berry', 'field_bandage', 'whetstone', 'mana_elixir'];
+      const bonusItem = nyxBonusPool[Math.floor(rng() * nyxBonusPool.length)];
+      next = grantItemToState(next, 'unknown_tuber', 1, rng).state;
+      const bonusGrant = grantItemToState(next, bonusItem, 1, rng);
+      next = { ...bonusGrant.state, gold: bonusGrant.state.gold + 5 };
+      const bonusDef = ITEMS_CATALOG[bonusGrant.grantedIds[0]];
+      gainMsgZh = `同行者【${next.companion!.name.zh}】替你挡住雾中低语（免除理智损耗），除[[不知名块根]]外还在暗影缝隙中寻得[[${bonusDef.name.zh}]]与 5 枚金币（低理智仍无法测绘新地图）。`;
+      gainMsgEn = `Companion [${next.companion!.name.en}] shields your mind from the whispers (no Sanity loss), uncovering an [[Unknown Tuber]], [[${bonusDef.name.en}]], and 5 Gold (charting still blocked at low Sanity).`;
+    } else {
+      next = grantItemToState(next, 'unknown_tuber', 1, rng).state;
+      next = applySanityDelta(next, -4);
+      gainMsgZh = '雾中的低语扰乱了判断，你只摸到一块[[不知名块根]]，且未能记录新地图。';
+      gainMsgEn = 'Whispers blur your sight; you unearth an [[Unknown Tuber]] without charting.';
+    }
   } else {
     next = { ...next, gold: next.gold + 5 };
     gainMsgZh = '你在雪砾下翻出 5 枚旧金币。';
@@ -3006,7 +3123,11 @@ export function resolveEventChoice(
 
   // 如果进入战斗或交易，暂停事件推进
   if (res.startCombatEnemyId) {
-    const started = createCombatState(res.startCombatEnemyId, next);
+    const started = createCombatState(
+      res.startCombatEnemyId,
+      next,
+      res.playerAssaultCombat ? { initiatedByPlayerAssault: true } : undefined
+    );
     next = {
       ...started.nextState,
       lastOutcome: {

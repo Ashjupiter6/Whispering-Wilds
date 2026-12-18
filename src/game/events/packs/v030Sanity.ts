@@ -308,7 +308,10 @@ export const V030_SANITY_EVENTS: GameEvent[] = [
       {
         id: 'v3_san_mirror_abyssal',
         label: { zh: '以「深渊凝视」直接瞪回冰下倒影', en: 'Stare back using [Abyssal Gaze]' },
-        hint: { zh: '需深渊凝视 · 消耗 6 法力 · 震碎幻象得秘银锻石 · +8 理智', en: 'Requires Abyssal Gaze · -6 Mana · +Runed Forge Stone & +8 Sanity' },
+        hint: {
+          zh: '需深渊凝视（理智 < 55） · 消耗 6 法力 · 震碎幻象得秘银锻石 · +8 理智',
+          en: 'Requires Abyssal Gaze (Sanity < 55) · -6 Mana · +Runed Forge Stone & +8 Sanity',
+        },
         manaCost: 6,
         condition: { requiredSpellsAny: ['abyssal_gaze'] },
         effect: {

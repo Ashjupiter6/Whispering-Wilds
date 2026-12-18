@@ -2,7 +2,7 @@
 
 一款黑暗奇幻文字冒险与荒野生存 Roguelite。你从余烬营地出发，在雪林、菌毯湿地和断崖之间寻找通往守望塔的路。旅人只有一次生命。下一位旅人会带着自己的身份与声誉，走进前人测绘过、也可能改变过的荒野。
 
-**工作区版本 V0.3.0**，取自 [`APP_VERSION`](src/game/config.ts)。本次交接时 Git HEAD 为 `01ebbea`，仅从该提交取回代码会缺少存档加固和事件扩展。当前交接范围、测试结果与提交建议见[项目状态与审计](docs/PROJECT_STATUS.md)。
+**工作区版本 V0.3.1**，取自 [`APP_VERSION`](src/game/config.ts)。当前分支为 `main`，已整合 V0.3.0 事件扩展、存档与玩法加固以及 V0.3.1 核心玩法完善。最新交接范围、测试结果与待处理事项见[项目状态与审计](docs/PROJECT_STATUS.md)。
 
 ## 怎样开始一局
 
@@ -37,13 +37,14 @@ npm run dev
 | 目的 | 在根目录运行 | 说明 |
 | --- | --- | --- |
 | 类型检查 | `npm run lint` | 实际执行 `tsc --noEmit`，不包含 ESLint |
-| 全量测试 | `node --test "tests/*.test.ts"` | 包含早期验收脚本，部分 UI 测试使用本地 `tsx` 和 React 静态渲染 |
-| 存档专项 | `node --test tests/v011-persistence-audit.test.ts` | 并发、故障注入、旧档与恢复 |
-| 事件专项 | `node --test tests/v030-events-expansion.test.ts` | 注册、条件、剧情链、延迟触发、固定种子抽样 |
+| 全量测试 | `npm test` | 等价于 `node --experimental-strip-types --test "tests/*.test.ts"`，包含早期验收脚本与静态渲染测试 |
+| 存档专项 | `node --experimental-strip-types --test tests/v011-persistence-audit.test.ts tests/v031-storage.test.ts` | 并发、故障注入、身份校验、旧档与恢复 |
+| 玩法专项 | `node --experimental-strip-types --test tests/v031-gameplay.test.ts tests/v031-core-loop.test.ts` | 脱困、交易周期、毒孢、锻造、A1/B1/C1 闭环 |
+| 事件专项 | `node --experimental-strip-types --test tests/v030-events-expansion.test.ts` | 注册、条件、剧情链、延迟触发、固定种子抽样 |
 | 前端构建 | `npm run build` | Vite 输出到 `dist/`，插件另行复制 `src/assets/` |
 | 静态预览 | `npm run preview` | 仅预览构建产物，不启动 Express 的 `/api/*` |
 
-当前 [package.json](package.json) 未定义 `npm test`。运行测试需要开发依赖。构建会写入 `dist/`，开发服务会加载本地环境配置，两者都不适合只读审计。
+[package.json](package.json) 已提供 `npm test` 脚本，`.gitignore` 已忽略 `data/expedition_stats.json`。运行测试需要开发依赖；构建会写入 `dist/`，开发服务会加载本地环境配置，两者都不适合只读审计。
 
 要在本机验证完整的生产模式，先构建，再用 Node 24 运行仍在源码树中的 `server.ts`。例如在 PowerShell 新会话中执行以下命令。
 

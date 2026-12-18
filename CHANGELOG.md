@@ -1,23 +1,42 @@
 # 变更记录
 
-本文件重建从 V0.1 到当前工作区 V0.3.0 的开发记录。**最后一个可定位的 Git 提交为 `01ebbea`**。版本号取自源码、测试文件名和设计稿，按版本整理的内容不代表存在对应的发布、独立提交或确切开发顺序。
+本文件记录从 V0.1 到当前 V0.3.1 的开发演进。版本号取自源码 `APP_VERSION`、测试文件名和设计稿。
 
 - **已提交**可以从本地 Git 对象复核。下表日期均为提交自带的 `+08:00` 时间。
-- **未提交**来自相对 HEAD 的修改及未跟踪文件。没有可靠日期的阶段不填日期。未发现独立的 V0.2.0 提交、标签或足以单列其改动的资料。
-- **已验证**指本次在磁盘工作区实跑的检查或可重现的源码核对。未切换到历史提交运行测试。**待验证**包括未执行的实际环境检查，以及只有局部机制证据的玩法。
+- **已验证**指在磁盘工作区实跑的检查或可重现的源码核对。**待验证**包括未执行的实际环境检查，以及仍处于隔离或后续规划阶段的玩法。
 
 ## 可追溯的提交
 
-| 时间 | 提交 | 当时进入 Git 的内容 |
+| 时间 | 提交 | 进入 Git 的主要内容 |
 | --- | --- | --- |
 | 2026-12-15 13:40:12 | `e80bcd2` · Initial commit | 初始 README，随后在项目初始化提交中移除 |
-| 2026-12-15 22:06:27 | `e4d83c0` · feat: initialize Whispering Wilds roguelike survival app | React 应用、文字事件与基础生存引擎、自由行动、服务端、插图、音效和双语支持。早期引擎以单键保存游戏 |
-| 2026-12-16 13:17:47 | `59f3ead` · chore: snapshot V0.1 before hardening | V0.1 工作快照、数据目录、战斗与交易、地图、跨周目状态、分键存储、npm 锁文件和验收脚本 |
-| 2026-12-16 13:49:38 | `01ebbea` · test: add V0.1.1 regression suite | 仅增加经济、持久化、规则三份测试和共享夹具。未改动游戏源码 |
+| 2026-12-15 22:06:27 | `e4d83c0` · feat: initialize Whispering Wilds roguelike survival app | React 应用、文字事件与基础生存引擎、自由行动、服务端、插图、音效和双语支持 |
+| 2026-12-16 13:17:47 | `59f3ead` · chore: snapshot V0.1 before hardening | V0.1 工作快照、数据目录、战斗与交易、地图、跨周目状态、分键存储与验收脚本 |
+| 2026-12-16 13:49:38 | `01ebbea` · test: add V0.1.1 regression suite | 经济、持久化、规则三份测试和共享夹具 |
+| 2026-12-18 | `3b7f5e7` · feat: sync Whispering Wilds V0.3.0 event expansion, hardening, and V0.3.1 fixes | 合并 V0.1.1–V0.3.0 全部事件扩展、存档与交易加固（`v031-storage` / `v031-gameplay`）及维护文档 |
+| 2026-12-18 | `bd9e345` · docs: finalize V0.4.0 survival and crafting specification | 补充 V0.4.0 生存与合成设计规范文档 |
+| 2026-12-18 | `65d86a4` · feat: harden V0.3.1 core gameplay loop and add regression tests | V0.3.1 Batch 1：剧毒孢子同步、战斗封锁烹饪与锻造、消耗品防空耗、锻造择优与人物页法术展示 |
+| 2026-12-18 | `7ed779a` · fix(combat,events): cap solo shadow_meld free spell per combat and unblock nyx encounter | 独行「暗影匿行」每场战斗限首次免蓝、修复尼克斯低理智遭遇条件矩阵 |
+| 2026-12-18 | `a80d6c5` · fix(combat,engine): preserve cursed blade kill sanity, chain full-restore hooks, and prioritize torches | 咒刃末点耐久击杀保留理智奖励、全回钩子串联与火源消耗优先火把 |
 
-本地 `main` 与 `origin/main` 跟踪引用均指向 `e4d83c0`，当前分支 `v0.1.1-hardening` 比该引用多两次提交。未查询远端实时状态。以下记录先列最新工作区，再回溯至已提交基线。
+## V0.3.1 · 核心玩法完善（本轮验收）
 
-## V0.3.0 · 未提交
+**实现证据**见 [config.ts](src/game/config.ts)、[engine.ts](src/game/engine.ts)、[combat.ts](src/game/combat.ts)、[conditions.ts](src/game/events/conditions.ts)、[worldRelations.ts](src/game/events/worldRelations.ts)、[crossRunSummary.ts](src/game/crossRunSummary.ts)、[items.ts](src/game/data/items.ts)、[npcs.ts](src/game/data/npcs.ts)、[InventoryTab.tsx](src/components/InventoryTab.tsx)、[CharacterTab.tsx](src/components/CharacterTab.tsx) 及 [V0.3.1 核心闭环回归](tests/v031-core-loop.test.ts)。
+
+- **Batch 1（基础闭环加固）**：剧毒孢子改由背包实例动态判定并同步 `hasToxicSpore`（含读档自愈）；战斗中封锁营火烹饪与野外锻造；药水、法卷与满耐久武器防空耗；野外锻造智能择优保护已装备/高强化武器与高耐久火把；行囊开放食物/花卉/药剂/法卷丢弃；人物页新增「已掌握法术」区。
+- **Batch 2（A1 事件施法 + B1 尼克斯与工具）**：
+  - **A1**：保留 `SPELLS_CATALOG` 基础数值不变；事件施法允许与战斗施法分设法力消耗，同时在条件判定层强制校验法术掌握与 `abyssal_gaze` 理智 `< 55` 限制；校准事件选项提示与实际扣费一致。
+  - **B1**：校准 `cracked_compass` 与 `ward_charm` 描述（不改机制）；实现尼克斯为当前有效同伴且理智 `< 35` 时的节点调查免理智损耗与额外发现（遵循 `investigatedNodeIds` 单节点单局防刷与正常体耗/回合结算）。
+- **Batch 3（C1 跨周目商队通缉 + 世界印记回响）**：
+  - **C1**：在 `CombatState` 增加 `initiatedByPlayerAssault`、在 `EventResolution` 增加 `playerAssaultCombat`，仅玩家主动袭杀 `marrow` 或 `wanderer_peddler` 时幂等触发 `trigger_wanted`，严格区分劫匪自卫、撤退、离队与剧情消失；完整验证跨代继承、2× 通缉物价、E11 逃跑与马罗账本销账闭环；保持 Batch 2 全部 27 项隔离不变。
+  - **世界印记**：[crossRunSummary.ts](src/game/crossRunSummary.ts) 汇总跨周目 `worldFlags` 并在人物页展示；下一代出发事件 `main_camp_departure` 仅作只读叙事回响。
+- **Batch 4（合成接口预留与工程收尾）**：`FieldCraftRecipe` 兼容扩展 `requiredIngredients`、`staminaCost`、`fireDurabilityCost` 及 `getFieldCraftIngredients`（既有 2 个锻造配方零数值变化）；`package.json` 新增 `npm test` 脚本；`.gitignore` 忽略 `data/expedition_stats.json`。
+
+**已验证**　18 份回归测试文件共 **214 项全部通过**（含新增 10 项 `V0.3.1-B1..B4` 核心闭环回归与 `v031-storage` / `v031-gameplay`），`vite build` 生产构建通过，152 个事件 `validateEventRegistry()` 返回 `[]`，27 项 Batch 2 隔离保持完好。
+
+**待验证／遗留**　真实浏览器端到端与多标签页实机交互待人工验收；工作区另存有一份并行分支尚未收尾的未跟踪测试 `tests/v032-batch3-cross-run-events.test.ts`（含 5 处 TS 类型错误与 1 处断言偏差），未纳入本轮提交。
+
+## V0.3.0 · 已提交（`3b7f5e7`）
 
 **实现证据**见 [版本声明](src/game/config.ts)、[注册表](src/game/events/registry.ts)、[事件包](src/game/events/packs/) 和 [V0.3.0 回归](tests/v030-events-expansion.test.ts)。
 
@@ -67,4 +86,4 @@
 
 ## 本次核验范围
 
-当前磁盘工作区的 TypeScript 无输出检查通过，13 个测试文件由 Node 报告 **145 项通过，0 失败，0 跳过**。未执行会写入产物或加载本地环境的构建与服务启动。测试结果只对应本次工作区快照。后续变更请在最上方补充版本、实际提交依据、验证范围和遗留问题，保留已知日期的原始时区。
+在 V0.3.1 工作区实跑全部 18 份已提交及 V0.3.1 回归测试文件，Node 报告 **214 项通过，0 失败，0 跳过**；`vite build` 生产构建成功；`src/` 及上述 18 份测试文件零 TypeScript 类型错误（工作区另存有一份并行未跟踪测试 `tests/v032-batch3-cross-run-events.test.ts` 尚待其负责人修正）。后续变更请在最上方补充版本、实际提交依据、验证范围和遗留问题。

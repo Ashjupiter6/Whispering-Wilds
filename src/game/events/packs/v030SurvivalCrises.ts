@@ -277,7 +277,10 @@ export const V030_SURVIVAL_CRISIS_EVENTS: GameEvent[] = [
       {
         id: 'v3_cri_aval_ember',
         label: { zh: '远距离轰出一记「余烬弹」提前震落雪檐', en: 'Trigger the cornice early from afar with [Ember Bolt]' },
-        hint: { zh: '需余烬弹 · 消耗 8 法力 · 震开埋雪露出一只旧探险袋（+8 金币、+绷带）', en: 'Requires Ember Bolt · -8 Mana · +8 Gold & Field Bandage' },
+        hint: {
+          zh: '需余烬弹 · 消耗 8 法力 · 理智 -3 · 震开埋雪露出一只旧探险袋（+8 金币、+绷带）',
+          en: 'Requires Ember Bolt · -8 Mana · -3 Sanity · +8 Gold & Field Bandage',
+        },
         manaCost: 8,
         condition: { requiredSpellsAny: ['ember_bolt'] },
         effect: {

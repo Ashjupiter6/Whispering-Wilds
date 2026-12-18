@@ -641,8 +641,11 @@ export const ITEMS_CATALOG: Record<ItemId, ItemDefinition> = {
     id: 'ward_charm',
     category: 'relic',
     name: { zh: '护林骨符', en: 'Ranger Ward Charm' },
-    description: { zh: '随身护符，被携带时提供 1 点额外防护并在暴雪天减少寒冷侵袭。', en: 'Passive talisman softening incoming blows and blizzard chill.' },
-    badge: { zh: '遗物 · 被动减伤', en: 'Relic · Passive Ward' },
+    description: {
+      zh: '刻有古纹的随身护符：携带时战斗受击伤害 -1，并可在特定寒潮与冰雾事件中抵御侵袭。',
+      en: 'Carved bone talisman: reduces incoming combat hit damage by 1 while carried and unlocks shelter options in certain frost crisis events.',
+    },
+    badge: { zh: '遗物 · 战时减伤 -1', en: 'Relic · Combat DMG -1' },
     basePrice: 30,
     stackable: false,
   },
@@ -650,8 +653,11 @@ export const ITEMS_CATALOG: Record<ItemId, ItemDefinition> = {
     id: 'cracked_compass',
     category: 'tool',
     name: { zh: '裂纹罗盘', en: 'Cracked Compass' },
-    description: { zh: '辅助在浓雾和未知路线中辨识方位，降低迷路损耗。', en: 'Helps navigate fog and survey unknown trails.' },
-    badge: { zh: '工具 · 导航测绘', en: 'Tool · Navigation' },
+    description: {
+      zh: '指针微颤的旧铜罗盘：可在白毛风、迷雾或古日晷等特定探索事件中解锁辨位选项（无被动移速或体耗减免）。',
+      en: 'Weathered brass compass: unlocks orientation choices in specific whiteout, fog, and ruin events (no passive movement discount).',
+    },
+    badge: { zh: '工具 · 事件辨位', en: 'Tool · Event Navigation' },
     basePrice: 18,
     stackable: false,
   },
@@ -765,11 +771,41 @@ export const COOKING_RECIPES: CookingRecipe[] = [
   },
 ];
 
+export interface FieldCraftIngredient {
+  itemId: ItemId;
+  quantity: number;
+}
+
 export interface FieldCraftRecipe {
   id: string;
-  ingredients: [ItemId, ItemId];
+  /** 兼容旧版：按物品 ID 列表声明配方原料（重复项自动合并计数） */
+  ingredients: readonly ItemId[];
+  /** 可选扩展：带数量的原料清单；存在时优先使用，供后续多数量合成无缝接入 */
+  requiredIngredients?: readonly FieldCraftIngredient[];
+  /** 可选扩展：所需火源耐久消耗（未设置时为 0） */
+  fireDurabilityCost?: number;
+  /** 可选扩展：所需体力消耗（未设置时为 0） */
+  staminaCost?: number;
   result: ItemId;
   note: LocalizedText;
+}
+
+/**
+ * 归一化读取野外合成/锻造配方所需原料列表（自动合并同类物品数量，保持声明顺序）。
+ */
+export function getFieldCraftIngredients(recipe: FieldCraftRecipe): FieldCraftIngredient[] {
+  const counts = new Map<ItemId, number>();
+  if (recipe.requiredIngredients && recipe.requiredIngredients.length > 0) {
+    for (const entry of recipe.requiredIngredients) {
+      if (entry.quantity <= 0) continue;
+      counts.set(entry.itemId, (counts.get(entry.itemId) ?? 0) + entry.quantity);
+    }
+  } else {
+    for (const itemId of recipe.ingredients) {
+      counts.set(itemId, (counts.get(itemId) ?? 0) + 1);
+    }
+  }
+  return Array.from(counts.entries()).map(([itemId, quantity]) => ({ itemId, quantity }));
 }
 
 export const FIELD_CRAFT_RECIPES: FieldCraftRecipe[] = [

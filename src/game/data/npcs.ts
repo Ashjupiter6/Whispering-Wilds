@@ -142,8 +142,8 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
     maxSanity: 45,
     companionAbility: 'darkkin_insight',
     abilityDesc: {
-      zh: '【异常同行者】解锁暗裔回廊秘径与深渊仪典，大幅提高低理智收益。',
-      en: '[Anomaly Companion] Unlocks Darkkin secrets and amplifies low-Sanity mysteries.',
+      zh: '【异常同行者】理智低于 35 时调查节点免受低语理智损耗并获得额外暗影发现；解锁部分深渊事件与终局契约选项。',
+      en: '[Anomaly Companion] When Sanity < 35, node investigation avoids Sanity loss and yields bonus finds; unlocks certain abyssal & covenant choices.',
     },
     baseStockIds: ['tome_abyssal_gaze', 'mana_elixir', 'demon_flower', 'darkkin_relic_flower', 'enhance_stone'],
     combatEnemyId: 'enemy_npc_nyx',

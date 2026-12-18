@@ -689,7 +689,7 @@ export const V030_STORY_CHAIN_EVENTS: GameEvent[] = [
       {
         id: 'v3_arc_bell02_tune_mana',
         label: { zh: '向井底钟鸣灌注法力汲取共鸣频率（利用线）', en: 'Channel mana down the shaft to siphon its resonance (Exploit)' },
-        hint: { zh: '消耗 5 法力 · +16 法力净收益、+灵泉药剂 · 荒野呼唤 +3', en: '-5 Mana · Net +11 Mana & +Mana Elixir · Wilds Call +3' },
+        hint: { zh: '消耗 5 法力 · 恢复 16 法力（净 +11）、+灵泉药剂 · 荒野呼唤 +3', en: '-5 Mana · +16 Mana (Net +11) & +Mana Elixir · Wilds Call +3' },
         manaCost: 5,
         declaredMemoryFlags: ['v3_arc_bell_exploiting'],
         effect: {

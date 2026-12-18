@@ -2,8 +2,8 @@ import { Flame, Flower2, Hammer, Package, Shield, Sparkles, Sword, Trash2, Utens
 import { getWeaponAtkBonus } from '../game/combat.ts';
 import { COMBAT_CONFIG, RESOURCE_CONFIG, STATUS_CONFIG } from '../game/config.ts';
 import { FLOWERS_CATALOG } from '../game/data/flowers.ts';
-import { COOKING_RECIPES, FIELD_CRAFT_RECIPES, ITEMS_CATALOG } from '../game/data/items.ts';
-import { supplyUseError } from '../game/engine.ts';
+import { COOKING_RECIPES, FIELD_CRAFT_RECIPES, getFieldCraftIngredients, ITEMS_CATALOG } from '../game/data/items.ts';
+import { computeEffectiveStaminaCost, pickFireSourceInstance, supplyUseError } from '../game/engine.ts';
 import type { FlowerId, GameState, Language } from '../game/types.ts';
 
 interface InventoryTabProps {
@@ -467,23 +467,36 @@ export function InventoryTab({
         </div>
         <div className="flex flex-col gap-2">
           {FIELD_CRAFT_RECIPES.map((recipe) => {
-            const [a, b] = recipe.ingredients;
-            const hasA = state.inventory.some((it) => it.itemId === a && it.quantity > 0);
-            const hasB = state.inventory.some((it) => it.itemId === b && it.quantity > 0);
-            const canCraft = !inCombat && hasA && hasB;
+            const requiredIngredients = getFieldCraftIngredients(recipe);
+            const ingredientStates = requiredIngredients.map((ing) => {
+              const owned = state.inventory
+                .filter((it) => it.itemId === ing.itemId && it.quantity > 0)
+                .reduce((sum, it) => sum + it.quantity, 0);
+              return { ...ing, hasEnough: owned >= ing.quantity };
+            });
+            const hasAllIngredients = ingredientStates.every((ing) => ing.hasEnough);
+            const staminaCost = recipe.staminaCost ? computeEffectiveStaminaCost(state, recipe.staminaCost) : 0;
+            const hasEnoughStamina = staminaCost <= 0 || state.stamina >= staminaCost;
+            const fireCost = recipe.fireDurabilityCost ?? 0;
+            const hasEnoughFire =
+              fireCost <= 0 ||
+              Boolean(pickFireSourceInstance(state.inventory, fireCost, state.equippedWeaponInstanceId));
+            const canCraft = !inCombat && hasAllIngredients && hasEnoughStamina && hasEnoughFire;
             return (
               <div
                 key={recipe.id}
                 className="flex items-center justify-between gap-2 rounded-[4px] border border-[#241911]/16 bg-[#efe3c6]/80 px-3 py-2"
               >
                 <div className="min-w-0 flex-1 text-xs">
-                  <span className={hasA ? 'font-semibold text-[#285935]' : 'text-[#65503e]'}>
-                    {ITEMS_CATALOG[a].name[lang]}
-                  </span>{' '}
-                  +{' '}
-                  <span className={hasB ? 'font-semibold text-[#285935]' : 'text-[#65503e]'}>
-                    {ITEMS_CATALOG[b].name[lang]}
-                  </span>{' '}
+                  {ingredientStates.map((ing, idx) => (
+                    <span key={ing.itemId}>
+                      {idx > 0 ? ' + ' : ''}
+                      <span className={ing.hasEnough ? 'font-semibold text-[#285935]' : 'text-[#65503e]'}>
+                        {ITEMS_CATALOG[ing.itemId].name[lang]}
+                        {ing.quantity > 1 ? ` ×${ing.quantity}` : ''}
+                      </span>
+                    </span>
+                  ))}{' '}
                   → <strong>{ITEMS_CATALOG[recipe.result].name[lang]}</strong>
                   <p className="text-[11px] text-[#4f3d2e]">{recipe.note[lang]}</p>
                 </div>

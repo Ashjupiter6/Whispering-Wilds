@@ -373,12 +373,13 @@ export function CharacterTab({
           )}
 
           {(relationSummary.entries.length > 0 ||
+            relationSummary.worldMarks.length > 0 ||
             relationSummary.caravanTrustCount > 0 ||
             relationSummary.caravanWanted ||
             relationSummary.ravenGrudge) && (
             <div className="border-t border-[#241911]/10 pt-2">
               <div className="font-semibold text-[#241911]">
-                {lang === 'zh' ? '已生效的跨周目关系与馈赠：' : 'Active Cross-Run Relations & Boons:'}
+                {lang === 'zh' ? '已生效的跨周目关系、馈赠与世界印记：' : 'Active Cross-Run Relations, Boons & World Echoes:'}
               </div>
               <div className="mt-1 flex flex-wrap gap-1.5 font-ledger text-[10.5px]">
                 {relationSummary.caravanTrustCount > 0 && (
@@ -413,6 +414,15 @@ export function CharacterTab({
                       }`}
                     >
                       · {entry.label[lang]}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {relationSummary.worldMarks.length > 0 && (
+                <ul className="mt-1.5 flex flex-col gap-1">
+                  {relationSummary.worldMarks.map((mark) => (
+                    <li key={mark.flag} className="text-[11px] text-[#4b2c5e]">
+                      ✦ {mark.label[lang]}
                     </li>
                   ))}
                 </ul>

@@ -191,7 +191,11 @@ export function computeRetreatPreview(state: GameState) {
 /**
  * 生成战斗状态（受荒野呼唤强度倍率、紫罗兰鬼魅免疫、恶魔花虐杀影响）
  */
-export function createCombatState(enemyId: string, state: GameState): {
+export function createCombatState(
+  enemyId: string,
+  state: GameState,
+  options?: { initiatedByPlayerAssault?: boolean }
+): {
   nextState: GameState;
   combat: CombatState;
 } {
@@ -250,6 +254,7 @@ export function createCombatState(enemyId: string, state: GameState): {
     immuneAllDamageThisCombat: immune,
     demonFlowerApplied: hasSlaughter,
     escapeAllowed: enemy.escapeAllowed,
+    ...(options?.initiatedByPlayerAssault ? { initiatedByPlayerAssault: true } : {}),
     logs,
   };
 
@@ -303,8 +308,14 @@ export interface CombatTurnCallbacks {
   recordWorldKill: (
     state: GameState,
     world: WorldHistory,
-    params: { npcId?: string; isUniqueNpc?: boolean; race?: CombatState['enemyRace']; faction?: CombatState['enemyFaction'] }
-  ) => { state: GameState; world: WorldHistory; auraTriggered: boolean };
+    params: {
+      npcId?: string;
+      isUniqueNpc?: boolean;
+      race?: CombatState['enemyRace'];
+      faction?: CombatState['enemyFaction'];
+      initiatedByPlayerAssault?: boolean;
+    }
+  ) => { state: GameState; world: WorldHistory; auraTriggered: boolean; caravanWantedTriggered?: boolean };
 }
 
 /**
@@ -429,6 +440,7 @@ function finalizeCombatVictory(
     isUniqueNpc: combat.isUniqueNpc,
     race: combat.enemyRace,
     faction: combat.enemyFaction,
+    initiatedByPlayerAssault: combat.initiatedByPlayerAssault,
   });
   nextState = killRes.state;
   nextWorld = killRes.world;
@@ -441,13 +453,19 @@ function finalizeCombatVictory(
   const auraEn = killRes.auraTriggered
     ? ` "You carry the scent of slaughter." (${RACE_LABELS[combat.enemyRace!].en} hostility recorded)`
     : '';
+  const wantedZh = killRes.caravanWantedTriggered
+    ? ' 商队眼线目睹了你的劫杀行径，【商队通缉】已刻入荒野商路！'
+    : '';
+  const wantedEn = killRes.caravanWantedTriggered
+    ? ' Caravan scouts witnessed the ambush—[Caravan Wanted] is now posted across the trails!'
+    : '';
 
   return {
     state: { ...nextState, combat: null },
     world: nextWorld,
     summaryNarrative: {
-      zh: `你击败了【${combat.enemyName.zh}】，获得 ${goldGain} 金币${lootZh}。${auraZh}`,
-      en: `Defeated [${combat.enemyName.en}], gained ${goldGain} Gold${lootEn}.${auraEn}`,
+      zh: `你击败了【${combat.enemyName.zh}】，获得 ${goldGain} 金币${lootZh}。${auraZh}${wantedZh}`,
+      en: `Defeated [${combat.enemyName.en}], gained ${goldGain} Gold${lootEn}.${auraEn}${wantedEn}`,
     },
   };
 }

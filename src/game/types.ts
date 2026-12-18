@@ -273,6 +273,8 @@ export interface CombatState {
   demonFlowerApplied: boolean;
   escapeAllowed: boolean;
   shadowMeldFreeSpellUsed?: boolean;
+  /** 标记本场战斗由玩家主动袭杀/劫掠 NPC 发起（用于区分主动袭杀与自卫反击） */
+  initiatedByPlayerAssault?: boolean;
   logs: LocalizedText[];
 }
 
@@ -538,6 +540,8 @@ export interface EventResolution {
   factionReputationDelta?: { faction: FactionId; delta: number };
   killNpcId?: string;
   startCombatEnemyId?: string;
+  /** 搭配 startCombatEnemyId 使用：标记由玩家主动袭杀/抢劫发起的战斗 */
+  playerAssaultCombat?: boolean;
   openTradeNpcId?: string;
   lootCorpseId?: string;
   scheduleDelayedEvent?: { eventId: string; delayActions: number; sourceNote: LocalizedText };
@@ -731,6 +735,7 @@ export interface GameState {
   equippedWeaponInstanceId: string | null;
   knownSpells: SpellId[];
   hasToxicSpore: boolean;
+  cursedBladeCapApplied?: boolean;
 
   /** 独立管理的状态体系 */
   statuses: ActiveStatuses;

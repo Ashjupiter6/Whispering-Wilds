@@ -1,8 +1,19 @@
 import { RESOURCE_CONFIG, STATUS_CONFIG } from '../../config.ts';
-import type { GameEvent, GameState } from '../../types.ts';
+import { getAvailableCorpseItems } from '../worldRelations.ts';
+import type { GameEvent, GameState, ItemId, WorldHistory } from '../../types.ts';
 
 function hasItemInState(state: GameState, itemId: string): boolean {
   return state.inventory.some((entry) => entry.itemId === itemId && entry.quantity > 0);
+}
+
+function worldHasUnlootedCorpseItem(world: WorldHistory | undefined, itemId: ItemId): boolean {
+  if (!world) return false;
+  return world.corpses.some((corpse) =>
+    getAvailableCorpseItems(corpse).some((entry) => {
+      const entryId = typeof entry.item === 'string' ? entry.item : entry.item.itemId;
+      return entryId === itemId;
+    })
+  );
 }
 
 /**
@@ -18,6 +29,51 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
     description: {
       zh: '北风卷着碎雪扑面而来，远处的山脉在灰白暮色下起伏如兽脊。你检查行囊，决定如何迈出这片低语荒野的第一步。',
       en: 'Biting wind scatters ash from the dying fire. Northern ridges loom ahead—choose how to begin your trek.',
+    },
+    renderDescription: (state, world) => {
+      const baseZh =
+        '北风卷着碎雪扑面而来，远处的山脉在灰白暮色下起伏如兽脊。你检查行囊，决定如何迈出这片低语荒野的第一步。';
+      const baseEn =
+        'Biting wind scatters ash from the dying fire. Northern ridges loom ahead—choose how to begin your trek.';
+      if (state.generation < 2 || world.worldFlags.length === 0) {
+        return { zh: baseZh, en: baseEn };
+      }
+      const echoesZh: string[] = [];
+      const echoesEn: string[] = [];
+      if (world.worldFlags.includes('v3_arc_secondcamp_beacon')) {
+        echoesZh.push('营火灰烬下压着前代封存的漆蜡信角，指向荒野深处另一座熟悉的营地。');
+        echoesEn.push('A wax-sealed corner of a predecessor’s letter rests beneath the cold ash, pointing toward another familiar camp.');
+      }
+      if (world.worldFlags.includes('v3_arc_shadowless_resolved')) {
+        echoesZh.push('黎明雪坡上曾被归还的影子仍在风中留下淡薄暖意。');
+        echoesEn.push('A faint warmth lingers on the snow slope where a lost shadow was once returned at dawn.');
+      }
+      if (world.worldFlags.includes('v3_arc_bell_harmonized')) {
+        echoesZh.push('冻土深处偶尔传来平稳悠长的地脉钟鸣，仿佛旧日的警钟已被安抚。');
+        echoesEn.push('A calm, steady chime hums beneath the permafrost, as if the buried bell now rests in harmony.');
+      } else if (world.worldFlags.includes('v3_arc_bell_destroyed')) {
+        echoesZh.push('北风掠过冰岩时显得格外死寂——那口埋在地底的旧钟早已被前代敲碎。');
+        echoesEn.push('The frost lies strangely silent—the ancient buried bell was shattered in a past life.');
+      } else if (world.worldFlags.includes('v3_arc_bell_drained')) {
+        echoesZh.push('地下深处只剩空洞的金属回声，昔日钟鸣蕴含的地脉灵力已被榨取殆尽。');
+        echoesEn.push('Only a hollow metallic resonance lingers underground where the buried bell’s power was siphoned dry.');
+      }
+      if (world.worldFlags.includes('v3_arc_hungergod_sated')) {
+        echoesZh.push('山脊风雪里隐约飘着石碗圣约残留的温热焦香。');
+        echoesEn.push('A faint scent of hearth-broth drifts down the ridge, echoing an ancient pact with the sated stone.');
+      } else if (world.worldFlags.includes('v3_arc_hungergod_denied')) {
+        echoesZh.push('寒风比往常更锋利——某位被前代拒绝献祭的饥饿存在仍在暗处低鸣。');
+        echoesEn.push('The wind bites harder—a denied hunger still murmurs from the deep stone.');
+      }
+      if (echoesZh.length === 0 && world.worldFlags.includes('b2_mycelium_whisper')) {
+        echoesZh.push('林缘湿土下的菌丝似乎轻颤了一下，记住了前人留下的善意。');
+        echoesEn.push('Damp mycelium beneath the pines stirs softly, remembering a past traveler’s kindness.');
+      }
+      if (echoesZh.length === 0) return { zh: baseZh, en: baseEn };
+      return {
+        zh: `${baseZh} ${echoesZh.slice(0, 2).join('')}`,
+        en: `${baseEn} ${echoesEn.slice(0, 2).join(' ')}`,
+      };
     },
     category: 'main',
     selectionMode: 'single',
@@ -266,7 +322,11 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
     poolTags: ['mushroom', 'fog', 'forest'],
     unique: false,
     priority: 84,
-    condition: (state) => !state.growth.talkingMushroom.rewarded,
+    condition: (state, world) =>
+      !state.growth.talkingMushroom.rewarded &&
+      !state.hasToxicSpore &&
+      !hasItemInState(state, 'toxic_spore_gland') &&
+      !worldHasUnlootedCorpseItem(world, 'toxic_spore_gland'),
     choices: [
       {
         id: 'feed_raw_meat',
@@ -342,7 +402,10 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
     poolTags: ['blade', 'ruins', 'ridge', 'blizzard'],
     unique: false,
     priority: 82,
-    condition: (state) => !state.growth.cursedBlade.rewarded,
+    condition: (state, world) =>
+      !state.growth.cursedBlade.rewarded &&
+      !hasItemInState(state, 'cursed_blade') &&
+      !worldHasUnlootedCorpseItem(world, 'cursed_blade'),
     choices: [
       {
         id: 'study_cursed_blade',
@@ -654,6 +717,7 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
             en: 'Marrow overturns his crate and lunges with concealed steel!',
           },
           startCombatEnemyId: 'enemy_npc_marrow',
+          playerAssaultCombat: true,
         }),
       },
       {
@@ -760,6 +824,7 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
         resolve: () => ({
           narrative: { zh: '散商惊恐大叫，抓起短刀奋力反抗！', en: 'The tinker cries out and draws a rusty blade!' },
           startCombatEnemyId: 'enemy_npc_wanderer',
+          playerAssaultCombat: true,
         }),
       },
       {

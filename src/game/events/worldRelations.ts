@@ -364,8 +364,11 @@ export function applyCaravanRelationAction(
 
   switch (action) {
     case 'trigger_wanted':
-      caravan.wantedSeq += 1;
-      changed = true;
+      // 幂等保护：若已处于生效中的商队通缉状态，不重复递增 wantedSeq
+      if (caravan.wantedSeq <= caravan.clearedWantedSeq) {
+        caravan.wantedSeq = caravan.clearedWantedSeq + 1;
+        changed = true;
+      }
       break;
     case 'clear_wanted':
       if (caravan.wantedSeq > caravan.clearedWantedSeq) {
