@@ -309,7 +309,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseHp: 18,
     baseAtk: 4,
     goldReward: 8,
-    lootItems: ['raw_meat'],
+    lootItems: ['raw_meat', 'bone_material'],
     escapeAllowed: true,
   },
   wild_boar: {
@@ -323,6 +323,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseAtk: 5,
     goldReward: 10,
     guaranteedDrop: 'boar_meat',
+    lootItems: ['boar_hide'],
     escapeAllowed: true,
   },
   hunting_yeti: {
@@ -336,7 +337,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseAtk: 7,
     goldReward: 18,
     guaranteedDrop: 'yeti_meat',
-    lootItems: ['enhance_stone'],
+    lootItems: ['enhance_stone', 'frost_core', 'bone_material'],
     escapeAllowed: true,
   },
   boss_giant_elk: {
@@ -368,7 +369,8 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseHp: 28,
     baseAtk: 6,
     goldReward: 16,
-    lootItems: ['whetstone', 'frost_axe'],
+    // V0.4.0：霜核与霜髓药剂（低权，1/6）加入随机池
+    lootItems: ['whetstone', 'frost_axe', 'frost_core', 'whetstone', 'frost_core', 'frostmarrow_elixir'],
     escapeAllowed: true,
   },
   enemy_fungoid_forager: {
@@ -383,7 +385,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseHp: 24,
     baseAtk: 5,
     goldReward: 14,
-    lootItems: ['milk_mushroom', 'antidote'],
+    lootItems: ['milk_mushroom', 'antidote', 'life_essence', 'tough_vine'],
     escapeAllowed: true,
   },
   enemy_darkkin_drifter: {
@@ -398,7 +400,8 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseHp: 30,
     baseAtk: 7,
     goldReward: 20,
-    lootItems: ['tome_abyssal_gaze', 'mana_elixir'],
+    // V0.4.0：暗影碎片与月露（低权，1/6）加入随机池
+    lootItems: ['tome_abyssal_gaze', 'mana_elixir', 'shadow_shard', 'mana_elixir', 'shadow_shard', 'moon_dew'],
     escapeAllowed: true,
   },
   enemy_npc_erin: {
@@ -429,7 +432,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseAtk: 5,
     goldReward: 22,
     guaranteedDrop: 'antidote',
-    lootItems: ['field_bandage'],
+    lootItems: ['field_bandage', 'purifying_draught'],
     escapeAllowed: true,
   },
   enemy_npc_kael: {
@@ -460,7 +463,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseAtk: 6,
     goldReward: 42,
     guaranteedDrop: 'enhance_stone',
-    lootItems: ['whetstone', 'field_bandage'],
+    lootItems: ['whetstone', 'field_bandage', 'reinforced_coating'],
     escapeAllowed: true,
   },
   enemy_npc_nyx: {

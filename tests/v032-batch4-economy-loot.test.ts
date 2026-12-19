@@ -88,35 +88,39 @@ test('B4-T3 跨代死亡的唯一商人不能接受出售，换代后本局击�
 
 test('B4-T4 精英池按注入序列均匀选物，回合不再控制结果，0.85 恰好未命中', () => {
   const id = 'enemy_frost_scout';
+  // V0.4.0 扩展霜裔斥候池：['whetstone', 'frost_axe', 'frost_core', 'whetstone', 'frost_core', 'frostmarrow_elixir']
   for (const turn of [1, 2, 101]) {
     assert.deepEqual(win(id, [0.1, 0], turn).drops, ['whetstone']);
-    assert.deepEqual(win(id, [0.1, 0.99], turn).drops, ['frost_axe']);
+    assert.deepEqual(win(id, [0.1, 0.99], turn).drops, ['frostmarrow_elixir']);
   }
-  assert.deepEqual(win(id, [0.80, 0.49999]).drops, ['whetstone']);
-  assert.deepEqual(win(id, [0.85 - Number.EPSILON, 0.5]).drops, ['frost_axe']);
+  assert.deepEqual(win(id, [0.80, 0.16]).drops, ['whetstone']);
+  assert.deepEqual(win(id, [0.85 - Number.EPSILON, 0.2]).drops, ['frost_axe']);
   assert.deepEqual(win(id, [0.85]).drops, []);
   assert.deepEqual(win(id, [0.86]).drops, []);
 });
 
 test('B4-T5 普通池仅在掷点严格小于 0.70 时命中，单项池同样需要判定', () => {
   const id = 'enemy_fungoid_forager';
+  // V0.4.0 扩展菌林采者池：['milk_mushroom', 'antidote', 'life_essence', 'tough_vine']
   assert.deepEqual(win(id, [0.69, 0]).drops, ['milk_mushroom']);
-  assert.deepEqual(win(id, [0.70 - Number.EPSILON, 0.99]).drops, ['antidote']);
+  assert.deepEqual(win(id, [0.70 - Number.EPSILON, 0.99]).drops, ['tough_vine']);
   assert.deepEqual(win(id, [0.70]).drops, []);
   assert.deepEqual(win(id, [0.71]).drops, []);
-  assert.deepEqual(win('snow_wolf', [0, 1]).drops, ['raw_meat']);
+  // V0.4.0 扩展雪狼池：['raw_meat', 'bone_material']
+  assert.deepEqual(win('snow_wolf', [0, 0]).drops, ['raw_meat']);
+  assert.deepEqual(win('snow_wolf', [0, 1]).drops, ['bone_material']);
   assert.deepEqual(win('snow_wolf', [0.70]).drops, []);
 });
 
 test('B4-T6 巨鹿、马罗与林的必掉和随机池同时生效，极高掷点也只发各一件', () => {
-  for (const [id, npcId, guaranteed, first, last] of [
-    ['boss_giant_elk', 'giant_elk', 'elk_meat', 'ward_charm', 'enhance_stone'],
-    ['enemy_npc_marrow', 'marrow', 'enhance_stone', 'whetstone', 'field_bandage'],
-    ['enemy_npc_lin', 'lin', 'antidote', 'field_bandage', 'field_bandage'],
-  ]) {
+  for (const [id, npcId, guaranteedList, first, last] of [
+    ['boss_giant_elk', 'giant_elk', ['elk_meat', 'giant_elk_antler'], 'ward_charm', 'enhance_stone'],
+    ['enemy_npc_marrow', 'marrow', ['enhance_stone'], 'whetstone', 'reinforced_coating'],
+    ['enemy_npc_lin', 'lin', ['antidote'], 'field_bandage', 'purifying_draught'],
+  ] as const) {
     for (const roll of [0, 0.999, 1]) {
       const result = win(id, [roll]);
-      assert.deepEqual(result.drops, [guaranteed, roll === 0 ? first : last]);
+      assert.deepEqual(result.drops, [...guaranteedList, roll === 0 ? first : last]);
       assert.deepEqual(result.world.slainUniqueNpcIds, [npcId]);
     }
   }
@@ -143,7 +147,8 @@ test('B4-T7 全部 14 种敌人显式分级，缺省分级仍识别首领与唯�
 });
 
 test('B4 精英雪人的必掉雪人肉不受额外强化石命中或落空影响', () => {
-  assert.deepEqual(win('hunting_yeti', [0.84, 0.99]).drops, ['yeti_meat', 'enhance_stone']);
+  assert.deepEqual(win('hunting_yeti', [0.84, 0]).drops, ['yeti_meat', 'enhance_stone']);
+  assert.deepEqual(win('hunting_yeti', [0.84, 0.99]).drops, ['yeti_meat', 'bone_material']);
   assert.deepEqual(win('hunting_yeti', [0.85]).drops, ['yeti_meat']);
   assert.deepEqual(win('hunting_yeti', [1]).drops, ['yeti_meat']);
 });
@@ -152,7 +157,7 @@ test('B4 普攻、法术直接致死以及两种行动后的毒伤致死均透�
   for (const spell of [false, true]) for (const poison of [false, true]) {
     const id = 'enemy_darkkin_drifter';
     assert.deepEqual(win(id, [0.84, 0], 1, spell, poison).drops, ['tome_abyssal_gaze']);
-    assert.deepEqual(win(id, [0.84, 1], 1, spell, poison).drops, ['mana_elixir']);
+    assert.deepEqual(win(id, [0.84, 1], 1, spell, poison).drops, ['moon_dew']);
     assert.deepEqual(win(id, [0.85], 1, spell, poison).drops, []);
   }
 });
@@ -174,7 +179,8 @@ test('B4 必掉本身不抽随机数，空池不抽取，未命中不选物，10
     assert.equal(index, rolls.length, id);
     assert.deepEqual(result.state.inventory.map(it => it.itemId), expected, id);
   }
-  check('wild_boar', [], ['boar_meat']);
+  check('wild_boar', [0.75], ['boar_meat']);
+  check('wild_boar', [0.2, 0], ['boar_meat', 'boar_hide']);
   check('enemy_npc_wanderer', [], ['field_bandage']);
   check('enemy_npc_erin', [], ['cracked_compass']);
   check('enemy_npc_kael', [], ['hunter_spear']);
@@ -182,10 +188,10 @@ test('B4 必掉本身不抽随机数，空池不抽取，未命中不选物，10
   check('enemy_npc_mushroom', [], ['milk_mushroom']);
   check('hunting_yeti', [0.85], ['yeti_meat']);
   check('hunting_yeti', [0.84, 0], ['yeti_meat', 'enhance_stone']);
-  check('boss_giant_elk', [0.99], ['elk_meat', 'enhance_stone']);
+  check('boss_giant_elk', [0.99], ['elk_meat', 'giant_elk_antler', 'enhance_stone']);
   check('enemy_npc_marrow', [0], ['enhance_stone', 'whetstone']);
   check('enemy_frost_scout', [0.85], []);
-  check('enemy_frost_scout', [0.84, 0.5], ['frost_axe']);
+  check('enemy_frost_scout', [0.84, 0.2], ['frost_axe']);
 });
 
 test('B4 同一旅人连续落空不会触发额外奖励，下一次仍按注入掷点判断', () => {
@@ -201,7 +207,7 @@ test('B4 同一旅人连续落空不会触发额外奖励，下一次仍按注�
     );
     assert.equal(result.state.combat, null);
     assert.equal(result.state.gold, current.state.gold + ENEMIES_CATALOG.snow_wolf.goldReward);
-    assert.deepEqual(result.state.inventory.map(it => it.itemId), roll === 0.69 ? ['raw_meat'] : []);
+    assert.deepEqual(result.state.inventory.map(it => it.itemId), roll === 0.69 ? ['bone_material'] : []);
     current = result;
   }
 });

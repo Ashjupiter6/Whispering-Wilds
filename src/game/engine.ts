@@ -4,6 +4,9 @@ import {
   COMBAT_CONFIG,
   COMPANION_CONFIG,
   CORPSE_CONFIG,
+  EARLY_INVESTIGATION_NODE_IDS,
+  MID_INVESTIGATION_NODE_IDS,
+  NODE_INVESTIGATION_MATERIAL_POOLS,
   POTION_RULES,
   REPUTATION_CONFIG,
   RESOURCE_CONFIG,
@@ -2722,16 +2725,24 @@ export function investigateCurrentNode(
   };
 
   // 高理智更容易发现真实物品和测绘，低理智易有幻觉损耗但可能捡到奇特物
+  const matPool: readonly ItemId[] = EARLY_INVESTIGATION_NODE_IDS.has(next.currentNodeId)
+    ? NODE_INVESTIGATION_MATERIAL_POOLS.early
+    : MID_INVESTIGATION_NODE_IDS.has(next.currentNodeId)
+      ? NODE_INVESTIGATION_MATERIAL_POOLS.mid
+      : NODE_INVESTIGATION_MATERIAL_POOLS.deep;
   let gainMsgZh = '';
   let gainMsgEn = '';
   let nextWorld = world;
   if (next.sanity >= RESOURCE_CONFIG.highSanityThreshold) {
     const findPool: ItemId[] = ['red_berry', 'whetstone', 'field_bandage', 'blue_berry'];
-    const found = findPool[Math.floor(rng() * findPool.length)];
+    const found = findPool[Math.floor(normalizeUnitRoll(rng) * findPool.length)];
+    const foundMat = matPool[Math.floor(normalizeUnitRoll(rng) * matPool.length)];
     next = grantItemToState(next, found, 1, rng).state;
+    next = grantItemToState(next, foundMat, 1, rng).state;
     const def = ITEMS_CATALOG[found];
-    gainMsgZh = `凭借清醒洞察，你发现了隐藏的[[${def.name.zh}]]与 6 枚金币。`;
-    gainMsgEn = `Clear senses reveal a hidden [[${def.name.en}]] and 6 Gold.`;
+    const matDef = ITEMS_CATALOG[foundMat];
+    gainMsgZh = `凭借清醒洞察，你发现了隐藏的[[${def.name.zh}]]、[[${matDef.name.zh}]]与 6 枚金币。`;
+    gainMsgEn = `Clear senses reveal a hidden [[${def.name.en}]], [[${matDef.name.en}]], and 6 Gold.`;
     next = { ...next, gold: next.gold + 6 };
     if (!nextWorld.chartedNodes[next.currentNodeId]) {
       nextWorld = {
@@ -2754,7 +2765,7 @@ export function investigateCurrentNode(
 
     if (hasValidNyxCompanion) {
       const nyxBonusPool: ItemId[] = ['blue_berry', 'field_bandage', 'whetstone', 'mana_elixir'];
-      const bonusItem = nyxBonusPool[Math.floor(rng() * nyxBonusPool.length)];
+      const bonusItem = nyxBonusPool[Math.floor(normalizeUnitRoll(rng) * nyxBonusPool.length)];
       next = grantItemToState(next, 'unknown_tuber', 1, rng).state;
       const bonusGrant = grantItemToState(next, bonusItem, 1, rng);
       next = { ...bonusGrant.state, gold: bonusGrant.state.gold + 5 };
@@ -2768,9 +2779,12 @@ export function investigateCurrentNode(
       gainMsgEn = 'Whispers blur your sight; you unearth an [[Unknown Tuber]] without charting.';
     }
   } else {
+    const foundMat = matPool[Math.floor(normalizeUnitRoll(rng) * matPool.length)];
+    next = grantItemToState(next, foundMat, 1, rng).state;
+    const matDef = ITEMS_CATALOG[foundMat];
     next = { ...next, gold: next.gold + 5 };
-    gainMsgZh = '你在雪砾下翻出 5 枚旧金币。';
-    gainMsgEn = 'You uncover 5 old coins beneath the frost.';
+    gainMsgZh = `你在雪砾下翻出 5 枚旧金币，并顺手采集到[[${matDef.name.zh}]]。`;
+    gainMsgEn = `You uncover 5 old coins beneath the frost and gather [[${matDef.name.en}]].`;
   }
 
   const ticked = applyActionTick(next, rng);

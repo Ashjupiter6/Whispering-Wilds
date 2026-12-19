@@ -1,3 +1,4 @@
+import { GIANT_ELK_FIRST_ANTLER_WORLD_FLAG } from './config.ts';
 import { NPCS_CATALOG, pickEphemeralNpcName } from './data/npcs.ts';
 import {
   GAME_EVENTS_MAP,
@@ -427,6 +428,9 @@ export function isAuthorizedCompletedWorldEvent(world: WorldHistory, eventId: st
  * 独立于 GameState 校验 WorldHistory.worldFlags 中某个世界标记的合法来源
  */
 export function isAuthorizedWorldFlag(world: WorldHistory, flag: string): boolean {
+  if (flag === GIANT_ELK_FIRST_ANTLER_WORLD_FLAG) {
+    return Array.isArray(world.slainUniqueNpcIds) && world.slainUniqueNpcIds.includes('giant_elk');
+  }
   const sources = getWorldFlagSources(flag);
   if (sources.length === 0) return false;
   const claims = world.worldEventClaims;

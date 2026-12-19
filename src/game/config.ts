@@ -377,6 +377,20 @@ export function getModifierDefinition(
   return BLESSING_CURSE_CATALOG[id] ?? POTION_BUFF_CATALOG[id];
 }
 
+/** V0.4.0 方案 A：巨鹿首次击败保底掉落巨鹿角的唯一世界标记（禁止被未来非唯一巨兽复用） */
+export const GIANT_ELK_FIRST_ANTLER_WORLD_FLAG = 'boss_giant_elk_first_antler_claimed' as const;
+
+/** V0.4.0 分层节点调查材料采集池（每局每节点限 1 次） */
+export const NODE_INVESTIGATION_MATERIAL_POOLS = {
+  early: ['pine_resin', 'charcoal', 'bone_material'],
+  mid: ['tough_vine', 'boar_hide', 'shadow_shard'],
+  // 深层高阶材料池：life_essence 低权（1/5），frost_core 与 shadow_shard 各 2/5
+  deep: ['frost_core', 'frost_core', 'shadow_shard', 'shadow_shard', 'life_essence'],
+} as const;
+
+export const EARLY_INVESTIGATION_NODE_IDS = new Set(['camp_edge', 'pine_trail', 'mist_hollow', 'bone_cairn']);
+export const MID_INVESTIGATION_NODE_IDS = new Set(['hunter_cabin', 'fungal_bog', 'old_altar']);
+
 export const TRADE_CONFIG = {
   sellPriceFactor: 0.55,
   brokenDurabilitySellFloorFactor: 0.20,

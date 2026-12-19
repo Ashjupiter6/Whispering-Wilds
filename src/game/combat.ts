@@ -2,6 +2,7 @@ import {
   BLESSING_CURSE_PARAMS,
   COMBAT_CONFIG,
   COMPANION_CONFIG,
+  GIANT_ELK_FIRST_ANTLER_WORLD_FLAG,
   POTION_RULES,
   REPUTATION_CONFIG,
   SATIETY_MULTIPLIERS,
@@ -534,6 +535,20 @@ function finalizeCombatVictory(
     const def = ITEMS_CATALOG[enemy.guaranteedDrop];
     droppedNamesZh.push(def.name.zh);
     droppedNamesEn.push(def.name.en);
+  }
+  // V0.4.0 方案 A：首次击败荒野巨鹿（boss_giant_elk）与 elk_meat 并行保底掉落 1 件巨鹿角并写入防重复世界标记
+  if (
+    combat.enemyId === 'boss_giant_elk' &&
+    !nextWorld.worldFlags.includes(GIANT_ELK_FIRST_ANTLER_WORLD_FLAG)
+  ) {
+    nextState = callbacks.grantItem(nextState, 'giant_elk_antler');
+    const antlerDef = ITEMS_CATALOG.giant_elk_antler;
+    droppedNamesZh.push(antlerDef.name.zh);
+    droppedNamesEn.push(antlerDef.name.en);
+    nextWorld = {
+      ...nextWorld,
+      worldFlags: [...nextWorld.worldFlags, GIANT_ELK_FIRST_ANTLER_WORLD_FLAG],
+    };
   }
   const picked = enemy && rollEnemyLoot(enemy, rng);
   if (picked) {
