@@ -43,12 +43,12 @@ function expectSale(target: InventoryItem, price: number) {
 }
 
 test('B4 武器按实例耐久折价，20% 残值保底，强化与使用次数不重复计价', () => {
-  for (const [durability, price] of [[24, 44], [12, 22], [6, 11], [1, 8], [0, 8]]) {
+  for (const [durability, price] of [[24, 44], [12, 26], [6, 17], [1, 10], [0, 8]]) {
     expectSale(item('cursed_blade', { durability, enhanceLevel: 2, uses: 12 }), price);
   }
   expectSale(item('rusty_dagger', { durability: 0 }), 1);
-  expectSale(item('hunter_spear', { durability: 7 }), 7);
-  expectSale(item('ember_blade', { durability: 8 }), 11);
+  expectSale(item('hunter_spear', { durability: 7 }), 9);
+  expectSale(item('ember_blade', { durability: 8 }), 13);
   expectSale(item('frost_axe', { durability: 0 }), 5);
 });
 
@@ -64,7 +64,7 @@ test('B4 火把、不同初始长度的甘蔗按剩余比例计价，无消耗�
 });
 
 test('B4 异常耐久和充能不能抬价或产生非整数金币，零数量不可卖', () => {
-  expectSale(item('hunter_spear', { durability: 7, maxDurability: undefined }), 7);
+  expectSale(item('hunter_spear', { durability: 7, maxDurability: undefined }), 9);
   expectSale(item('hunter_spear', { durability: 70 }), 15);
   expectSale(item('hunter_spear', { durability: -1 }), 3);
   expectSale(item('pine_torch', { durability: NaN }), 1);
@@ -83,7 +83,7 @@ test('B4 同种武器只出售选中的实例，修复后立即重算，出售�
   const repaired = repairWeaponWithWhetstone(state, broken.instanceId);
   assert.equal(repaired.error, undefined);
   const sold = sell(repaired.state, broken.instanceId, world);
-  assert.equal(sold.gold - state.gold, 4);
+  assert.equal(sold.gold - state.gold, 6);
   assert.deepEqual(sold.inventory, [full]);
   assert.equal(sold.equippedWeaponInstanceId, full.instanceId);
   const soldFull = sell(sold, full.instanceId, world);
@@ -210,7 +210,7 @@ test('B4 脱困预判按实际折价筹款，差一金币或商人死亡时不�
 
 test('B4 中英文面板逐件显示与真实成交相同的单价，失效交易仅能关闭', () => {
   const stock = [
-    item('cursed_blade'), item('cursed_blade', { durability: 0 }),
+    item('cursed_blade'), item('cursed_blade', { durability: 12 }), item('cursed_blade', { durability: 0 }),
     item('rusty_dagger', { durability: 6 }), item('pine_torch', { durability: 1 }),
     item('sugarcane', { charges: 2, maxCharges: 5 }), item('scrap_metal', { quantity: 2 }),
     item('ward_charm'), item('scrap_metal', { quantity: 0 }),
@@ -232,7 +232,7 @@ test('B4 中英文面板逐件显示与真实成交相同的单价，失效交�
   const rows: [string, string][] = JSON.parse(execFileSync(process.execPath,
     ['--import', 'tsx', '--input-type=module'], { input: source, encoding: 'utf8' }));
   const actual = stock.slice(0, -1).map(it => sell(state, it.instanceId, world).gold - state.gold);
-  assert.deepEqual(actual, [44, 8, 4, 1, 5, 4, 16]);
+  assert.deepEqual(actual, [44, 26, 8, 5, 1, 5, 4, 16]);
   assert.equal(rows.length, 2);
   for (const [index, [live, stale]] of rows.entries()) {
     const labels = [...live.matchAll(/<button[^>]*>\+(\d+) (金币出售|Gold)<\/button>/g)];
@@ -256,6 +256,9 @@ test('B4 全目录满状态卖价与原版一致，所有武器和火把损耗�
     for (let durability = def.maxDurability - 1; durability >= 0; durability--) {
       const { state, world } = market({ ...full, durability });
       const price = sell(state, full.instanceId, world).gold - state.gold;
+      // 用整数分数独立核对 55% × (20% + 80% × 剩余耐久比例)。
+      const expected = Math.floor(def.basePrice * 11 * (def.maxDurability + 4 * durability) / (100 * def.maxDurability));
+      assert.equal(price, Math.max(1, expected), def.id + ' ' + durability);
       assert.ok(Number.isInteger(price) && price >= 1 && price <= previous, def.id + ' ' + durability);
       previous = price;
     }

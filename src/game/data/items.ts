@@ -748,9 +748,8 @@ export function getItemSellPrice(item: InventoryItem): number {
   if (!def.stackable) {
     const maxDurability = item.maxDurability ?? def.maxDurability;
     if (maxDurability !== undefined) {
-      factor = remainingFraction(item.durability, maxDurability);
-      // 临近损坏时也保留残值，避免最后一点耐久耗尽反而涨价。
-      if (def.category === 'weapon') factor = Math.max(TRADE_CONFIG.weaponSalvageFloor, factor);
+      const floor = TRADE_CONFIG.brokenDurabilitySellFloorFactor;
+      factor = floor + (1 - floor) * remainingFraction(item.durability, maxDurability);
     }
     const maxCharges = item.maxCharges ?? (item.itemId === 'sugarcane' ? STATUS_CONFIG.sugarcaneMaxUses : undefined);
     if (maxCharges !== undefined) {

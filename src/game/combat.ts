@@ -11,10 +11,13 @@ import {
   actionStaminaError, canAct, computeEffectiveStaminaCost, isSoloShadowMeld, takeDamage,
 } from './actionRules.ts';
 import { ITEMS_CATALOG } from './data/items.ts';
+import { normalizeUnitRoll, pickFromPool } from './events/resolver.ts';
 import { ENEMIES_CATALOG, RACE_LABELS } from './data/npcs.ts';
 import { SPELLS_CATALOG, type SpellDefinition } from './data/spells.ts';
 import type {
   CombatState,
+  EnemyDefinition,
+  EnemyTier,
   GameState,
   InventoryItem,
   ItemId,
@@ -401,6 +404,24 @@ function resolveEnemyPhase(
   return { state: nextState, combat: nextCombat, enemyDefeatedByDot: false };
 }
 
+export function resolveEnemyTier(enemy: EnemyDefinition): EnemyTier {
+  if (enemy.tier) return enemy.tier;
+  if (enemy.isBoss || enemy.id.startsWith('boss_')) return 'boss';
+  return enemy.isUniqueNpc ? 'unique_npc' : 'normal';
+}
+
+function rollEnemyLoot(enemy: EnemyDefinition, rng: () => number): ItemId | undefined {
+  if (!enemy.lootItems?.length) return undefined;
+  const tier = resolveEnemyTier(enemy);
+  const chance = tier === 'normal' ? COMBAT_CONFIG.normalEnemyLootDropChance
+    : tier === 'elite' ? COMBAT_CONFIG.eliteEnemyLootDropChance : 1;
+  // 必触发的池只抽取物品，普通和精英先独立判定是否命中。
+  if (chance === 1 || normalizeUnitRoll(rng) < chance) {
+    return pickFromPool(enemy.lootItems, rng);
+  }
+  return undefined;
+}
+
 /**
  * 处理击败敌人后的战利品、BOSS 巨鹿唯一掉落、咒刃回理智及杀戮气息结算
  */
@@ -409,6 +430,7 @@ function finalizeCombatVictory(
   world: WorldHistory,
   combat: CombatState,
   callbacks: CombatTurnCallbacks,
+  rng: () => number,
   killingWeaponId?: ItemId
 ): { state: GameState; world: WorldHistory; summaryNarrative: LocalizedText } {
   const enemy = ENEMIES_CATALOG[combat.enemyId];
@@ -428,8 +450,8 @@ function finalizeCombatVictory(
     droppedNamesZh.push(def.name.zh);
     droppedNamesEn.push(def.name.en);
   }
-  if (enemy?.lootItems && enemy.lootItems.length > 0) {
-    const picked = enemy.lootItems[nextState.turn % enemy.lootItems.length];
+  const picked = enemy && rollEnemyLoot(enemy, rng);
+  if (picked) {
     nextState = callbacks.grantItem(nextState, picked);
     const def = ITEMS_CATALOG[picked];
     droppedNamesZh.push(def.name.zh);
@@ -483,7 +505,8 @@ function finalizeCombatVictory(
 export function executeCombatPhysicalAttack(
   state: GameState,
   world: WorldHistory,
-  callbacks: CombatTurnCallbacks
+  callbacks: CombatTurnCallbacks,
+  rng: () => number = Math.random
 ): { state: GameState; world: WorldHistory; victoryNarrative?: LocalizedText; error?: LocalizedText } {
   if (!state.combat || state.generation !== world.generation || !canAct(state)) return { state, world };
   const preview = computePhysicalDamagePreview(state);
@@ -572,7 +595,7 @@ export function executeCombatPhysicalAttack(
 
   // 检查是否获胜
   if (nextCombat.enemyHp <= 0) {
-    const won = finalizeCombatVictory(nextState, world, nextCombat, callbacks, killingWeaponId);
+    const won = finalizeCombatVictory(nextState, world, nextCombat, callbacks, rng, killingWeaponId);
     return { state: won.state, world: won.world, victoryNarrative: won.summaryNarrative };
   }
 
@@ -580,7 +603,7 @@ export function executeCombatPhysicalAttack(
   const enemyRes = resolveEnemyPhase(nextState, nextCombat, callbacks);
   if (enemyRes.state.hp <= 0) return { state: enemyRes.state, world };
   if (enemyRes.enemyDefeatedByDot) {
-    const won = finalizeCombatVictory(enemyRes.state, world, enemyRes.combat, callbacks);
+    const won = finalizeCombatVictory(enemyRes.state, world, enemyRes.combat, callbacks, rng);
     return { state: won.state, world: won.world, victoryNarrative: won.summaryNarrative };
   }
 
@@ -597,7 +620,8 @@ export function executeCombatSpell(
   state: GameState,
   world: WorldHistory,
   spellId: SpellId,
-  callbacks: CombatTurnCallbacks
+  callbacks: CombatTurnCallbacks,
+  rng: () => number = Math.random
 ): { state: GameState; world: WorldHistory; victoryNarrative?: LocalizedText } {
   if (!state.combat || state.generation !== world.generation ||
       !combatSpellAvailability(state, spellId).canCast) return { state, world };
@@ -669,14 +693,14 @@ export function executeCombatSpell(
   }
 
   if (nextCombat.enemyHp <= 0) {
-    const won = finalizeCombatVictory(nextState, world, nextCombat, callbacks);
+    const won = finalizeCombatVictory(nextState, world, nextCombat, callbacks, rng);
     return { state: won.state, world: won.world, victoryNarrative: won.summaryNarrative };
   }
 
   const enemyRes = resolveEnemyPhase(nextState, nextCombat, callbacks);
   if (enemyRes.state.hp <= 0) return { state: enemyRes.state, world };
   if (enemyRes.enemyDefeatedByDot) {
-    const won = finalizeCombatVictory(enemyRes.state, world, enemyRes.combat, callbacks);
+    const won = finalizeCombatVictory(enemyRes.state, world, enemyRes.combat, callbacks, rng);
     return { state: won.state, world: won.world, victoryNarrative: won.summaryNarrative };
   }
 

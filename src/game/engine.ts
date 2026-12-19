@@ -44,7 +44,7 @@ import {
   FIELD_CRAFT_RECIPES,
   FOOD_EFFECTS,
   getFieldCraftIngredients,
-  getItemSellPrice,
+  getItemSellPrice as computeItemSellPrice,
   ITEMS_CATALOG,
   type FieldCraftRecipe,
   type FoodEffectDefinition,
@@ -2656,11 +2656,14 @@ export function buyFromTradeSessionWithWorld(
   return nextWorld ? { state: next, world: nextWorld } : { state: next };
 }
 
+// 交易面板直接复用物品模块的同一函数。
+export { computeItemSellPrice };
+
 export function sellItemToTradeSession(state: GameState, instanceId: string, world?: WorldHistory): GameState {
   if (!canAct(state) || !state.trade || state.trade.refusedReason || !tradeBelongsToRun(state, world)) return state;
   const target = state.inventory.find(it => it.instanceId === instanceId);
   if (!target) return state;
-  const sellPrice = getItemSellPrice(target);
+  const sellPrice = computeItemSellPrice(target);
   if (!sellPrice) return state;
   const def = ITEMS_CATALOG[target.itemId];
   let next = discardInventoryItem(state, instanceId);
@@ -3221,7 +3224,7 @@ export function performCombatAttack(
   if (stopped) return stopped;
   if (!state.combat) return { state, world };
   const callbacks = createCombatCallbacks(rng);
-  const res = executeCombatPhysicalAttack(state, world, callbacks);
+  const res = executeCombatPhysicalAttack(state, world, callbacks, rng);
   if (res.state === state) return res;
   let next = { ...res.state, turn: res.state.turn + 1 };
 
@@ -3253,7 +3256,7 @@ export function performCombatSpell(
   if (stopped) return stopped;
   if (!state.combat) return { state, world };
   const callbacks = createCombatCallbacks(rng);
-  const res = executeCombatSpell(state, world, spellId, callbacks);
+  const res = executeCombatSpell(state, world, spellId, callbacks, rng);
   if (res.state === state) return res;
   let next = { ...res.state, turn: res.state.turn + 1 };
 

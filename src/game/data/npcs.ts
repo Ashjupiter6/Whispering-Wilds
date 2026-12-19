@@ -301,6 +301,7 @@ export function resolveNpcDisplayName(npcId: string, state: GameState): Localize
 export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   snow_wolf: {
     id: 'snow_wolf',
+    tier: 'normal',
     name: { zh: '雪原饥狼', en: 'Starving Snow Wolf' },
     description: { zh: '毛皮结冰的饥饿灰狼，爪牙锋利且动作迅捷。', en: 'Gaunt frost-coated wolf lunging from the drifts.' },
     race: 'wildfolk',
@@ -313,6 +314,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   },
   wild_boar: {
     id: 'wild_boar',
+    tier: 'normal',
     name: { zh: '狂暴霜獠野猪', en: 'Frost-Tusk Wild Boar' },
     description: { zh: '皮糙肉厚的雪原野猪，撞击凶猛，击败可得野猪肉。', en: 'Armored mountain boar yielding Wild Boar Meat.' },
     race: 'wildfolk',
@@ -325,6 +327,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   },
   hunting_yeti: {
     id: 'hunting_yeti',
+    tier: 'elite',
     name: { zh: '狂怒雪人', en: 'Enraged Yeti' },
     description: { zh: '循着同类血肉或雪绒花气息追来的巨型雪怪，双拳如砸落的冰岩。', en: 'Colossal Yeti drawn by Yeti flesh or Edelweiss scent.' },
     race: 'frostborn',
@@ -338,6 +341,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   },
   boss_giant_elk: {
     id: 'boss_giant_elk',
+    tier: 'boss',
     name: { zh: 'BOSS · 荒野巨鹿', en: 'BOSS · The Giant Elk' },
     description: { zh: '冠绝群林的古神级巨鹿，每次冲撞都震落树梢积雪。击败它可获得唯一掉落「麋鹿肉」。', en: 'Ancient sovereign of the wilds. Drops Giant Elk Meat upon defeat.' },
     race: 'wildfolk',
@@ -354,6 +358,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   },
   enemy_frost_scout: {
     id: 'enemy_frost_scout',
+    tier: 'elite',
     name: { zh: '敌对霜裔斥候', en: 'Hostile Frostborn Scout' },
     description: { zh: '举起霜铁战斧拦路的霜裔战士，对你的杀意毫不掩饰。', en: 'Frostborn warrior barring the gorge with a frostiron axe.' },
     race: 'frostborn',
@@ -368,6 +373,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   },
   enemy_fungoid_forager: {
     id: 'enemy_fungoid_forager',
+    tier: 'normal',
     name: { zh: '狂躁菌林采者', en: 'Agitated Fungoid' },
     description: { zh: '喷吐麻痹孢子的菌裔战士。', en: 'Fungoid releasing stinging spores in self-defense.' },
     race: 'fungoid',
@@ -382,6 +388,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   },
   enemy_darkkin_drifter: {
     id: 'enemy_darkkin_drifter',
+    tier: 'elite',
     name: { zh: '暗裔影卫', en: 'Darkkin Shadowblade' },
     description: { zh: '从黑雾中现身的暗裔死士，刃尖缠绕精神寒意。', en: 'Veiled Darkkin assailant striking from cold mist.' },
     race: 'darkkin',
@@ -396,6 +403,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   },
   enemy_npc_erin: {
     id: 'enemy_npc_erin',
+    tier: 'unique_npc',
     name: { zh: '测绘师艾琳（敌对）', en: 'Erin the Cartographer (Hostile)' },
     description: { zh: '被逼入绝境的测绘师拔出防身短刃。', en: 'Cornered cartographer drawing her ranger blade.' },
     race: 'human',
@@ -410,6 +418,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   },
   enemy_npc_lin: {
     id: 'enemy_npc_lin',
+    tier: 'unique_npc',
     name: { zh: '医师林（敌对）', en: 'Lin the Physician (Hostile)' },
     description: { zh: '荒原医师握紧手术银刀自卫。', en: 'The physician defends herself with a surgical blade.' },
     race: 'human',
@@ -425,6 +434,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   },
   enemy_npc_kael: {
     id: 'enemy_npc_kael',
+    tier: 'unique_npc',
     name: { zh: '猎手凯德（敌对）', en: 'Kael the Hunter (Hostile)' },
     description: { zh: '经验丰富的断矢猎手，长矛刺击极准。', en: 'Seasoned hunter striking back with deadly precision.' },
     race: 'human',
@@ -439,6 +449,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   },
   enemy_npc_marrow: {
     id: 'enemy_npc_marrow',
+    tier: 'unique_npc',
     name: { zh: '行商马罗（敌对）', en: 'Marrow the Peddler (Hostile)' },
     description: { zh: '油灯行商掀翻货箱，抽出藏在斗篷下的钢刃。', en: 'The peddler overturns his crate and draws concealed steel.' },
     race: 'human',
@@ -454,6 +465,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   },
   enemy_npc_nyx: {
     id: 'enemy_npc_nyx',
+    tier: 'unique_npc',
     name: { zh: '尼克斯（敌对）', en: 'Nyx (Hostile)' },
     description: { zh: '暗裔低语者撕开幽影帷幕，发动精神冲击。', en: 'The Darkkin emissary lashes out with psychic shadows.' },
     race: 'darkkin',
@@ -468,6 +480,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   },
   enemy_npc_mushroom: {
     id: 'enemy_npc_mushroom',
+    tier: 'unique_npc',
     name: { zh: '狂怒巨菇', en: 'Furious Mycelium' },
     description: { zh: '被激怒的会说话蘑菇喷出浓烈毒雾。', en: 'Provoked Talking Mushroom spewing toxic clouds.' },
     race: 'fungoid',
@@ -482,6 +495,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   },
   enemy_npc_wanderer: {
     id: 'enemy_npc_wanderer',
+    tier: 'normal',
     name: { zh: '绝望行商', en: 'Desperate Peddler' },
     description: { zh: '拔出匕首拼死抵抗的雪原流民货商。', en: 'Trail tinker fighting desperately with a dagger.' },
     race: 'human',

@@ -118,6 +118,9 @@ export const COMBAT_CONFIG = {
   enhanceMaxLevel: 3,
   /** 毒孢子中毒每回合伤害 */
   poisonSporeEnemyDot: 3,
+  /** 随机池触发率，独立于 guaranteedDrop。首领与唯一 NPC 的非空池必触发。 */
+  normalEnemyLootDropChance: 0.70,
+  eliteEnemyLootDropChance: 0.85,
 } as const;
 
 /**
@@ -279,7 +282,7 @@ export const BLESSING_CURSE_PARAMS = {
 
 export const TRADE_CONFIG = {
   sellPriceFactor: 0.55,
-  weaponSalvageFloor: 0.20,
+  brokenDurabilitySellFloorFactor: 0.20,
 } as const;
 
 /**

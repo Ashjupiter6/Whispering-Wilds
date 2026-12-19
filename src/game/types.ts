@@ -238,8 +238,11 @@ export interface ActiveCompanion {
   abilityDesc: LocalizedText;
 }
 
+export type EnemyTier = 'normal' | 'elite' | 'boss' | 'unique_npc';
+
 export interface EnemyDefinition {
   id: string;
+  tier?: EnemyTier;
   name: LocalizedText;
   description: LocalizedText;
   race?: RaceId;
