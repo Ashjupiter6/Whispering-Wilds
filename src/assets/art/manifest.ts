@@ -25,13 +25,24 @@ export type ItemIconKey =
   | 'flower_wild'
   | 'flower_dark'
   | 'spell_tome'
-  | 'tool_lantern';
+  | 'tool_lantern'
+  | 'weapon_cursed'
+  | 'weapon_antler'
+  | 'weapon_life';
 
 export type NpcPortraitKey = 'erin' | 'marrow';
 
+export type EndingArtKey =
+  | 'ending_escape'
+  | 'ending_covenant'
+  | 'ending_dawn_warden'
+  | 'ending_verdant_cycle'
+  | 'ending_abyssal_sovereign'
+  | 'ending_ashen_loner';
+
 export interface ArtAssetEntry {
   id: string;
-  category: 'map' | 'environment' | 'ui' | 'item' | 'npc';
+  category: 'map' | 'environment' | 'ui' | 'item' | 'npc' | 'ending';
   url: string;
   width: number;
   height: number;
@@ -359,6 +370,42 @@ export const ITEM_ICON_ASSETS: Record<ItemIconKey, ArtAssetEntry> = {
     usage: '探索工具图标（松脂火把、裂纹罗盘等）',
     alt: { zh: '裂纹旧铜罗盘与燃有余烬的松脂火把图标', en: 'Cracked brass compass and pinewood torch icon' },
   },
+  weapon_cursed: {
+    id: 'icon_weapon_cursed',
+    category: 'item',
+    url: '/src/assets/art/items/icon_weapon_cursed.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 7984,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '终局诅咒/暗裔仪式兵器专属图标（咒刃、泣血、暗裔仪式刺刀）',
+    alt: { zh: '刻有暗红干涸符痕的漆黑曲刃咒剑图标', en: 'Curved black-iron cursed blade etched with dried crimson runes icon' },
+  },
+  weapon_antler: {
+    id: 'icon_weapon_antler',
+    category: 'item',
+    url: '/src/assets/art/items/icon_weapon_antler.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 9664,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '终局巨鹿/异兽秘器专属图标（鹿角战刃、噬魂鞭笞者、螳螂双刃）',
+    alt: { zh: '巨鹿古角与锻铁绑扎而成的荒野战刃图标', en: 'Forged iron warblade bound to ancient pale stag antlers icon' },
+  },
+  weapon_life: {
+    id: 'icon_weapon_life',
+    category: 'item',
+    url: '/src/assets/art/items/icon_weapon_life.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 7690,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '终局圣光/余烬利刃专属图标（生命圣刃、余烬之刃）',
+    alt: { zh: '剑脊泛起微弱暖琥珀辉光的锻铁长刃图标', en: 'Tempered iron blade inlaid with faint warm amber light along its fuller icon' },
+  },
 };
 
 export const NPC_PORTRAIT_ART: Record<NpcPortraitKey, ArtAssetEntry> = {
@@ -390,6 +437,99 @@ export const NPC_PORTRAIT_ART: Record<NpcPortraitKey, ArtAssetEntry> = {
     alt: {
       zh: '暗黑奇幻手记风格的荒野行商马罗肖像，身披风雪旧大衣、高举暖黄黄铜油灯',
       en: 'Dark-fantasy field-journal portrait of Marrow the Peddler holding a warm-amber brass oil lantern in swirling mist',
+    },
+  },
+};
+
+export const ENDING_ART: Record<EndingArtKey, ArtAssetEntry> = {
+  ending_escape: {
+    id: 'ending_escape',
+    category: 'ending',
+    url: '/src/assets/art/endings/ending_escape.webp',
+    width: 1280,
+    height: 720,
+    format: 'webp',
+    bytes: 129068,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '结局「烽火生还」专属头图（VICTORY_ESCAPE 及默认胜利结局）',
+    alt: {
+      zh: '极北守望塔顶燃起暖琥珀色求救烽火，灰白雾霭远方浮现救援马队的剪影',
+      en: 'Northern stone watchtower ablaze with a warm amber rescue beacon as distant relief silhouettes emerge through pale fog',
+    },
+  },
+  ending_covenant: {
+    id: 'ending_covenant',
+    category: 'ending',
+    url: '/src/assets/art/endings/ending_covenant.webp',
+    width: 1280,
+    height: 720,
+    format: 'webp',
+    bytes: 139916,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '结局「永夜契约」专属头图（VICTORY_COVENANT）',
+    alt: {
+      zh: '荒野永夜微光下，旅人立于低语古石环之中，与苍白雾影缔结古老契约',
+      en: 'Lone traveler standing within ancient rune-carved standing stones under pale eternal dusk, bound by covenant to the mist',
+    },
+  },
+  ending_dawn_warden: {
+    id: 'ending_dawn_warden',
+    category: 'ending',
+    url: '/src/assets/art/endings/ending_dawn_warden.webp',
+    width: 1280,
+    height: 720,
+    format: 'webp',
+    bytes: 139800,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '结局「破晓守望」专属头图（VICTORY_DAWN_WARDEN）',
+    alt: {
+      zh: '守望塔微明破晓时分，一缕低沉的暖金晨光刺穿厚重灰云与荒野寒雾',
+      en: 'First muted amber ray of dawn breaking through heavy charcoal clouds above the silent watchtower battlements',
+    },
+  },
+  ending_verdant_cycle: {
+    id: 'ending_verdant_cycle',
+    category: 'ending',
+    url: '/src/assets/art/endings/ending_verdant_cycle.webp',
+    width: 1280,
+    height: 720,
+    format: 'webp',
+    bytes: 192788,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '结局「翠影循环」专属头图（VICTORY_VERDANT_CYCLE）',
+    alt: {
+      zh: '薄雾深林中的古老石坛被褪色苔藤与苍白野花温柔覆盖，远处巨鹿影迹沉静守护',
+      en: 'Ancient forest stone shrine overgrown with weathered vines and pale blossoms beneath the distant silhouette of the great stag',
+    },
+  },
+  ending_abyssal_sovereign: {
+    id: 'ending_abyssal_sovereign',
+    category: 'ending',
+    url: '/src/assets/art/endings/ending_abyssal_sovereign.webp',
+    width: 1280,
+    height: 720,
+    format: 'webp',
+    bytes: 146246,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '结局「深渊王座」专属头图（VICTORY_ABYSSAL_SOVEREIGN）',
+    alt: {
+      zh: '荒野核心黑石断裂王座之上暗红余烬盘旋，披风旅人俯瞰群峰雾海',
+      en: 'Shattered dark-basalt throne atop the wilds core wreathed in subtle crimson embers as a cloaked figure overlooks the sea of mist',
+    },
+  },
+  ending_ashen_loner: {
+    id: 'ending_ashen_loner',
+    category: 'ending',
+    url: '/src/assets/art/endings/ending_ashen_loner.webp',
+    width: 1280,
+    height: 720,
+    format: 'webp',
+    bytes: 151998,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '结局「灰烬孤行」专属头图（VICTORY_ASHEN_LONER）',
+    alt: {
+      zh: '苍白雪烬与迷雾交织的荒野山脊上，独行旅人提着一盏微弱暖黄孤灯远去',
+      en: 'Solitary traveler carrying a faint warm lantern walking away along an ash-strewn misty ridge toward the fading horizon',
     },
   },
 };
@@ -440,20 +580,20 @@ const EXACT_ITEM_ICON_MAP: Record<string, ItemIconKey> = {
   mana_elixir: 'potion_tonic',
   // Weapons
   rusty_dagger: 'weapon_dagger',
-  ember_blade: 'weapon_dagger',
-  cursed_blade: 'weapon_dagger',
+  ember_blade: 'weapon_life',
+  cursed_blade: 'weapon_cursed',
   hunter_blade: 'weapon_dagger',
   ritual_dagger: 'weapon_dagger',
   scalpel: 'weapon_dagger',
-  weeping_blood: 'weapon_dagger',
-  dark_ritual_bayonet: 'weapon_dagger',
-  mantis_twin_blades: 'weapon_dagger',
-  life_blade: 'weapon_dagger',
+  weeping_blood: 'weapon_cursed',
+  dark_ritual_bayonet: 'weapon_cursed',
+  mantis_twin_blades: 'weapon_antler',
+  life_blade: 'weapon_life',
   hunter_spear: 'weapon_spear',
   bone_spike: 'weapon_spear',
   thorn_whip: 'weapon_spear',
-  antler_warblade: 'weapon_spear',
-  soul_scourge: 'weapon_spear',
+  antler_warblade: 'weapon_antler',
+  soul_scourge: 'weapon_antler',
   frost_axe: 'weapon_axe',
   rotten_club: 'weapon_axe',
   grim_bone_club: 'weapon_axe',
@@ -513,4 +653,25 @@ export const UI_ART_ASSETS = {
 export function resolveRegionArtKeyForNode(nodeId?: string): RegionArtKey | undefined {
   if (!nodeId) return undefined;
   return NODE_TO_REGION_ART[nodeId];
+}
+
+export function resolveEndingArtKey(
+  ending: string | null | undefined,
+  isVictory: boolean
+): EndingArtKey | 'blizzard' {
+  if (!isVictory) return 'blizzard';
+  switch (ending) {
+    case 'VICTORY_COVENANT':
+      return 'ending_covenant';
+    case 'VICTORY_DAWN_WARDEN':
+      return 'ending_dawn_warden';
+    case 'VICTORY_VERDANT_CYCLE':
+      return 'ending_verdant_cycle';
+    case 'VICTORY_ABYSSAL_SOVEREIGN':
+      return 'ending_abyssal_sovereign';
+    case 'VICTORY_ASHEN_LONER':
+      return 'ending_ashen_loner';
+    default:
+      return 'ending_escape';
+  }
 }

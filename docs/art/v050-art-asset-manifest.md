@@ -92,9 +92,23 @@ src/assets/art/
 | NPC 肖像 | `npc_erin` | `src/assets/art/npcs/npc_erin.webp` | 512×512 | WebP | 64,380 B (62.9 KB) | 93.4% | 迷失制图师·艾琳（`SceneArtwork.tsx`） |
 | NPC 肖像 | `npc_marrow` | `src/assets/art/npcs/npc_marrow.webp` | 512×512 | WebP | 64,774 B (63.3 KB) | 93.2% | 荒野行商·马罗（`SceneArtwork.tsx`） |
 
-> **全量资产总体积**：第一批 8 张地图/场景（1.63 MB）+ 5 个 UI SVG（3.9 KB）+ 第二批 12 枚物品图标（119.0 KB）+ 第三批 4 枚补全图标与 2 幅 NPC 肖像（173.0 KB），全部 **31 件原创资产合计仅 1.92 MB**。
+## 五、第四批（收官批次）：终局武器专属图标 + 6 种结局卷首插画
 
-## 五、14 节点与 7 张区域插画映射关系
+| 分类 | 资产 ID | 路径 | 尺寸 | 格式 | 体积 | 压缩率 | 绑定组件与覆盖范围 |
+| :--- | :--- | :--- | :--- | :--- | ---: | ---: | :--- |
+| 终局武器 | `icon_weapon_cursed` | `src/assets/art/items/icon_weapon_cursed.webp` | 256×256 | WebP | 7,984 B (7.8 KB) | 99.0% | `ItemIcon.tsx`（咒刃、泣血、暗仪刺刀） |
+| 终局武器 | `icon_weapon_antler` | `src/assets/art/items/icon_weapon_antler.webp` | 256×256 | WebP | 9,664 B (9.4 KB) | 98.8% | `ItemIcon.tsx`（鹿角战刃、噬魂鞭笞者、螳螂神双刃） |
+| 终局武器 | `icon_weapon_life` | `src/assets/art/items/icon_weapon_life.webp` | 256×256 | WebP | 7,690 B (7.5 KB) | 99.1% | `ItemIcon.tsx`（生命圣刃、余烬之刃） |
+| 结局插画 | `ending_escape` | `src/assets/art/endings/ending_escape.webp` | 1280×720 | WebP | 129,068 B (126.0 KB) | 84.3% | `EndChronicleCard.tsx`（烽火生还 · `VICTORY_ESCAPE`） |
+| 结局插画 | `ending_covenant` | `src/assets/art/endings/ending_covenant.webp` | 1280×720 | WebP | 139,916 B (136.6 KB) | 83.5% | `EndChronicleCard.tsx`（永夜契约 · `VICTORY_COVENANT`） |
+| 结局插画 | `ending_dawn_warden` | `src/assets/art/endings/ending_dawn_warden.webp` | 1280×720 | WebP | 139,800 B (136.5 KB) | 83.6% | `EndChronicleCard.tsx`（破晓守望 · `VICTORY_DAWN_WARDEN`） |
+| 结局插画 | `ending_verdant_cycle` | `src/assets/art/endings/ending_verdant_cycle.webp` | 1280×720 | WebP | 192,788 B (188.3 KB) | 80.3% | `EndChronicleCard.tsx`（翠影循环 · `VICTORY_VERDANT_CYCLE`） |
+| 结局插画 | `ending_abyssal_sovereign` | `src/assets/art/endings/ending_abyssal_sovereign.webp` | 1280×720 | WebP | 146,246 B (142.8 KB) | 82.9% | `EndChronicleCard.tsx`（深渊王座 · `VICTORY_ABYSSAL_SOVEREIGN`） |
+| 结局插画 | `ending_ashen_loner` | `src/assets/art/endings/ending_ashen_loner.webp` | 1280×720 | WebP | 151,998 B (148.4 KB) | 82.6% | `EndChronicleCard.tsx`（灰烬孤行 · `VICTORY_ASHEN_LONER`） |
+
+> **全量收官总计**：世界地图（1）+ 区域环境（7）+ UI 矢量件（5）+ 物品图标（19）+ NPC 肖像（2）+ 6 种结局插画（6）= **40 件原创统一风格资产，总压缩体积仅 2.80 MB**。
+
+## 六、14 节点与 7 张区域插画映射关系
 
 现有 `src/game/data/map.ts` 的 14 个节点坐标（`xPercent`, `yPercent`）与全部连接关系保持 100% 不变：
 

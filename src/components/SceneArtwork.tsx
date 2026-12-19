@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Compass, Flame, CloudFog, Snowflake, User } from 'lucide-react';
 import {
+  ENDING_ART,
   NPC_PORTRAIT_ART,
   REGION_ENVIRONMENT_ART,
   resolveRegionArtKeyForNode,
+  type EndingArtKey,
   type RegionArtKey,
 } from '../assets/art/manifest.ts';
 import type { Language, Weather } from '../game/types.ts';
@@ -15,7 +17,8 @@ export type SceneArtKey =
   | 'erin'
   | 'marrow'
   | 'beacon'
-  | RegionArtKey;
+  | RegionArtKey
+  | EndingArtKey;
 
 export const SCENE_ART_URLS: Record<SceneArtKey, string> = {
   clear: REGION_ENVIRONMENT_ART.pine_forest.url,
@@ -31,6 +34,12 @@ export const SCENE_ART_URLS: Record<SceneArtKey, string> = {
   snow_ridge: REGION_ENVIRONMENT_ART.snow_ridge.url,
   stag_glade: REGION_ENVIRONMENT_ART.stag_glade.url,
   wilds_core: REGION_ENVIRONMENT_ART.wilds_core.url,
+  ending_escape: ENDING_ART.ending_escape.url,
+  ending_covenant: ENDING_ART.ending_covenant.url,
+  ending_dawn_warden: ENDING_ART.ending_dawn_warden.url,
+  ending_verdant_cycle: ENDING_ART.ending_verdant_cycle.url,
+  ending_abyssal_sovereign: ENDING_ART.ending_abyssal_sovereign.url,
+  ending_ashen_loner: ENDING_ART.ending_ashen_loner.url,
 };
 
 const SCENE_ALT: Record<SceneArtKey, { zh: string; en: string }> = {
@@ -47,6 +56,12 @@ const SCENE_ALT: Record<SceneArtKey, { zh: string; en: string }> = {
   snow_ridge: REGION_ENVIRONMENT_ART.snow_ridge.alt,
   stag_glade: REGION_ENVIRONMENT_ART.stag_glade.alt,
   wilds_core: REGION_ENVIRONMENT_ART.wilds_core.alt,
+  ending_escape: ENDING_ART.ending_escape.alt,
+  ending_covenant: ENDING_ART.ending_covenant.alt,
+  ending_dawn_warden: ENDING_ART.ending_dawn_warden.alt,
+  ending_verdant_cycle: ENDING_ART.ending_verdant_cycle.alt,
+  ending_abyssal_sovereign: ENDING_ART.ending_abyssal_sovereign.alt,
+  ending_ashen_loner: ENDING_ART.ending_ashen_loner.alt,
 };
 
 export function resolveSceneArtKey(weather: Weather, override?: SceneArtKey): SceneArtKey {
