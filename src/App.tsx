@@ -1184,32 +1184,91 @@ export default function App() {
 
                         {/* 编号菱形行动选项（匹配概念图） */}
                         <div className="flex flex-col gap-2">
-                          {getVisibleEventChoices(currentEvent, state, world).map(
-                            ({ choice, displayIndex, availability: av }, idx) => {
-                              const disabled = freezeActions || Boolean(av.disabledReason);
-                              const pickedBefore = state.multiEventPickedChoiceIds.includes(choice.id);
-                              return (
-                                <DiamondChoiceButton
-                                  key={choice.id}
-                                  index={displayIndex}
-                                  label={choice.label[lang]}
-                                  costLabel={!av.disabledReason ? choice.hint?.[lang] : undefined}
-                                  subLabel={
-                                    av.disabledReason
-                                      ? av.disabledReason[lang]
-                                      : pickedBefore
-                                        ? lang === 'zh'
-                                          ? '✓ 已探查过'
-                                          : '✓ Done'
-                                        : undefined
-                                  }
-                                  disabled={disabled}
-                                  featured={idx === 0 && !disabled}
-                                  onClick={() => void handleChoiceSelect(choice.id)}
-                                />
-                              );
-                            }
-                          )}
+                          {(() => {
+                            const visibleChoices = getVisibleEventChoices(currentEvent, state, world);
+                            const checkEndingUnmet = (choiceId: string): boolean => {
+                              if (choiceId === 'ending_dawn_warden') {
+                                return !(
+                                  (state.factionReputations.wanderers ?? 0) >= 6 ||
+                                  (state.factionReputations.frost_kin ?? 0) >= 6 ||
+                                  state.companion?.npcId === 'erin' ||
+                                  state.companion?.npcId === 'kael'
+                                );
+                              }
+                              if (choiceId === 'ending_verdant_cycle') {
+                                const hasNatureRelic = state.inventory.some(
+                                  (i) => i.quantity > 0 && (i.itemId === 'life_blade' || i.itemId === 'tree_heart')
+                                );
+                                return !(
+                                  (state.factionReputations.wild_spirits ?? 0) >= 6 ||
+                                  (state.factionReputations.mycelium ?? 0) >= 6 ||
+                                  hasNatureRelic
+                                );
+                              }
+                              if (choiceId === 'ending_abyssal_sovereign') {
+                                return !(
+                                  (state.factionReputations.darkkin_court ?? 0) >= 6 ||
+                                  state.flowerLanguage.permanent.includes('shadow_meld') ||
+                                  state.wildsCall >= 75 ||
+                                  state.companion?.npcId === 'nyx'
+                                );
+                              }
+                              return false;
+                            };
+                            const firstFeaturedIdx = visibleChoices.findIndex(
+                              ({ choice, availability: av }) =>
+                                !freezeActions && !av.disabledReason && !checkEndingUnmet(choice.id)
+                            );
+                            return visibleChoices.map(
+                              ({ choice, displayIndex, availability: av }, idx) => {
+                                const disabled = freezeActions || Boolean(av.disabledReason);
+                                const pickedBefore = state.multiEventPickedChoiceIds.includes(choice.id);
+                                const unmetEnding = checkEndingUnmet(choice.id);
+                                const baseHint = !av.disabledReason ? choice.hint?.[lang] : undefined;
+                                const staminaCost = choice.staminaCost ?? 0;
+                                const hintMentionsStamina = baseHint
+                                  ? /体力|stamina/i.test(baseHint)
+                                  : false;
+                                const staminaPrefix =
+                                  !av.disabledReason && staminaCost > 0 && !hintMentionsStamina
+                                    ? state.statuses.inversionActionsLeft > 0
+                                      ? lang === 'zh'
+                                        ? `颠倒：体力 +${staminaCost}`
+                                        : `Inverted: +${staminaCost} Stamina`
+                                      : lang === 'zh'
+                                        ? `消耗 ${staminaCost} 体力`
+                                        : `-${staminaCost} Stamina`
+                                    : undefined;
+                                const costLabel =
+                                  staminaPrefix && baseHint
+                                    ? `${staminaPrefix} · ${baseHint}`
+                                    : staminaPrefix ?? baseHint;
+                                const subLabel = av.disabledReason
+                                  ? av.disabledReason[lang]
+                                  : unmetEnding
+                                    ? lang === 'zh'
+                                      ? `未达标 · 尝试仍消耗 ${staminaCost} 体力且不会触发该结局`
+                                      : `Unmet requirements · Attempting still costs ${staminaCost} Stamina and will not trigger this ending`
+                                    : pickedBefore
+                                      ? lang === 'zh'
+                                        ? '✓ 已探查过'
+                                        : '✓ Done'
+                                      : undefined;
+                                return (
+                                  <DiamondChoiceButton
+                                    key={choice.id}
+                                    index={displayIndex}
+                                    label={choice.label[lang]}
+                                    costLabel={costLabel}
+                                    subLabel={subLabel}
+                                    disabled={disabled}
+                                    featured={idx === firstFeaturedIdx && !disabled && !unmetEnding}
+                                    onClick={() => void handleChoiceSelect(choice.id)}
+                                  />
+                                );
+                              }
+                            );
+                          })()}
                         </div>
 
                         {/* 移动端快速唤起羊皮纸地图 + 黑浆果随机提示 */}

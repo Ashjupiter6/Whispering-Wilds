@@ -66,10 +66,15 @@ export function CharacterTab({
           </div>
           <div className="mt-0.5 font-ledger text-[10.5px] text-[#e0c389]">
             {satBand.label[lang]}
+            {preview.ravenDodgeHalved
+              ? lang === 'zh'
+                ? ' · 化羽闪避 ×0.5'
+                : ' · Feather Dodge ×0.5'
+              : ''}
             {preview.sugarcaneExtraDamage > 0
               ? lang === 'zh'
-                ? ` · 甘蔗追加 +${preview.sugarcaneExtraDamage}`
-                : ` · Cane +${preview.sugarcaneExtraDamage}`
+                ? ` · 主击 ${preview.finalDamage} + 甘蔗 ${preview.sugarcaneExtraDamage}（主击未致死合计 ${preview.finalDamage + preview.sugarcaneExtraDamage}）`
+                : ` · Primary ${preview.finalDamage} + Cane ${preview.sugarcaneExtraDamage} (${preview.finalDamage + preview.sugarcaneExtraDamage} if non-lethal)`
               : ''}
           </div>
         </div>

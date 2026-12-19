@@ -6,6 +6,17 @@ import type { GameState, Language } from '../game/types.ts';
 /** 战斗面板和人物页使用同一费用。免蓝时目录叙述含原价，改为按定义列出实际效果。 */
 export function combatSpellText(state: GameState, spell: SpellDefinition, lang: Language) {
   const zh = lang === 'zh';
+  if (spell.explorationEffect) {
+    const mana = spell.manaCost;
+    const cost = zh ? `${mana} 法力` : `${mana} MP`;
+    const delta = applySanityDelta(state, spell.sanityDeltaOnCast).sanity - state.sanity;
+    const baseDesc = spell.description[lang];
+    const description =
+      delta === spell.sanityDeltaOnCast
+        ? baseDesc
+        : `${baseDesc} · ${zh ? `当前实际理智 ${delta > 0 ? '+' : ''}${delta}` : `Actual Sanity ${delta > 0 ? '+' : ''}${delta}`}`;
+    return { cost, delta, description };
+  }
   const mana = getEffectiveCombatSpellManaCost(state, spell);
   const cost = zh ? `${mana} 法力` : `${mana} MP`;
   const delta = applySanityDelta(state, combatSpellSanityDelta(state, spell)).sanity - state.sanity;

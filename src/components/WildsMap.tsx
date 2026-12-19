@@ -1,7 +1,9 @@
 import { X, Search, Moon, Skull, Lock, AlertTriangle } from 'lucide-react';
+import { actionStaminaError } from '../game/actionRules.ts';
 import { RESOURCE_CONFIG } from '../game/config.ts';
 import { MAP_NODES, MAP_NODE_LIST } from '../game/data/map.ts';
 import { computeEffectiveStaminaCost } from '../game/engine.ts';
+import { getAvailableCorpseItems } from '../game/events/worldRelations.ts';
 import { getUiCopy } from '../game/i18n.ts';
 import { RichProse } from './SceneArtwork.tsx';
 import type { GameState, Language, LastOutcome, WorldHistory } from '../game/types.ts';
@@ -36,6 +38,24 @@ export function WildsMap({
   const isLowSanity = state.sanity < RESOURCE_CONFIG.lowSanityThreshold;
   const moveCost = computeEffectiveStaminaCost(state, RESOURCE_CONFIG.moveStaminaCost, true);
   const investigateCost = computeEffectiveStaminaCost(state, RESOURCE_CONFIG.investigateStaminaCost);
+  const inverted = state.flowerLanguage.inversionActionsLeft > 0;
+  const moveGain = inverted && moveCost > 0 ? Math.min(moveCost, state.maxStamina - state.stamina) : 0;
+  const investigateGain =
+    inverted && investigateCost > 0 ? Math.min(investigateCost, state.maxStamina - state.stamina) : 0;
+  const moveError = actionStaminaError(state, RESOURCE_CONFIG.moveStaminaCost, true);
+  const investigateError = actionStaminaError(state, RESOURCE_CONFIG.investigateStaminaCost, false);
+  const moveDeltaText =
+    moveCost === 0
+      ? '0'
+      : inverted
+        ? `+${moveGain}`
+        : `-${moveCost}`;
+  const investigateDeltaText =
+    investigateCost === 0
+      ? '0'
+      : inverted
+        ? `+${investigateGain}`
+        : `-${investigateCost}`;
   const alreadyInvestigated = state.investigatedNodeIds.includes(state.currentNodeId);
 
   const edges: Array<{ from: string; to: string }> = [];
@@ -187,17 +207,18 @@ export function WildsMap({
             const isCharted = Boolean(world.chartedNodes[node.id]);
             const isVisitedThisRun = state.visitedNodeIds.includes(node.id);
             const hasCorpse = world.corpses.some(
-              (c) => c.nodeId === node.id && !c.looted && c.items.length > 0
+              (c) => c.nodeId === node.id && !c.looted && getAvailableCorpseItems(c, world).length > 0
             );
             const showName = isCharted || isVisitedThisRun || isConnected || isCurrent;
+            const canClickNode = isConnected && !isBusy && !moveError;
 
             return (
               <g
                 key={node.id}
                 onClick={() => {
-                  if (isConnected && !isBusy) onMoveNode(node.id);
+                  if (canClickNode) onMoveNode(node.id);
                 }}
-                className={isConnected && !isBusy ? 'cursor-pointer' : 'cursor-default'}
+                className={canClickNode ? 'cursor-pointer' : 'cursor-default'}
               >
                 {/* Current Location Crimson Target & Flag (matching concept art) */}
                 {isCurrent && (
@@ -280,7 +301,7 @@ export function WildsMap({
             <span className="text-[#9a342a]">● {lang === 'zh' ? '遗体' : 'Corpse'}</span>
           </span>
           <span>
-            {lang === 'zh' ? `移动 -${moveCost} 体力` : `Move -${moveCost} Stam`}
+            {lang === 'zh' ? `移动 ${moveDeltaText} 体力` : `Move ${moveDeltaText} Stam`}
           </span>
         </div>
       </div>
@@ -347,12 +368,13 @@ export function WildsMap({
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            disabled={isBusy || alreadyInvestigated}
+            disabled={isBusy || alreadyInvestigated || Boolean(investigateError)}
+            title={investigateError?.[lang]}
             onClick={onInvestigate}
-            className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-[2px] px-2.5 py-1.5 font-ledger text-[11px] font-semibold transition-colors cursor-pointer ${
-              alreadyInvestigated
+            className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-[2px] px-2.5 py-1.5 font-ledger text-[11px] font-semibold transition-colors ${
+              alreadyInvestigated || investigateError || isBusy
                 ? 'cursor-not-allowed border border-[#1e1b17]/15 bg-[#dfd3ba] text-[#6d6559]'
-                : 'bg-[#1e1b17] text-[#f4efe3] hover:bg-[#322d26]'
+                : 'cursor-pointer bg-[#1e1b17] text-[#f4efe3] hover:bg-[#322d26]'
             }`}
           >
             <Search className="h-3.5 w-3.5" />
@@ -361,9 +383,11 @@ export function WildsMap({
                 ? lang === 'zh'
                   ? '已调查'
                   : 'Searched'
-                : lang === 'zh'
-                  ? `调查 (-${investigateCost}体)`
-                  : `Search (-${investigateCost})`}
+                : investigateError
+                  ? investigateError[lang]
+                  : lang === 'zh'
+                    ? `调查 (${investigateDeltaText}体)`
+                    : `Search (${investigateDeltaText})`}
             </span>
           </button>
 
@@ -392,23 +416,28 @@ export function WildsMap({
 
         {/* Connected Routes */}
         <div className="border-t border-[#1e1b17]/12 pt-2">
-          <div className="mb-1.5 font-ledger text-[10px] font-semibold text-[#5b5347]">
-            {lang === 'zh' ? '可行进 / 折返路线：' : 'Connected Routes:'}
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 font-ledger text-[10px] font-semibold text-[#5b5347]">
+            <span>{lang === 'zh' ? '可行进 / 折返路线：' : 'Connected Routes:'}</span>
+            {moveError && <span className="text-[#9a342a]">{moveError[lang]}</span>}
+            {!moveError && isBusy && state.combat !== null && (
+              <span className="text-[#9a342a]">{lang === 'zh' ? '战斗中无法移动' : 'Locked in combat'}</span>
+            )}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {currentNode.connections.map((targetId) => {
               const target = MAP_NODES[targetId];
               const isBacktrack = state.visitedNodeIds.includes(targetId);
               const hasCorpse = world.corpses.some(
-                (c) => c.nodeId === targetId && !c.looted && c.items.length > 0
+                (c) => c.nodeId === targetId && !c.looted && getAvailableCorpseItems(c, world).length > 0
               );
               return (
                 <button
                   key={targetId}
                   type="button"
-                  disabled={isBusy}
+                  disabled={isBusy || Boolean(moveError)}
+                  title={moveError?.[lang] ?? (state.combat ? (lang === 'zh' ? '战斗中无法移动' : 'Locked in combat') : undefined)}
                   onClick={() => onMoveNode(targetId)}
-                  className="inline-flex min-h-[30px] items-center gap-1 rounded-[2px] border border-[#1e1b17]/25 bg-[#f6f1e6]/85 px-2 py-1 font-ledger text-[11px] font-medium text-[#1e1b17] transition-colors hover:bg-[#dfc896] cursor-pointer disabled:opacity-45"
+                  className="inline-flex min-h-[30px] items-center gap-1 rounded-[2px] border border-[#1e1b17]/25 bg-[#f6f1e6]/85 px-2 py-1 font-ledger text-[11px] font-medium text-[#1e1b17] transition-colors hover:bg-[#dfc896] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <span>{target.name[lang]}</span>
                   <span className="text-[10px] text-[#5b5347]">

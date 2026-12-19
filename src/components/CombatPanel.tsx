@@ -109,6 +109,11 @@ export function CombatPanel({
                 {lang === 'zh' ? '偶数缩壳(普攻减半)' : 'Shell Curled (Half Phys)'}
               </span>
             )}
+            {preview.ravenDodgeHalved && (
+              <span className="rounded-[2px] border border-[#f3ede0]/20 bg-[#27231e] px-1.5 py-0.5 text-[#d6d0c4]">
+                {lang === 'zh' ? '化羽闪避(普攻减半)' : 'Feather Dodge (Half Phys)'}
+              </span>
+            )}
             {(combat.boarKingNextCounterBonus ?? 0) > 0 && (
               <span className="rounded-[2px] border border-[#b54a3d]/50 bg-[#9a342a]/20 px-1.5 py-0.5 text-[#f0b4ac]">
                 {lang === 'zh' ? `狂暴蓄力(+${combat.boarKingNextCounterBonus}攻)` : `Enraged (+${combat.boarKingNextCounterBonus} ATK)`}
@@ -168,7 +173,13 @@ export function CombatPanel({
             </strong>
           </span>
           <span className="font-semibold text-[#e0c389]">
-            {lang === 'zh' ? `预计物理伤害 ${preview.finalDamage}` : `Est. Physical ${preview.finalDamage}`}
+            {preview.sugarcaneExtraDamage > 0
+              ? lang === 'zh'
+                ? `预计物理：主击 ${preview.finalDamage} + 甘蔗 ${preview.sugarcaneExtraDamage}（主击未致死合计 ${preview.finalDamage + preview.sugarcaneExtraDamage}）`
+                : `Est. Phys: ${preview.finalDamage} + Cane ${preview.sugarcaneExtraDamage} (Total ${preview.finalDamage + preview.sugarcaneExtraDamage} if alive)`
+              : lang === 'zh'
+                ? `预计物理伤害 ${preview.finalDamage}`
+                : `Est. Physical ${preview.finalDamage}`}
           </span>
         </div>
         <div className="mt-1 text-[10.5px] text-[#9d9689]">
@@ -202,12 +213,20 @@ export function CombatPanel({
           )}
           {preview.pillbugShellHalved && (
             <span className="ml-2 text-[#c2bbb0]">
-              {lang === 'zh' ? '· 缩壳减半(向上取整)' : '· Shell Halved'}
+              {lang === 'zh' ? '· 缩壳减半(向上取整)' : '· Shell Halved (ceil)'}
+            </span>
+          )}
+          {preview.ravenDodgeHalved && (
+            <span className="ml-2 text-[#c2bbb0]">
+              {lang === 'zh' ? '· 渡鸦闪避减半(向上取整)' : '· Raven Dodge Halved (ceil)'}
             </span>
           )}
           {preview.sugarcaneExtraDamage > 0 && (
             <span className="ml-2 text-[#e0c389]">
-              + {lang === 'zh' ? `甘蔗额外打击 ${preview.sugarcaneExtraDamage}` : `Sugarcane +${preview.sugarcaneExtraDamage}`}
+              +{' '}
+              {lang === 'zh'
+                ? `甘蔗追加 ${preview.sugarcaneExtraDamage}${preview.pillbugShellHalved || preview.ravenDodgeHalved ? ' (减半向上取整)' : ''}`
+                : `Sugarcane +${preview.sugarcaneExtraDamage}${preview.pillbugShellHalved || preview.ravenDodgeHalved ? ' (halved, ceil)' : ''}`}
             </span>
           )}
           {preview.isCursedBlade && (
