@@ -2,6 +2,7 @@ import {
   BLESSING_CURSE_PARAMS,
   COMBAT_CONFIG,
   COMPANION_CONFIG,
+  POTION_RULES,
   REPUTATION_CONFIG,
   SATIETY_MULTIPLIERS,
   STATUS_CONFIG,
@@ -62,7 +63,8 @@ export function getWeaponAtkBonus(weapon: InventoryItem | null): number {
   const def = ITEMS_CATALOG[weapon.itemId];
   const baseBonus = def?.atkBonus ?? 0;
   const enhanceBonus = (weapon.enhanceLevel ?? 0) * COMBAT_CONFIG.enhanceAtkBonusPerLevel;
-  return baseBonus + enhanceBonus;
+  const coatingBonus = (weapon.coatingCombatsLeft ?? 0) > 0 ? (weapon.coatingAtkBonus ?? 0) : 0;
+  return baseBonus + enhanceBonus + coatingBonus;
 }
 
 /**
@@ -123,6 +125,9 @@ export function computePhysicalDamagePreview(state: GameState): AttackDamagePrev
   let buffMultiplier = 1.0;
   if (state.flowerLanguage.permanent.includes('slaughter')) {
     buffMultiplier *= STATUS_CONFIG.demonFlowerAtkMultiplier;
+  }
+  if (state.modifiers.some((m) => m.id === 'potion_bloodhound')) {
+    buffMultiplier *= POTION_RULES.bloodhoundAtkMultiplier;
   }
 
   const satietyMultiplier = getSatietyMultiplier(state.satiety).multiplier;
@@ -266,6 +271,10 @@ export function createCombatState(
     ...(options?.initiatedByPlayerAssault === true ? { initiatedByPlayerAssault: true } : {}),
     hasCastSpell: false,
     shadowMeldFreeSpellUsed: false,
+    medicineUsedThisRound: false,
+    bloodhoundHealTriggeredThisRound: false,
+    usedCoatedWeaponThisCombat: false,
+    coatedWeaponInstanceIdsThisCombat: [],
     logs,
   };
 
@@ -301,15 +310,86 @@ export function computeIncomingEnemyDamage(
   const hasWardCharm = state.inventory.some((i) => i.itemId === 'ward_charm' && i.quantity > 0);
   if (hasWardCharm) dmg -= 1;
 
-  // 祝福「庇护」/ 诅咒「脆弱」
+  // 祝福「庇护」(25%) 与「铁皮药效」(30%) 百分比减伤合计硬上限 50%
+  let percentReduction = 0;
   if (state.modifiers.some((m) => m.id === 'ward')) {
-    dmg *= BLESSING_CURSE_PARAMS.wardDamageFactor;
+    percentReduction += POTION_RULES.wardDamageReduction;
+  }
+  if (state.modifiers.some((m) => m.id === 'potion_ironskin')) {
+    percentReduction += POTION_RULES.ironskinDamageReduction;
+  }
+  if (percentReduction > 0) {
+    const capped = Math.min(POTION_RULES.maxPercentDamageReduction, percentReduction);
+    dmg *= 1 - capped;
   }
   if (state.modifiers.some((m) => m.id === 'fragile')) {
     dmg *= BLESSING_CURSE_PARAMS.fragileDamageFactor;
   }
 
-  return Math.max(1, Math.round(dmg));
+  // 霜髓药剂：受霜裔敌人或暴雪天气环境反击伤害额外 -2（最低 1 伤）
+  if (
+    state.modifiers.some((m) => m.id === 'potion_frostmarrow') &&
+    (combat.enemyRace === 'frostborn' || state.weather === 'Blizzard')
+  ) {
+    dmg -= POTION_RULES.frostmarrowColdCounterReduction;
+  }
+
+  return Math.max(POTION_RULES.minIncomingDamage, Math.round(dmg));
+}
+
+/**
+ * 仅递减 combat_round 计时域修饰符（回合推进时调用，不影响 exploration_action / combat_encounter）
+ */
+function tickCombatRoundModifiers(state: GameState): GameState {
+  if (state.modifiers.length === 0) return state;
+  const nextModifiers = state.modifiers
+    .map((m) =>
+      m.durationUnit === 'combat_round'
+        ? { ...m, remainingActions: m.remainingActions - 1 }
+        : m
+    )
+    .filter((m) => m.remainingActions > 0);
+  return { ...state, modifiers: nextModifiers };
+}
+
+/**
+ * V0.4.0 唯一战斗出口结算收敛函数（仅在战斗胜利与撤退成功各调用 1 次，死亡/吞噬路径严禁调用）：
+ * 1. 递减 combat_round 修饰符 -1（归 0 移除）
+ * 2. 原子性递减 combat_encounter 修饰符 -1（归 0 移除）
+ * 3. 仅对本场实际普攻过的涂层武器实例（coatedWeaponInstanceIdsThisCombat）各扣减 1 场涂层（归 0 清空涂层加成）
+ */
+export function settleCombatExitModifiers(state: GameState): GameState {
+  const combat = state.combat;
+  if (!combat) return state;
+
+  const nextModifiers = state.modifiers
+    .map((m) =>
+      m.durationUnit === 'combat_round' || m.durationUnit === 'combat_encounter'
+        ? { ...m, remainingActions: m.remainingActions - 1 }
+        : m
+    )
+    .filter((m) => m.remainingActions > 0);
+
+  const usedCoatedIds = new Set(combat.coatedWeaponInstanceIdsThisCombat ?? []);
+  const nextInventory =
+    usedCoatedIds.size === 0
+      ? state.inventory
+      : state.inventory.map((item) => {
+          if (!usedCoatedIds.has(item.instanceId)) return item;
+          if ((item.coatingCombatsLeft ?? 0) <= 0) return item;
+          const nextLeft = Math.max(0, (item.coatingCombatsLeft ?? 0) - 1);
+          return {
+            ...item,
+            coatingCombatsLeft: nextLeft,
+            coatingAtkBonus: nextLeft > 0 ? item.coatingAtkBonus : 0,
+          };
+        });
+
+  return {
+    ...state,
+    modifiers: nextModifiers,
+    inventory: nextInventory,
+  };
 }
 
 export interface CombatTurnCallbacks {
@@ -400,7 +480,12 @@ function resolveEnemyPhase(
     });
   }
 
-  if (nextState.hp > 0) nextCombat.round += 1;
+  if (nextState.hp > 0) {
+    nextState = tickCombatRoundModifiers(nextState);
+    nextCombat.medicineUsedThisRound = false;
+    nextCombat.bloodhoundHealTriggeredThisRound = false;
+    nextCombat.round += 1;
+  }
   return { state: nextState, combat: nextCombat, enemyDefeatedByDot: false };
 }
 
@@ -489,6 +574,8 @@ function finalizeCombatVictory(
     ? ' Caravan scouts witnessed the ambush—[Caravan Wanted] is now posted across the trails!'
     : '';
 
+  nextState = settleCombatExitModifiers({ ...nextState, combat });
+
   return {
     state: { ...nextState, combat: null },
     world: nextWorld,
@@ -513,7 +600,11 @@ export function executeCombatPhysicalAttack(
   if (!preview.canAttack) return { state, world, error: preview.disabledReason };
 
   let nextState = state;
-  const nextCombat: CombatState = { ...state.combat, logs: [...state.combat.logs] };
+  const nextCombat: CombatState = {
+    ...state.combat,
+    coatedWeaponInstanceIdsThisCombat: [...(state.combat.coatedWeaponInstanceIdsThisCombat ?? [])],
+    logs: [...state.combat.logs],
+  };
   const weapon = getEquippedWeapon(nextState);
 
   // 1. 攻击资源消耗：咒刃攻击不消耗体力和饱食度；独自融入暗影不消耗体力/饱食
@@ -527,7 +618,13 @@ export function executeCombatPhysicalAttack(
     };
   }
 
-  // 2. 主武器攻击结算 + 消耗武器耐久与使用次数
+  // 2. 主武器攻击结算 + 记录涂层武器实例 + 消耗武器耐久与使用次数
+  if (weapon && (weapon.coatingCombatsLeft ?? 0) > 0) {
+    if (!nextCombat.coatedWeaponInstanceIdsThisCombat!.includes(weapon.instanceId)) {
+      nextCombat.coatedWeaponInstanceIdsThisCombat!.push(weapon.instanceId);
+    }
+    nextCombat.usedCoatedWeaponThisCombat = true;
+  }
   nextCombat.enemyHp = Math.max(0, nextCombat.enemyHp - preview.finalDamage);
   const killingWeaponId = nextCombat.enemyHp === 0 ? weapon?.itemId : undefined;
   nextCombat.logs.push({
@@ -538,6 +635,33 @@ export function executeCombatPhysicalAttack(
       ? `You strike with [${ITEMS_CATALOG[weapon.itemId].name.en}] for ${preview.finalDamage} damage!`
       : `You fight unarmed for ${preview.finalDamage} damage!`,
   });
+
+  // 血犬血清单回合首次物理命中吸血（每战斗回合上限 1 次，不因甘蔗追击或同行者辅助重复触发）
+  if (
+    preview.finalDamage > 0 &&
+    nextState.hp > 0 &&
+    !nextCombat.bloodhoundHealTriggeredThisRound &&
+    nextState.modifiers.some((m) => m.id === 'potion_bloodhound')
+  ) {
+    nextCombat.bloodhoundHealTriggeredThisRound = true;
+    const healed = Math.min(nextState.maxHp - nextState.hp, POTION_RULES.bloodhoundHealPerRound);
+    if (healed > 0) {
+      nextState = { ...nextState, hp: Math.min(nextState.maxHp, nextState.hp + healed) };
+      if (nextState.statuses.majesticPending) {
+        nextState = {
+          ...nextState,
+          maxHp: nextState.maxHp + STATUS_CONFIG.majesticMaxHpBonus,
+          hp: nextState.hp + STATUS_CONFIG.majesticMaxHpBonus,
+          baseCombat: nextState.baseCombat + STATUS_CONFIG.majesticBaseCombatBonus,
+          statuses: { ...nextState.statuses, majesticPending: false },
+        };
+      }
+      nextCombat.logs.push({
+        zh: `【血犬狂沸】嗜血回涌，回复 +${healed} 生命（本回合上限 1 次）。`,
+        en: `[Bloodhound Frenzy] restores +${healed} HP (max once per round).`,
+      });
+    }
+  }
 
   if (weapon) {
     let brokeEquippedWeapon = false;
@@ -580,6 +704,19 @@ export function executeCombatPhysicalAttack(
     nextCombat.logs.push({
       zh: '【剧毒孢子】附着伤口，敌人陷入中毒状态！',
       en: '[Toxic Spore] infects the enemy with Poison!',
+    });
+  }
+
+  // 4.5 霜髓药剂：普攻 35% 概率冻结敌人 1 回合（仅生效时消耗随机数）
+  if (
+    nextCombat.enemyHp > 0 &&
+    nextState.modifiers.some((m) => m.id === 'potion_frostmarrow') &&
+    normalizeUnitRoll(rng) < POTION_RULES.frostmarrowFreezeChance
+  ) {
+    nextCombat.enemyFrozenTurns = Math.max(nextCombat.enemyFrozenTurns, 1);
+    nextCombat.logs.push({
+      zh: `【霜髓凝锋】寒气透刃，${nextCombat.enemyName.zh} 被冻结 1 回合！`,
+      en: `[Frostmarrow Edge] freezes ${nextCombat.enemyName.en} for 1 round!`,
     });
   }
 
@@ -645,8 +782,12 @@ export function executeCombatSpell(
     });
   }
 
-  // 法术对理智的影响（清明结界正向反馈；其他降低理智）
-  nextState = callbacks.applySanityChange(nextState, spell.sanityDeltaOnCast);
+  // 法术对理智的影响（清明结界正向反馈；月露使负向理智消耗减半向上取整）
+  const effectiveSanityDelta =
+    spell.sanityDeltaOnCast < 0 && nextState.modifiers.some((m) => m.id === 'potion_moon_dew')
+      ? -Math.ceil(Math.abs(spell.sanityDeltaOnCast) / 2)
+      : spell.sanityDeltaOnCast;
+  nextState = callbacks.applySanityChange(nextState, effectiveSanityDelta);
 
   if (spell.baseDamage) {
     nextCombat.enemyHp = Math.max(0, nextCombat.enemyHp - spell.baseDamage);

@@ -1,4 +1,4 @@
-import { BLESSING_CURSE_PARAMS, COMPANION_CONFIG } from './config.ts';
+import { BLESSING_CURSE_PARAMS, COMPANION_CONFIG, POTION_RULES } from './config.ts';
 import type { GameState, LocalizedText } from './types.ts';
 
 export function canAct(state: GameState): boolean {
@@ -37,6 +37,9 @@ export function computeEffectiveStaminaCost(
   let cost = baseCost;
   if (isMove && state.companion?.ability === 'map_scout') {
     cost = Math.max(1, cost - COMPANION_CONFIG.cartographerMoveStaminaDiscount);
+  }
+  if (isMove && state.modifiers.some((m) => m.id === 'potion_quietwood')) {
+    cost = Math.max(1, cost - POTION_RULES.quietwoodMoveStaminaDiscount);
   }
   if (state.modifiers.some((m) => m.id === 'nimble')) {
     cost *= BLESSING_CURSE_PARAMS.nimbleStaminaFactor;

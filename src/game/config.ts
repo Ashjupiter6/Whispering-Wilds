@@ -280,6 +280,103 @@ export const BLESSING_CURSE_PARAMS = {
   mindRotSanityLoss: 3,
 } as const;
 
+/**
+ * V0.4.0 药水增益定义与核心规则常量
+ */
+export interface PotionBuffDefinition {
+  id: string;
+  kind: 'potion';
+  nameZh: string;
+  nameEn: string;
+  descZh: string;
+  descEn: string;
+  defaultDuration: number;
+  durationUnit: 'exploration_action' | 'combat_round' | 'combat_encounter';
+  maxStack: number;
+}
+
+export const POTION_BUFF_CATALOG: Record<string, PotionBuffDefinition> = {
+  potion_ironskin: {
+    id: 'potion_ironskin',
+    kind: 'potion',
+    nameZh: '铁皮药效',
+    nameEn: 'Ironskin',
+    descZh: '战斗受击伤害降低 30%（与庇护祝福合计减伤上限 50%，最低 1 伤）。',
+    descEn: 'Reduces incoming combat hit damage by 30% (50% combined cap with Ward, min 1 damage).',
+    defaultDuration: 4,
+    durationUnit: 'combat_round',
+    maxStack: 1,
+  },
+  potion_moon_dew: {
+    id: 'potion_moon_dew',
+    kind: 'potion',
+    nameZh: '月露清明',
+    nameEn: 'Moon Dew Clarity',
+    descZh: '战斗施法的负向理智消耗减半（向上取整）。',
+    descEn: 'Halves negative Sanity cost of combat spells (rounded up).',
+    defaultDuration: 3,
+    durationUnit: 'combat_round',
+    maxStack: 1,
+  },
+  potion_quietwood: {
+    id: 'potion_quietwood',
+    kind: 'potion',
+    nameZh: '静林步履',
+    nameEn: 'Quietwood Stride',
+    descZh: '地图移动体力消耗额外减少 3 点。',
+    descEn: 'Reduces map travel Stamina cost by 3.',
+    defaultDuration: 3,
+    durationUnit: 'exploration_action',
+    maxStack: 1,
+  },
+  potion_bloodhound: {
+    id: 'potion_bloodhound',
+    kind: 'potion',
+    nameZh: '血犬狂沸',
+    nameEn: 'Bloodhound Frenzy',
+    descZh: '物理伤害 ×1.25；每战斗回合首次物理命中回复 2 生命（每回合上限 1 次）。',
+    descEn: 'Physical damage ×1.25; first physical hit each combat round heals +2 HP (max once/round).',
+    defaultDuration: 2,
+    durationUnit: 'combat_encounter',
+    maxStack: 1,
+  },
+  potion_frostmarrow: {
+    id: 'potion_frostmarrow',
+    kind: 'potion',
+    nameZh: '霜髓凝锋',
+    nameEn: 'Frostmarrow Edge',
+    descZh: '普攻 35% 概率冻结敌人 1 回合；受霜裔或暴雪环境反击伤害额外 -2（最低 1 伤）。',
+    descEn: '35% chance on physical strike to freeze enemy 1 round; -2 damage from Frostborn/Blizzard counters (min 1).',
+    defaultDuration: 4,
+    durationUnit: 'combat_round',
+    maxStack: 1,
+  },
+};
+
+export const POTION_RULES = {
+  /** 百分比减伤硬上限（铁皮 30% + 庇护 25% 封顶 50%） */
+  maxPercentDamageReduction: 0.5,
+  minIncomingDamage: 1,
+  ironskinDamageReduction: 0.3,
+  wardDamageReduction: 0.25,
+  bloodhoundAtkMultiplier: 1.25,
+  bloodhoundHealPerRound: 2,
+  bloodhoundHpCost: 4,
+  quietwoodMoveStaminaDiscount: 3,
+  frostmarrowFreezeChance: 0.35,
+  frostmarrowColdCounterReduction: 2,
+  coatingRepairDurability: 6,
+  coatingAtkBonus: 2,
+  coatingCombats: 3,
+  greaterCalmingSanityGuardActions: 2,
+} as const;
+
+export function getModifierDefinition(
+  id: string
+): BlessingCurseDefinition | PotionBuffDefinition | undefined {
+  return BLESSING_CURSE_CATALOG[id] ?? POTION_BUFF_CATALOG[id];
+}
+
 export const TRADE_CONFIG = {
   sellPriceFactor: 0.55,
   brokenDurabilitySellFloorFactor: 0.20,

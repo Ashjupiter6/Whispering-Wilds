@@ -4,6 +4,7 @@ import {
   COMBAT_CONFIG,
   COMPANION_CONFIG,
   CORPSE_CONFIG,
+  POTION_RULES,
   REPUTATION_CONFIG,
   RESOURCE_CONFIG,
   STATUS_CONFIG,
@@ -23,12 +24,14 @@ import {
   getEquippedWeapon,
   hasActiveToxicSpore,
   isUsableWeapon,
+  settleCombatExitModifiers,
   type CombatTurnCallbacks,
 } from './combat.ts';
+export { settleCombatExitModifiers } from './combat.ts';
 import { GAME_EVENTS_MAP } from './data/events.ts';
 import { enterEvent, recordEventResolution } from './eventProgress.ts';
 import { evaluateChoiceAvailability } from './events/conditions.ts';
-import { resolveChoiceEffect } from './events/resolver.ts';
+import { normalizeUnitRoll, resolveChoiceEffect } from './events/resolver.ts';
 import { selectNextEvent } from './events/selector.ts';
 import {
   applyCaravanRelationAction,
@@ -493,22 +496,49 @@ export function supplyUseError(state: GameState, itemId: ItemId): LocalizedText 
     return undefined;
   }
   if (def.category === 'medicine') {
+    if (state.combat?.medicineUsedThisRound) {
+      return {
+        zh: '本战斗回合已使用过药剂，下一回合方可再次饮用。',
+        en: 'Already used a potion/medicine this combat round; wait until next round.',
+      };
+    }
+    if (def.hpCost && state.hp <= def.hpCost) {
+      return {
+        zh: `生命值过低（需高于 ${def.hpCost} 生命）才能饮用该药剂。`,
+        en: `HP too low (need > ${def.hpCost} HP) to drink this potion.`,
+      };
+    }
+    const nodeFloor = MAP_NODES[state.currentNodeId]?.depthWildsCall ?? 0;
+    const modSpec = def.grantModifier;
+    const existingMod = modSpec ? state.modifiers.find((m) => m.id === modSpec.id) : undefined;
+    const hasModifierBenefit = Boolean(
+      modSpec && (!existingMod || existingMod.remainingActions < modSpec.duration)
+    );
     const hasBenefit =
       Boolean(def.hpRestore && state.hp < state.maxHp) ||
       Boolean(def.staminaRestore && state.stamina < state.maxStamina) ||
       Boolean(def.manaRestore && state.mana < state.maxMana) ||
+      Boolean(def.sanityRestore && state.sanity < state.maxSanity) ||
       Boolean(def.curesPoison && state.statuses.poisoned) ||
-      Boolean(def.curesBleeding && state.statuses.bleeding);
+      Boolean(def.curesBleeding && state.statuses.bleeding) ||
+      Boolean(def.curesNausea && state.statuses.nauseaActions > 0) ||
+      Boolean(def.curesRandomCurseCount && state.modifiers.some((m) => m.kind === 'curse')) ||
+      Boolean(
+        def.grantSanityGuardActions &&
+          state.statuses.invigoratedSanityGuardActions < def.grantSanityGuardActions
+      ) ||
+      Boolean(def.wildsCallDelta && def.wildsCallDelta < 0 && state.wildsCall > nodeFloor) ||
+      hasModifierBenefit;
     if (!hasBenefit) {
-      if (def.curesPoison && !def.hpRestore && !def.staminaRestore && !def.manaRestore) {
+      if (def.curesPoison && !def.hpRestore && !def.staminaRestore && !def.manaRestore && !def.curesBleeding && !def.curesNausea && !def.curesRandomCurseCount) {
         return {
           zh: '当前未处于中毒状态，无需使用解毒剂。',
           en: 'You are not poisoned; no need to use an Antidote.',
         };
       }
       return {
-        zh: '当前对应状态已满且无对症异常，无需使用该药剂。',
-        en: 'Target resource is already full and no matching ailment is active.',
+        zh: '当前对应状态已满或增益仍为满时长且无对症异常，无需使用该药剂。',
+        en: 'Target resource or buff duration is already full with no matching ailment.',
       };
     }
   }
@@ -554,7 +584,17 @@ function canRecoverInField(state: GameState, world?: WorldHistory): boolean {
     if (item.quantity <= 0) continue;
     const def = ITEMS_CATALOG[item.itemId];
     if (def?.category === 'medicine') {
+      if (def.hpCost && prepared.hp <= def.hpCost) continue;
       if (def.staminaRestore && def.staminaRestore > 0 && prepared.stamina < prepared.maxStamina) return true;
+      if (def.sanityRestore && def.sanityRestore > 0 && prepared.sanity < prepared.maxSanity) {
+        const gained = applySanityDelta(prepared, def.sanityRestore).sanity;
+        if (gained >= RESOURCE_CONFIG.lowSanityThreshold) return true;
+        prepared = {
+          ...consumeItemFromState(prepared, item.itemId, item.quantity),
+          sanity: Math.min(prepared.maxSanity, prepared.sanity + (gained - prepared.sanity) * item.quantity),
+        };
+        if (prepared.sanity >= RESOURCE_CONFIG.lowSanityThreshold) return true;
+      }
       if (def.hpRestore && prepared.hp < prepared.maxHp) {
         prepared = applyHpDelta(consumeItemFromState(prepared, item.itemId, item.quantity), def.hpRestore * item.quantity);
       }
@@ -637,7 +677,13 @@ export function hasAnyStaminaRecoveryOption(state: GameState, world?: WorldHisto
   for (const item of state.inventory) {
     if (item.quantity <= 0) continue;
     const def = ITEMS_CATALOG[item.itemId];
-    if (def?.category === 'medicine' && (def.staminaRestore ?? 0) > 0 && state.stamina < state.maxStamina) return true;
+    if (
+      def?.category === 'medicine' &&
+      !state.combat.medicineUsedThisRound &&
+      (!def.hpCost || state.hp > def.hpCost) &&
+      (def.staminaRestore ?? 0) > 0 &&
+      state.stamina < state.maxStamina
+    ) return true;
     if (def?.category === 'food') {
       const id = item.itemId as FoodId;
       const fx = FOOD_EFFECTS[id];
@@ -659,19 +705,23 @@ function canPrepareCombatAction(state: GameState): boolean {
   // 角色页允许解散同行者，解散前仍须按原价攻击。
   if (state.companion && state.flowerLanguage.permanent.includes('shadow_meld')) return true;
 
-  let mana = state.mana;
+  let maxSingleMedicineMana = 0;
   const knownSpells = [...state.knownSpells];
+  const canUseMedicineThisRound = !state.combat?.medicineUsedThisRound;
   for (const item of items) {
     if (item.itemId === 'cursed_blade' && (item.durability === undefined || item.durability > 0 ||
-        has('whetstone') || (has('enhance_stone') && (item.enhanceLevel ?? 0) < COMBAT_CONFIG.enhanceMaxLevel))) {
+        has('whetstone') ||
+        (has('enhance_stone') && (item.enhanceLevel ?? 0) < COMBAT_CONFIG.enhanceMaxLevel) ||
+        (has('reinforced_coating') && (item.coatingCombatsLeft ?? 0) <= 0))) {
       return true;
     }
     const def = ITEMS_CATALOG[item.itemId];
     if (def?.category === 'spell_tome' && def.grantsSpell) knownSpells.push(def.grantsSpell);
-    if (def?.category === 'medicine' && def.manaRestore) {
-      mana = Math.min(state.maxMana, mana + def.manaRestore * item.quantity);
+    if (canUseMedicineThisRound && def?.category === 'medicine' && def.manaRestore && (!def.hpCost || state.hp > def.hpCost)) {
+      maxSingleMedicineMana = Math.max(maxSingleMedicineMana, def.manaRestore);
     }
   }
+  const mana = Math.min(state.maxMana, state.mana + maxSingleMedicineMana);
   const prepared = { ...state, mana, knownSpells };
   return knownSpells.some(id => combatSpellAvailability(prepared, id).canCast);
 }
@@ -1513,6 +1563,12 @@ export function useSupplyItem(
   if (medErr) return { state, world, error: medErr };
 
   nextState = consumeItemFromState(nextState, item.itemId, 1);
+  if (def.hpCost) {
+    nextState = {
+      ...nextState,
+      hp: Math.max(1, nextState.hp - def.hpCost),
+    };
+  }
   if (def.hpRestore) nextState = applyHpDelta(nextState, def.hpRestore);
   if (def.staminaRestore) {
     nextState = {
@@ -1526,11 +1582,73 @@ export function useSupplyItem(
       mana: clamp(nextState.mana + def.manaRestore, 0, nextState.maxMana),
     };
   }
+  if (def.sanityRestore) {
+    nextState = applySanityDelta(nextState, def.sanityRestore);
+  }
+  if (def.wildsCallDelta) {
+    const nodeFloor = MAP_NODES[nextState.currentNodeId]?.depthWildsCall ?? 0;
+    const minCall = def.wildsCallDelta < 0 ? Math.min(nextState.wildsCall, nodeFloor) : 0;
+    nextState = {
+      ...nextState,
+      wildsCall: clamp(nextState.wildsCall + def.wildsCallDelta, minCall, WILDS_CALL_CONFIG.maxWildsCall),
+    };
+  }
   if (def.curesPoison) {
     nextState = { ...nextState, statuses: { ...nextState.statuses, poisoned: false } };
   }
   if (def.curesBleeding) {
     nextState = { ...nextState, statuses: { ...nextState.statuses, bleeding: false } };
+  }
+  if (def.curesNausea) {
+    nextState = { ...nextState, statuses: { ...nextState.statuses, nauseaActions: 0 } };
+  }
+  if (def.curesRandomCurseCount && def.curesRandomCurseCount > 0) {
+    let remainingToRemove = def.curesRandomCurseCount;
+    let nextMods = [...nextState.modifiers];
+    while (remainingToRemove > 0) {
+      const curseIndices = nextMods
+        .map((m, idx) => (m.kind === 'curse' ? idx : -1))
+        .filter((idx) => idx >= 0);
+      if (curseIndices.length === 0) break;
+      const pick = curseIndices[Math.floor(normalizeUnitRoll(rng) * curseIndices.length)];
+      nextMods = nextMods.filter((_, idx) => idx !== pick);
+      remainingToRemove -= 1;
+    }
+    nextState = { ...nextState, modifiers: nextMods };
+  }
+  if (def.grantSanityGuardActions && def.grantSanityGuardActions > 0) {
+    nextState = {
+      ...nextState,
+      statuses: {
+        ...nextState.statuses,
+        invigoratedSanityGuardActions: Math.max(
+          nextState.statuses.invigoratedSanityGuardActions,
+          def.grantSanityGuardActions
+        ),
+      },
+    };
+  }
+  if (def.grantModifier) {
+    const { id, duration, durationUnit } = def.grantModifier;
+    const exists = nextState.modifiers.some((m) => m.id === id);
+    const nextMods = exists
+      ? nextState.modifiers.map((m) =>
+          m.id === id ? { ...m, kind: 'potion' as const, remainingActions: duration, durationUnit } : m
+        )
+      : [
+          ...nextState.modifiers,
+          { id, kind: 'potion' as const, remainingActions: duration, durationUnit },
+        ];
+    nextState = { ...nextState, modifiers: nextMods };
+  }
+  if (nextState.combat) {
+    nextState = {
+      ...nextState,
+      combat: {
+        ...nextState.combat,
+        medicineUsedThisRound: true,
+      },
+    };
   }
 
   nextState = {
@@ -1542,7 +1660,7 @@ export function useSupplyItem(
       },
       badges: [{ kind: 'status', label: def.name, tone: 'positive' }],
       worldRemembered: false,
-      wasDamage: false,
+      wasDamage: Boolean(def.hpCost && !def.hpRestore),
       turnStamp: nextState.turn + 1,
     },
   };
@@ -1633,6 +1751,67 @@ export function enhanceWeaponWithStone(
         en: `Reinforced [[${ITEMS_CATALOG[target.itemId].name.en}]] (+${COMBAT_CONFIG.enhanceAtkBonusPerLevel} ATK)!`,
       },
       badges: [{ kind: 'status', label: { zh: '武器强化', en: 'Enhanced' }, tone: 'amber' }],
+      worldRemembered: false,
+      wasDamage: false,
+      turnStamp: next.turn + 1,
+    },
+  };
+  return { state: next };
+}
+
+/**
+ * V0.4.0 强化涂层涂抹：
+ * - 已有生效涂层（coatingCombatsLeft > 0）时禁止重复涂抹；
+ * - 原位保留武器实例 ID、itemId、maxDurability、uses、enhanceLevel、装备绑定与 legacyRecreated。
+ */
+export function applyCoatingToWeapon(
+  state: GameState,
+  weaponInstanceId: string
+): { state: GameState; error?: LocalizedText } {
+  if (!canAct(state)) return { state };
+  const hasCoating = state.inventory.some((it) => it.itemId === 'reinforced_coating' && it.quantity > 0);
+  if (!hasCoating) {
+    return { state, error: { zh: '需要强化涂层', en: 'Need Reinforced Coating' } };
+  }
+  const target = state.inventory.find((it) => it.instanceId === weaponInstanceId && it.quantity > 0);
+  if (!target || ITEMS_CATALOG[target.itemId].category !== 'weapon') {
+    return { state, error: { zh: '未找到可涂抹的目标武器', en: 'Target weapon not found' } };
+  }
+  if ((target.coatingCombatsLeft ?? 0) > 0) {
+    return {
+      state,
+      error: {
+        zh: '该武器已有生效中的强化涂层，无法重复涂抹',
+        en: 'Weapon already has an active coating and cannot be re-coated',
+      },
+    };
+  }
+
+  const coatingSpec = ITEMS_CATALOG.reinforced_coating.weaponCoating ?? {
+    repairDurability: POTION_RULES.coatingRepairDurability,
+    atkBonus: POTION_RULES.coatingAtkBonus,
+    combats: POTION_RULES.coatingCombats,
+  };
+
+  let next = consumeItemFromState(state, 'reinforced_coating', 1);
+  next = {
+    ...next,
+    inventory: next.inventory.map((it) => {
+      if (it.instanceId !== weaponInstanceId) return it;
+      const maxD = it.maxDurability ?? ITEMS_CATALOG[it.itemId].maxDurability ?? 12;
+      return {
+        ...it,
+        durability: Math.min(maxD, (it.durability ?? 0) + coatingSpec.repairDurability),
+        coatingAtkBonus: coatingSpec.atkBonus,
+        coatingCombatsLeft: coatingSpec.combats,
+      };
+    }),
+    lastOutcome: {
+      narrative: {
+        zh: `你为[[${ITEMS_CATALOG[target.itemId].name.zh}]]覆上了强化涂层（耐久 +${coatingSpec.repairDurability}，接下来 ${coatingSpec.combats} 场普攻战斗 +${coatingSpec.atkBonus} 攻）。`,
+        en: `Applied Reinforced Coating to [[${ITEMS_CATALOG[target.itemId].name.en}]] (+${coatingSpec.repairDurability} Dur, +${coatingSpec.atkBonus} ATK for ${coatingSpec.combats} combats).`,
+      },
+      badges: [{ kind: 'status', label: { zh: '强化涂层', en: 'Coated' }, tone: 'amber' }],
       worldRemembered: false,
       wasDamage: false,
       turnStamp: next.turn + 1,
@@ -1952,7 +2131,11 @@ function applyActionTick(
       poisonImmuneActions: Math.max(0, next.statuses.poisonImmuneActions - 1),
     },
     modifiers: next.modifiers
-      .map((m) => ({ ...m, remainingActions: m.remainingActions - 1 }))
+      .map((m) =>
+        (m.durationUnit ?? 'exploration_action') === 'exploration_action'
+          ? { ...m, remainingActions: m.remainingActions - 1 }
+          : m
+      )
       .filter((m) => m.remainingActions > 0),
     delayedEvents: next.delayedEvents.map((d) => ({
       ...d,
@@ -1960,10 +2143,10 @@ function applyActionTick(
     })),
   };
 
-  // 9. 荒野呼唤达到门槛时概率触发祝福或诅咒
+  // 9. 荒野呼唤达到门槛时概率触发祝福或诅咒（仅计祝诅数，不含药水增益）
   if (
     next.wildsCall >= WILDS_CALL_CONFIG.blessingCurseTriggerCallThreshold &&
-    next.modifiers.length < 3
+    next.modifiers.filter((m) => m.kind !== 'potion').length < 3
   ) {
     const above = next.wildsCall - WILDS_CALL_CONFIG.blessingCurseTriggerCallThreshold;
     const chance =
@@ -3292,6 +3475,7 @@ export function attemptCombatRetreat(
 
   let next = applyStaminaSpend(state, COMBAT_CONFIG.retreatStaminaCost);
   const enemyName = state.combat.enemyName;
+  next = settleCombatExitModifiers(next);
   next = { ...next, combat: null, turn: next.turn + 1 };
   const ticked = applyActionTick(next, rng);
   next = ticked.state;

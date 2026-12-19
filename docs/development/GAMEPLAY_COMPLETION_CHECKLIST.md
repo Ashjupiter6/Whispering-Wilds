@@ -59,14 +59,14 @@
 
 | 功能项 | 状态 | 代码位置 | 依赖关系 | 测试文件 | 剩余问题 |
 | --- | --- | --- | --- | --- | --- |
-| 10 种新增材料注册（`pine_resin` 等 9 材料 + `reinforced_coating`） | NOT STARTED | `src/game/types.ts`, `src/game/data/items.ts` | 保留既有 3 材料 ID | `tests/v040-batch1-potions-coating.test.ts`（待建） | 待实施 |
-| 11 种新增药水注册（合计 15 件 `medicine` 物品） | NOT STARTED | `src/game/types.ts`, `src/game/data/items.ts`, `src/game/config.ts` | 保留既有 4 药品 ID | `tests/v040-batch1-potions-coating.test.ts`（待建） | 待实施 |
-| 统一药水使用接口、即时效果与空耗拦截（含强效宁神独立刷新 `invigoratedSanityGuardActions`、净化随机清 1 诅咒） | NOT STARTED | `src/game/engine.ts`, `src/game/config.ts` | `applySanityDelta`, `supplyUseError`, `useSupplyItem` | `tests/v040-batch1-potions-coating.test.ts`（待建） | 待实施 |
-| 三类独立互斥计时域（`exploration_action` / `combat_round` / `combat_encounter`）与 `settleCombatExitModifiers` 唯一出口收敛 | NOT STARTED | `src/game/types.ts`, `src/game/combat.ts`, `src/game/engine.ts` | `applyActionTick`, `finalizeCombatVictory`, `attemptCombatRetreat`, `finalizeDeathCheck` | `tests/v040-batch1-potions-coating.test.ts`（待建） | 严守 Rev 2.1 D1/D3/D4 出口边界 |
-| 战斗内每回合最多 1 瓶药水（不消耗战斗回合） | NOT STARTED | `src/game/combat.ts`, `src/game/engine.ts`, `src/components/InventoryTab.tsx` | `CombatState.medicineUsedThisRound` | `tests/v040-batch1-potions-coating.test.ts`（待建） | 待实施 |
-| 同类药水增益不叠加/刷新规则、50% 百分比减伤上限与最低 1 伤保护 | NOT STARTED | `src/game/config.ts`, `src/game/engine.ts`, `src/game/combat.ts` | `BLESSING_CURSE_PARAMS`, `POTION_RULES` | `tests/v040-batch1-potions-coating.test.ts`（待建） | 待实施 |
-| 血犬血清特殊机制（HP ≤ 4 拦截、×1.25 物理伤害、每回合限 1 次 +2 HP 吸血、致死截断） | NOT STARTED | `src/game/combat.ts`, `src/game/engine.ts` | `CombatState.bloodhoundHealTriggeredThisRound` | `tests/v040-batch1-potions-coating.test.ts`（待建） | 待实施 |
-| 强化涂层（`applyCoatingToWeapon`、禁重涂、原位保留实例、`coatedWeaponInstanceIdsThisCombat` 换装按实例扣减） | NOT STARTED | `src/game/types.ts`, `src/game/combat.ts`, `src/game/engine.ts`, `src/components/InventoryTab.tsx`, `src/App.tsx` | `InventoryItem` 涂层字段、`CombatState` | `tests/v040-batch1-potions-coating.test.ts`（待建） | 待实施 |
+| 10 种新增材料注册（`pine_resin` 等 9 材料 + `reinforced_coating`） | VERIFIED | `src/game/types.ts`, `src/game/data/items.ts` | 保留既有 3 材料 ID | `tests/v040-batch1-potions-coating.test.ts` | 无 |
+| 11 种新增药水注册（合计 15 件 `medicine` 物品） | VERIFIED | `src/game/types.ts`, `src/game/data/items.ts`, `src/game/config.ts` | 保留既有 4 药品 ID | `tests/v040-batch1-potions-coating.test.ts` | 无 |
+| 统一药水使用接口、即时效果与空耗拦截（含强效宁神独立刷新 `invigoratedSanityGuardActions`、净化随机清 1 诅咒） | VERIFIED | `src/game/engine.ts`, `src/game/config.ts` | `applySanityDelta`, `supplyUseError`, `useSupplyItem` | `tests/v040-batch1-potions-coating.test.ts` | 无 |
+| 三类独立互斥计时域（`exploration_action` / `combat_round` / `combat_encounter`）与 `settleCombatExitModifiers` 唯一出口收敛 | VERIFIED | `src/game/types.ts`, `src/game/combat.ts`, `src/game/engine.ts` | `applyActionTick`, `finalizeCombatVictory`, `attemptCombatRetreat`, `finalizeDeathCheck` | `tests/v040-batch1-potions-coating.test.ts` | 无 |
+| 战斗内每回合最多 1 瓶药水（不消耗战斗回合） | VERIFIED | `src/game/combat.ts`, `src/game/engine.ts`, `src/components/InventoryTab.tsx` | `CombatState.medicineUsedThisRound` | `tests/v040-batch1-potions-coating.test.ts` | 无 |
+| 同类药水增益不叠加/刷新规则、50% 百分比减伤上限与最低 1 伤保护 | VERIFIED | `src/game/config.ts`, `src/game/engine.ts`, `src/game/combat.ts` | `BLESSING_CURSE_PARAMS`, `POTION_RULES` | `tests/v040-batch1-potions-coating.test.ts` | 无 |
+| 血犬血清特殊机制（HP ≤ 4 拦截、×1.25 物理伤害、每回合限 1 次 +2 HP 吸血、致死截断） | VERIFIED | `src/game/combat.ts`, `src/game/engine.ts` | `CombatState.bloodhoundHealTriggeredThisRound` | `tests/v040-batch1-potions-coating.test.ts` | 无 |
+| 强化涂层（`applyCoatingToWeapon`、禁重涂、原位保留实例、`coatedWeaponInstanceIdsThisCombat` 换装按实例扣减） | VERIFIED | `src/game/types.ts`, `src/game/combat.ts`, `src/game/engine.ts` | `InventoryItem` 涂层字段、`CombatState` | `tests/v040-batch1-potions-coating.test.ts` | UI 涂层按钮将于 Batch 2 接入行囊页 |
 
 ### Batch 2：统一制作系统（25 个配方）
 

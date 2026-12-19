@@ -1,6 +1,6 @@
 import { BookOpen, Flame, Flower2, History, Shield, Skull, Sparkles, Sprout, Sword, Users } from 'lucide-react';
 import { computePhysicalDamagePreview, getEquippedWeapon, getSatietyMultiplier } from '../game/combat.ts';
-import { BLESSING_CURSE_CATALOG, STATUS_CONFIG } from '../game/config.ts';
+import { getModifierDefinition, STATUS_CONFIG } from '../game/config.ts';
 import { FLOWER_LANGUAGES_META } from '../game/data/flowers.ts';
 import { ITEMS_CATALOG } from '../game/data/items.ts';
 import { MAP_NODES } from '../game/data/map.ts';
@@ -179,15 +179,29 @@ export function CharacterTab({
           ) : (
             <ul className="flex flex-col gap-1.5 text-xs">
               {state.modifiers.map((mod) => {
-                const def = BLESSING_CURSE_CATALOG[mod.id];
+                const def = getModifierDefinition(mod.id);
+                if (!def) return null;
+                const unit = mod.durationUnit ?? 'exploration_action';
+                const unitLabel =
+                  unit === 'combat_round'
+                    ? lang === 'zh' ? '回合' : 'rd'
+                    : unit === 'combat_encounter'
+                      ? lang === 'zh' ? '场' : 'btl'
+                      : lang === 'zh' ? '次' : 'act';
+                const colorClass =
+                  mod.kind === 'blessing'
+                    ? 'text-[#285935]'
+                    : mod.kind === 'potion'
+                      ? 'text-[#2d5a7b]'
+                      : 'text-[#8f2424]';
                 return (
                   <li key={mod.id} className="rounded bg-[#efe4ca] px-2 py-1">
                     <div className="flex justify-between font-semibold">
-                      <span className={mod.kind === 'blessing' ? 'text-[#285935]' : 'text-[#8f2424]'}>
+                      <span className={colorClass}>
                         {lang === 'zh' ? def.nameZh : def.nameEn}
                       </span>
                       <span className="font-ledger text-[10px]">
-                        {mod.remainingActions} {lang === 'zh' ? '次' : 'act'}
+                        {mod.remainingActions} {unitLabel}
                       </span>
                     </div>
                     <p className="text-[11px] text-[#4f3d2e]">{lang === 'zh' ? def.descZh : def.descEn}</p>
