@@ -1,7 +1,7 @@
 import { RESOURCE_CONFIG, WILDS_CALL_CONFIG } from '../config.ts';
 import { actionStaminaError, canAct } from '../actionRules.ts';
 import { ITEMS_CATALOG } from '../data/items.ts';
-import { NPCS_CATALOG, RACE_LABELS } from '../data/npcs.ts';
+import { isUniqueNpcSlain, NPCS_CATALOG, RACE_LABELS } from '../data/npcs.ts';
 import { SPELLS_CATALOG } from '../data/spells.ts';
 import {
   alreadyResolved,
@@ -129,15 +129,7 @@ export function isLegacyEventEligible(
   if (ev.maxWildsCall !== undefined && state.wildsCall > ev.maxWildsCall) return false;
   if (ev.minSanity !== undefined && state.sanity < ev.minSanity) return false;
   if (ev.maxSanity !== undefined && state.sanity > ev.maxSanity) return false;
-  if (ev.npcId) {
-    const npcDef = NPCS_CATALOG[ev.npcId];
-    if (
-      npcDef?.isUnique &&
-      (world.slainUniqueNpcIds.includes(ev.npcId) || state.slainNpcIdsThisRun.includes(ev.npcId))
-    ) {
-      return false;
-    }
-  }
+  if (ev.npcId && isUniqueNpcSlain(ev.npcId, state, world)) return false;
   if (ev.condition && !ev.condition(state, world)) return false;
 
   const tagMatch = node ? ev.poolTags.some((tag) => node.eventPoolTags.includes(tag)) : true;
@@ -238,15 +230,7 @@ export function isDeclarativeEventEligible(
   if (isEventClosedForTrigger(state, world, ev, node?.id ?? state.currentNodeId)) return false;
   if (isEventOnCooldown(state, ev)) return false;
 
-  if (ev.npcId) {
-    const npcDef = NPCS_CATALOG[ev.npcId];
-    if (
-      npcDef?.isUnique &&
-      (world.slainUniqueNpcIds.includes(ev.npcId) || state.slainNpcIdsThisRun.includes(ev.npcId))
-    ) {
-      return false;
-    }
-  }
+  if (ev.npcId && isUniqueNpcSlain(ev.npcId, state, world)) return false;
 
   const trig = ev.trigger;
   const currentNodeId = node?.id ?? state.currentNodeId;
@@ -362,6 +346,8 @@ export function evaluateChoiceAvailability(
   if (!canAct(state)) return { visible: false };
   const cond = choice.condition;
   const activeEvent = GAME_EVENTS_MAP[state.currentEventId];
+  const merchant = choice.effect?.openTradeNpcId;
+  if (merchant && isUniqueNpcSlain(merchant, state, world)) return { visible: false };
 
   // Fail-Closed：未接入法术、未核实机制及待平衡特性绝不向玩家展示，且后端严格拦截
   const pendingTag = choice.pendingFeatureTag ?? cond?.pendingFeatureTag ?? activeEvent?.pendingFeatureTag;

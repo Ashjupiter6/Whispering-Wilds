@@ -1033,11 +1033,12 @@ export default function App() {
                   <TradePanel
                     lang={lang}
                     state={state}
+                    world={world}
                     onBuy={(itemId: ItemId) => {
                       if (!freezeActions) applyEngineResult(buyFromTradeSessionWithWorld(state, world, itemId));
                     }}
                     onSell={(instanceId: string) => {
-                      if (!freezeActions) commitCharacterChange(sellItemToTradeSession(state, instanceId));
+                      if (!freezeActions) commitCharacterChange(sellItemToTradeSession(state, instanceId, world));
                     }}
                     onClose={() => {
                       if (!freezeActions) commitCharacterChange(closeTradeSession(state));

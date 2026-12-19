@@ -104,7 +104,8 @@ flowchart TD
 - **法术**使用 `combatSpellAvailability` 和 `executeCombatSpell`。校验已学、场景、法力和理智门槛，按目录执行独立伤害、治疗或冻结。该回合不追加普攻。事件里的 `requiredSpellsAny` 检查掌握及特殊理智限制，事件费用按选项结算，不享受战斗首施免蓝。
 - **敌方阶段**先处理敌人中毒，再处理凝霜、玩家流血与反击。敌人被毒杀可正常结算胜利。玩家致死则中断。胜利经 `finalizeCombatVictory` 发放战利品、登记击杀，回到引擎执行 Tick 和选事件。
 - **撤退和续战**使用 `computeRetreatPreview`、`attemptCombatRetreat` 和 `checkCombatContinuation`。战斗中只计真实可执行的战斗、准备与恢复手段。读档或行囊变动后重新检查，避免重放上一回合。
-- **交易**由 `buildNpcTradeSession` 按阵营、关系、敌意与世界状态生成报价和库存。`buyFromTradeSessionWithWorld` 核销首件折扣并保留已减库存，出售按实例操作。`TradePanel` 关闭后回到当前剧情。交易中切图的边界见[审计](PROJECT_STATUS.md)。
+- **交易**由 `buildNpcTradeSession` 按阵营、关系、敌意与世界状态生成报价和库存。`buyFromTradeSessionWithWorld` 核销首件折扣并保留已减库存，出售按实例操作。`TradePanel` 关闭后回到当前剧情。切图、退市或击杀交易中的唯一 NPC 时关闭会话。事件选择、开店、买卖和读档都复核唯一 NPC 的死亡记录。正式出售及脱困预判向 `sellItemToTradeSession` 传入当前世界，省略世界的兼容调用只能核对本局记录。
+- **单件卖价**由 [getItemSellPrice](../src/game/data/items.ts) 统一计算，面板和引擎共用。基础价乘 55%，再按实例剩余耐久或充能比例折算，最后向下取整，最低 1 金币。武器折算比例至少为 20%，避免损坏时反而涨价。堆叠物和不含消耗属性的物品沿用原单价。
 
 ### V0.3.2 Batch 2.1 战斗边界
 

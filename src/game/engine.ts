@@ -44,6 +44,7 @@ import {
   FIELD_CRAFT_RECIPES,
   FOOD_EFFECTS,
   getFieldCraftIngredients,
+  getItemSellPrice,
   ITEMS_CATALOG,
   type FieldCraftRecipe,
   type FoodEffectDefinition,
@@ -54,6 +55,7 @@ export { buildOutcomeDeltaBadges } from './outcomeBadges.ts';
 import {
   NPCS_CATALOG,
   buildNpcTradeSession,
+  isUniqueNpcSlain,
   tradeBelongsToRun,
   resolveNpcDisplayName,
 } from './data/npcs.ts';
@@ -613,7 +615,7 @@ function canBuyRecovery(state: GameState, world?: WorldHistory): boolean {
       if (buyer.gold >= offer.price) break;
       let remaining = item.quantity;
       while (buyer.gold < offer.price && remaining-- > 0) {
-        const sold = sellItemToTradeSession(buyer, item.instanceId);
+        const sold = sellItemToTradeSession(buyer, item.instanceId, world);
         if (sold === buyer) break;
         buyer = sold;
       }
@@ -737,6 +739,10 @@ export function recordWorldKill(
       ? nextState.slainNpcIdsThisRun
       : [...nextState.slainNpcIdsThisRun, params.npcId];
     nextState = { ...nextState, slainNpcIdsThisRun: nextSlainThisRun };
+
+    if (nextState.trade?.npcId === params.npcId && isUniqueNpcSlain(params.npcId, nextState, world)) {
+      nextState = closeTradeSession(nextState);
+    }
 
     // 如果杀害当前同行者，自动解散
     if (nextState.companion?.npcId === params.npcId) {
@@ -1639,13 +1645,9 @@ export function discardInventoryItem(state: GameState, instanceId: string): Game
   if (!canAct(state)) return state;
   const target = state.inventory.find((it) => it.instanceId === instanceId);
   if (!target) return state;
-  const nextInv = state.inventory
-    .map((it) =>
-      it.instanceId === instanceId && it.quantity > 1
-        ? { ...it, quantity: it.quantity - 1 }
-        : it
-    )
-    .filter((it) => !(it.instanceId === instanceId && it.quantity <= 1));
+  const nextInv = target.quantity > 1
+    ? state.inventory.map(it => it === target ? { ...it, quantity: it.quantity - 1 } : it)
+    : state.inventory.filter(it => it !== target);
 
   return {
     ...state,
@@ -2654,12 +2656,13 @@ export function buyFromTradeSessionWithWorld(
   return nextWorld ? { state: next, world: nextWorld } : { state: next };
 }
 
-export function sellItemToTradeSession(state: GameState, instanceId: string): GameState {
-  if (!canAct(state) || !state.trade || state.trade.refusedReason || !tradeBelongsToRun(state)) return state;
-  const target = state.inventory.find((it) => it.instanceId === instanceId && it.quantity > 0);
+export function sellItemToTradeSession(state: GameState, instanceId: string, world?: WorldHistory): GameState {
+  if (!canAct(state) || !state.trade || state.trade.refusedReason || !tradeBelongsToRun(state, world)) return state;
+  const target = state.inventory.find(it => it.instanceId === instanceId);
   if (!target) return state;
+  const sellPrice = getItemSellPrice(target);
+  if (!sellPrice) return state;
   const def = ITEMS_CATALOG[target.itemId];
-  const sellPrice = Math.max(1, Math.floor(def.basePrice * 0.55));
   let next = discardInventoryItem(state, instanceId);
   next = {
     ...next,
@@ -2722,6 +2725,8 @@ export function resolveEventChoice(
   }
 
   const res: EventResolution = resolveChoiceEffect(event, choice, next, world, rng);
+  // 动态选项也必须在扣费和写入事件凭据前复核交易对象。
+  if (res.openTradeNpcId && isUniqueNpcSlain(res.openTradeNpcId, next, world)) return { state, world };
   const costErr = validateResolutionCosts(next, res);
   if (costErr) {
     return { state, world, error: costErr };

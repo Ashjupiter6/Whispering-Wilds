@@ -1,4 +1,5 @@
-import type { FoodId, ItemDefinition, ItemId, LocalizedText } from '../types.ts';
+import { STATUS_CONFIG, TRADE_CONFIG } from '../config.ts';
+import type { FoodId, InventoryItem, ItemDefinition, ItemId, LocalizedText } from '../types.ts';
 
 /**
  * 统一食物效果结构（禁止在事件代码中重复硬编码）
@@ -733,6 +734,31 @@ export const ITEMS_CATALOG: Record<ItemId, ItemDefinition> = {
     grantsSpell: 'abyssal_gaze',
   },
 };
+
+function remainingFraction(current: number | undefined, maximum: number): number {
+  if (current === undefined || !Number.isFinite(current) || !Number.isFinite(maximum) || maximum <= 0) return 0;
+  return Math.max(0, Math.min(1, current / maximum));
+}
+
+/** 单件卖价。先按实例折算，最后只向下取整一次。0 表示不可出售。 */
+export function getItemSellPrice(item: InventoryItem): number {
+  if (!Object.hasOwn(ITEMS_CATALOG, item.itemId) || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) return 0;
+  const def = ITEMS_CATALOG[item.itemId];
+  let factor = 1;
+  if (!def.stackable) {
+    const maxDurability = item.maxDurability ?? def.maxDurability;
+    if (maxDurability !== undefined) {
+      factor = remainingFraction(item.durability, maxDurability);
+      // 临近损坏时也保留残值，避免最后一点耐久耗尽反而涨价。
+      if (def.category === 'weapon') factor = Math.max(TRADE_CONFIG.weaponSalvageFloor, factor);
+    }
+    const maxCharges = item.maxCharges ?? (item.itemId === 'sugarcane' ? STATUS_CONFIG.sugarcaneMaxUses : undefined);
+    if (maxCharges !== undefined) {
+      factor = Math.min(factor, remainingFraction(item.charges, maxCharges));
+    }
+  }
+  return Math.max(1, Math.floor(def.basePrice * TRADE_CONFIG.sellPriceFactor * factor));
+}
 
 export interface CookingRecipe {
   id: string;

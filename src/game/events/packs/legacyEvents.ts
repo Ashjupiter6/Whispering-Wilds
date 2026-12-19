@@ -597,10 +597,10 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
         label: { zh: '向林购买草药与药品', en: 'Trade for medical supplies with Lin' },
         hint: { zh: '不额外消耗体力 · 打开交易界面', en: 'Open Trade interface' },
         staminaCost: 0,
-        resolve: () => ({
+        effect: {
           narrative: { zh: '林打开随身药箱，向你展示今日还能出让的药剂。', en: 'Lin opens her medicine chest for trade.' },
           openTradeNpcId: 'lin',
-        }),
+        },
       },
       {
         id: 'attack_lin',
@@ -657,10 +657,10 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
         id: 'trade_kael',
         label: { zh: '看看凯德手头的猎具与磨刀石', en: 'Inspect Kael’s hunting gear for trade' },
         staminaCost: 0,
-        resolve: () => ({
+        effect: {
           narrative: { zh: '凯德摊开一块油布，上面摆着猎矛与磨刀石。', en: 'Kael spreads his weapons and whetstones on oiled cloth.' },
           openTradeNpcId: 'kael',
-        }),
+        },
       },
       {
         id: 'attack_kael',
@@ -701,10 +701,10 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
         label: { zh: '打开马罗的行商货箱（购买与出售）', en: 'Open Marrow’s caravan shop (Buy & Sell)' },
         hint: { zh: '货物与价格受阵营声誉和荒野呼唤影响', en: 'Stock & prices scale with Reputation & Wilds Call' },
         staminaCost: 0,
-        resolve: () => ({
+        effect: {
           narrative: { zh: '马罗拨亮油灯，掀开沉重的铁箍货箱盖。', en: 'Marrow lifts the iron-bound lid of his caravan chest.' },
           openTradeNpcId: 'marrow',
-        }),
+        },
       },
       {
         id: 'extort_marrow',
@@ -767,10 +767,10 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
         id: 'trade_nyx',
         label: { zh: '与尼克斯交易禁忌法卷与奇花', en: 'Trade with Nyx for forbidden tomes & blooms' },
         staminaCost: 0,
-        resolve: () => ({
+        effect: {
           narrative: { zh: '尼克斯摊开漆黑的袖袍，显出数件散发寒气的秘宝。', en: 'Nyx unfurls dark robes lined with forbidden relics.' },
           openTradeNpcId: 'nyx',
-        }),
+        },
       },
       {
         id: 'attack_nyx',

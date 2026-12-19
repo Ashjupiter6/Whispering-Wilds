@@ -1,20 +1,24 @@
 import { ShoppingBag, Coins, X, AlertOctagon } from 'lucide-react';
-import { ITEMS_CATALOG } from '../game/data/items.ts';
-import { FACTION_LABELS, RACE_LABELS } from '../game/data/npcs.ts';
-import type { GameState, ItemId, Language } from '../game/types.ts';
+import { getItemSellPrice, ITEMS_CATALOG } from '../game/data/items.ts';
+import { FACTION_LABELS, RACE_LABELS, tradeBelongsToRun } from '../game/data/npcs.ts';
+import type { GameState, ItemId, Language, WorldHistory } from '../game/types.ts';
 
 interface TradePanelProps {
   lang: Language;
   state: GameState;
+  world: WorldHistory;
   onBuy: (itemId: ItemId) => void;
   onSell: (instanceId: string) => void;
   onClose: () => void;
 }
 
-export function TradePanel({ lang, state, onBuy, onSell, onClose }: TradePanelProps) {
+export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: TradePanelProps) {
   const trade = state.trade;
   if (!trade) return null;
 
+  const refusal = trade.refusedReason ?? (!tradeBelongsToRun(state, world)
+    ? { zh: '交易已失效，请关闭交易面板。', en: 'Trade is no longer available. Close this panel.' }
+    : undefined);
   const npcRel = state.npcRelations[trade.npcId] ?? 0;
   const facRep = state.factionReputations[trade.faction] ?? 0;
 
@@ -47,10 +51,10 @@ export function TradePanel({ lang, state, onBuy, onSell, onClose }: TradePanelPr
         </div>
       </div>
 
-      {trade.refusedReason ? (
+      {refusal ? (
         <div className="flex items-start gap-2 rounded-[4px] border border-[#8f2424]/40 bg-[#8f2424]/10 p-3 text-xs text-[#7d1b1b]">
           <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{trade.refusedReason[lang]}</span>
+          <span>{refusal[lang]}</span>
         </div>
       ) : (
         <>
@@ -143,21 +147,34 @@ export function TradePanel({ lang, state, onBuy, onSell, onClose }: TradePanelPr
           {state.inventory.length > 0 && (
             <div className="border-t border-[#241911]/12 pt-2.5">
               <div className="mb-1.5 font-ledger text-[11px] font-semibold text-[#65503e]">
-                {lang === 'zh' ? '出售随身物品 / 武器：' : 'Sell Carried Items / Weapons:'}
+                {lang === 'zh' ? '出售随身物品和武器（单件卖价）' : 'Sell Items and Weapons (Price per Item)'}
               </div>
               <div className="flex max-h-40 flex-col gap-1 overflow-y-auto">
                 {state.inventory.map((it) => {
+                  const sellPrice = getItemSellPrice(it);
+                  if (!sellPrice) return null;
                   const def = ITEMS_CATALOG[it.itemId];
-                  const sellPrice = Math.max(1, Math.floor(def.basePrice * 0.55));
+                  const maxDurability = it.maxDurability ?? def.maxDurability;
                   return (
                     <div
                       key={it.instanceId}
                       className="flex items-center justify-between gap-2 rounded-[3px] border border-[#241911]/12 bg-[#f4ead2] px-2.5 py-1.5 text-xs"
                     >
-                      <span className="truncate font-medium text-[#241911]">
-                        {def.name[lang]}
-                        {it.quantity > 1 ? ` ×${it.quantity}` : ''}
-                      </span>
+                      <div className="min-w-0 font-medium text-[#241911]">
+                        <div className="truncate">
+                          {def.name[lang]}{it.quantity > 1 ? ` ×${it.quantity}` : ''}
+                        </div>
+                        {!def.stackable && maxDurability !== undefined && (
+                          <div className="text-[11px] text-[#65503e]">
+                            {lang === 'zh' ? '耐久' : 'Durability'} {it.durability ?? 0}/{maxDurability}
+                          </div>
+                        )}
+                        {!def.stackable && it.maxCharges !== undefined && (
+                          <div className="text-[11px] text-[#65503e]">
+                            {lang === 'zh' ? '剩余次数' : 'Charges'} {it.charges ?? 0}/{it.maxCharges}
+                          </div>
+                        )}
+                      </div>
                       <button
                         type="button"
                         onClick={() => onSell(it.instanceId)}

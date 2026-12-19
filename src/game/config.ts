@@ -277,6 +277,11 @@ export const BLESSING_CURSE_PARAMS = {
   mindRotSanityLoss: 3,
 } as const;
 
+export const TRADE_CONFIG = {
+  sellPriceFactor: 0.55,
+  weaponSalvageFloor: 0.20,
+} as const;
+
 /**
  * 阵营与声誉配置
  */

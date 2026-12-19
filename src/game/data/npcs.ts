@@ -496,6 +496,12 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
   },
 };
 
+/** 唯一 NPC 的本局击杀和世界永久死亡均有效。普通行商可以由新个体接替。 */
+export function isUniqueNpcSlain(npcId: string, state: GameState, world?: WorldHistory): boolean {
+  return NPCS_CATALOG[npcId]?.isUnique === true &&
+    (state.slainNpcIdsThisRun?.includes(npcId) === true || world?.slainUniqueNpcIds.includes(npcId) === true);
+}
+
 /**
  * 动态生成 NPC 交易会话：商品池与价格随 NPC 身份、种族、阵营声誉、杀戮气息与荒野呼唤变化
  */
@@ -518,7 +524,12 @@ export function buildNpcTradeSession(
   const hasKillingAura = state.killingAuraRaces.includes(npc.race);
 
   let refusedReason: LocalizedText | undefined;
-  if (hasKillingAura) {
+  if (isUniqueNpcSlain(npcId, state, world)) {
+    refusedReason = {
+      zh: `${displayName.zh}已死亡，无法交易。`,
+      en: `${displayName.en} is dead. Trade is unavailable.`,
+    };
+  } else if (hasKillingAura) {
     refusedReason = {
       zh: `你身上带着针对${RACE_LABELS[npc.race].zh}的杀戮气息，${displayName.zh}冷冷收起货箱拒绝与你交易！`,
       en: `Sensing killing aura against ${RACE_LABELS[npc.race].en}, ${displayName.en} refuses to trade!`,
@@ -617,5 +628,5 @@ export function tradeBelongsToRun(state: GameState, world?: WorldHistory): boole
     Object.hasOwn(NPCS_CATALOG, trade.npcId) && Array.isArray(trade.offers) &&
     trade.offers.every(offer => offer && Object.hasOwn(ITEMS_CATALOG, offer.itemId) &&
       Number.isSafeInteger(offer.price) && offer.price > 0 && Number.isSafeInteger(offer.stock) && offer.stock >= 0) &&
-    (!world || (world.generation === state.generation && !world.slainUniqueNpcIds.includes(trade.npcId)));
+    (!world || world.generation === state.generation) && !isUniqueNpcSlain(trade.npcId, state, world);
 }
