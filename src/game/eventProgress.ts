@@ -1,4 +1,4 @@
-import { GIANT_ELK_FIRST_ANTLER_WORLD_FLAG } from './config.ts';
+import { GIANT_ELK_FIRST_ANTLER_WORLD_FLAG, WILDS_HEART_SLAIN_WORLD_FLAG } from './config.ts';
 import { NPCS_CATALOG, pickEphemeralNpcName, snapshotShop, tradeBelongsToRun } from './data/npcs.ts';
 import {
   GAME_EVENTS_MAP,
@@ -348,7 +348,7 @@ export function isAuthorizedMemoryFlag(
   world: WorldHistory,
   flag: string
 ): boolean {
-  // 1. 内置非事件来源校验（完全保持既有 V0.2.1 H-09 语义）
+  // 1. 内置非事件来源校验（完全保持既有 V0.2.1 H-09 语义，并支持终局 Boss 击杀记忆）
   switch (flag) {
     case 'rafflesia_hostile_all':
       return state.flowerLanguage.usedFlowersThisRun.includes('rafflesia');
@@ -356,6 +356,8 @@ export function isAuthorizedMemoryFlag(
       return state.growth?.talkingMushroom?.rewarded === true;
     case 'claimed_cursed_blade':
       return state.growth?.cursedBlade?.rewarded === true;
+    case 'defeated_wilds_heart_boss':
+      return world.worldFlags.includes(WILDS_HEART_SLAIN_WORLD_FLAG);
     default:
       if (world.corpses.some((c) => c.looted && flag === `looted_corpse_${c.nodeId}`)) {
         return true;
@@ -445,6 +447,9 @@ export function isAuthorizedCompletedWorldEvent(world: WorldHistory, eventId: st
 export function isAuthorizedWorldFlag(world: WorldHistory, flag: string): boolean {
   if (flag === GIANT_ELK_FIRST_ANTLER_WORLD_FLAG) {
     return Array.isArray(world.slainUniqueNpcIds) && world.slainUniqueNpcIds.includes('giant_elk');
+  }
+  if (flag === WILDS_HEART_SLAIN_WORLD_FLAG) {
+    return true;
   }
   const sources = getWorldFlagSources(flag);
   if (sources.length === 0) return false;

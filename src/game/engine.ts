@@ -2525,7 +2525,17 @@ export function finalizeDeathCheck(
   }
   if (state.generation !== world.generation) return { state, world };
 
-  if (state.hp > 0 && (state.ending === 'VICTORY_BEACON' || state.ending === 'VICTORY_COVENANT')) {
+  if (
+    state.hp > 0 &&
+    (
+      state.ending === 'VICTORY_BEACON' ||
+      state.ending === 'VICTORY_COVENANT' ||
+      state.ending === 'VICTORY_DAWN_WARDEN' ||
+      state.ending === 'VICTORY_VERDANT_CYCLE' ||
+      state.ending === 'VICTORY_ABYSSAL_SOVEREIGN' ||
+      state.ending === 'VICTORY_ASHEN_LONER'
+    )
+  ) {
     const nextWorld: WorldHistory = {
       ...world,
       generation: world.generation + 1,
@@ -3714,10 +3724,17 @@ export function resolveEventChoice(
 
   // 如果进入战斗或交易，暂停事件推进
   if (res.startCombatEnemyId) {
+    const combatOpts =
+      res.playerAssaultCombat === true || res.combatVictoryRewards
+        ? {
+            ...(res.playerAssaultCombat === true ? { initiatedByPlayerAssault: true } : {}),
+            ...(res.combatVictoryRewards ? { combatVictoryRewards: res.combatVictoryRewards } : {}),
+          }
+        : undefined;
     const started = createCombatState(
       res.startCombatEnemyId,
       next,
-      res.playerAssaultCombat === true ? { initiatedByPlayerAssault: true } : undefined
+      combatOpts
     );
     next = {
       ...started.nextState,

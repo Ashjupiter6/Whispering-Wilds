@@ -863,9 +863,8 @@ export const V030_CROSS_RUN_EVENTS: GameEvent[] = [
       en: 'A ring of white stones sits atop a northern overlook facing the faint silhouette of the Watchtower where past runs sought their end.',
     },
     renderDescription: (_state, world) => {
-      const victoryRun = [...world.pastRuns]
-        .reverse()
-        .find((r) => r.ending === 'VICTORY_BEACON' || r.ending === 'VICTORY_COVENANT');
+      const isVic = (e?: string | null) => Boolean(e && e.startsWith('VICTORY_'));
+      const victoryRun = [...world.pastRuns].reverse().find((r) => isVic(r.ending));
       if (victoryRun?.ending === 'VICTORY_BEACON') {
         return {
           zh: `风雪尽头隐约可见烟痕记忆——第 ${victoryRun.generation} 代「${victoryRun.originName.zh}」曾真正点燃守望塔烽火生还！这份信念让远望平石也透出微温。`,
@@ -876,6 +875,12 @@ export const V030_CROSS_RUN_EVENTS: GameEvent[] = [
         return {
           zh: `塔底深处的幽蓝脉动仍在呼吸——第 ${victoryRun.generation} 代「${victoryRun.originName.zh}」曾与荒野立下永夜契约，如今整片北风似乎都记着他的真名。`,
           en: `Deep beneath the distant tower pulses the memory of Generation ${victoryRun.generation} (${victoryRun.originName.en})’s Covenant with the Wilds.`,
+        };
+      }
+      if (victoryRun) {
+        return {
+          zh: `北风尽头仍回荡着震碎荒野核心的余波——第 ${victoryRun.generation} 代「${victoryRun.originName.zh}」曾亲手斩破荒野之心并改写这片荒野的命途！`,
+          en: `Echoes of a shattered core linger on the wind—Generation ${victoryRun.generation} (${victoryRun.originName.en}) overcame the Heart of the Wilds!`,
         };
       }
       return {
@@ -899,9 +904,7 @@ export const V030_CROSS_RUN_EVENTS: GameEvent[] = [
         label: { zh: '借先驱者的行迹鼓舞心志，仰望守望塔方向', en: 'Draw courage from the distant Watchtower silhouette' },
         hint: { zh: '若有胜利前代则获得 +15 理智与【轻盈祝福】；否则 +8 理智与 +6 体力', en: 'Bigger boost if a past run achieved Victory' },
         resolve: (_state, world) => {
-          const hasVictory = world?.pastRuns.some(
-            (r) => r.ending === 'VICTORY_BEACON' || r.ending === 'VICTORY_COVENANT'
-          );
+          const hasVictory = world?.pastRuns.some((r) => Boolean(r.ending && r.ending.startsWith('VICTORY_')));
           if (hasVictory) {
             return {
               narrative: {

@@ -9,18 +9,21 @@ import {
   SATIETY_MULTIPLIERS,
   STATUS_CONFIG,
   WILDS_CALL_CONFIG,
+  WILDS_HEART_SLAIN_WORLD_FLAG,
 } from './config.ts';
 import {
   actionStaminaError, canAct, computeEffectiveStaminaCost, isSoloShadowMeld, takeDamage,
 } from './actionRules.ts';
 import { ITEMS_CATALOG } from './data/items.ts';
 import { normalizeUnitRoll, pickFromPool } from './events/resolver.ts';
+import { applyCaravanRelationAction, applyRavenRelationAction } from './events/worldRelations.ts';
 import { ENEMIES_CATALOG, isUniqueNpcSlain, RACE_LABELS } from './data/npcs.ts';
 import { SPELLS_CATALOG, type SpellDefinition } from './data/spells.ts';
 import type {
   CombatState,
   EnemyDefinition,
   EnemyTier,
+  FactionId,
   GameState,
   InventoryItem,
   ItemId,
@@ -91,6 +94,11 @@ export function hasActiveToxicSpore(state: GameState): boolean {
   );
 }
 
+/** 逝者之书被动护佑：削弱敌方反击理智侵蚀并减免暗裔/怨灵首领反击伤害 */
+function hasObituarySlip(state: GameState): boolean {
+  return state.inventory.some((item) => item.itemId === 'obituary_slip' && item.quantity > 0);
+}
+
 export interface AttackDamagePreview {
   canAttack: boolean;
   disabledReason?: LocalizedText;
@@ -108,11 +116,13 @@ export interface AttackDamagePreview {
   weaponDurabilityCost: number;
   skeletonGuardReduction: number;
   bypassesSkeletonGuard: boolean;
-  /** V0.4.0 Phase 2 Batch 2 武器特效平加伤害（骇人骨棒首击/手术刀满血/泣血残血/暗仪刺刀低理智） */
+  /** V0.4.0 武器特效平加伤害（含 Phase 2 Batch 2 与终局武器特效） */
   weaponSpecialBonus: number;
   weaponSpecialLabel?: LocalizedText;
   /** V0.4.0 Phase 2 Batch 2 西瓜虫偶数回合缩壳普攻减半向上取整 */
   pillbugShellHalved: boolean;
+  /** V0.4.0 渡鸦化羽闪避：本次普攻伤害减半向上取整 */
+  ravenDodgeHalved: boolean;
   finalDamage: number;
   sugarcaneExtraDamage: number;
   isArmed: boolean;
@@ -173,7 +183,7 @@ export function computePhysicalDamagePreview(state: GameState): AttackDamagePrev
     }
   }
 
-  // Batch 2 武器特效加成（按实例首击或条件触发，预览与结算同源）
+  // Batch 2 & 终局武器特效加成（按实例首击/连击或条件触发，预览与结算同源）
   let weaponSpecialBonus = 0;
   let weaponSpecialLabel: LocalizedText | undefined;
   if (weapon && state.combat) {
@@ -192,6 +202,21 @@ export function computePhysicalDamagePreview(state: GameState): AttackDamagePrev
     ) {
       weaponSpecialBonus = COMBAT_CONFIG.darkRitualBayonetLowSanityBonus;
       weaponSpecialLabel = { zh: '暗仪刺刀低理智+3', en: 'Dark Bayonet +3' };
+    } else if (weapon.itemId === 'ebony_club' && (prevHits + 1) % 2 === 0) {
+      weaponSpecialBonus = COMBAT_CONFIG.ebonyClubCrushBonus;
+      weaponSpecialLabel = { zh: '乌木棒震击+4', en: 'Ebony Crush +4' };
+    } else if (weapon.itemId === 'antler_warblade' && prevHits === 0) {
+      weaponSpecialBonus = COMBAT_CONFIG.antlerWarbladeFirstHitBonus;
+      weaponSpecialLabel = { zh: '鹿角战刃首击+6', en: 'Antler Warblade 1st Hit +6' };
+    } else if (
+      weapon.itemId === 'soul_scourge' &&
+      state.sanity < COMBAT_CONFIG.soulScourgeLowSanityThreshold
+    ) {
+      weaponSpecialBonus = COMBAT_CONFIG.soulScourgeLowSanityBonus;
+      weaponSpecialLabel = { zh: '魂鞭低理智+5', en: 'Soul Scourge +5' };
+    } else if (weapon.itemId === 'mantis_twin_blades' && (prevHits + 1) % 2 === 0) {
+      weaponSpecialBonus = COMBAT_CONFIG.mantisTwinBladesFollowupBonus;
+      weaponSpecialLabel = { zh: '镰臂双刃连斩+6', en: 'Mantis Twin Flurry +6' };
     }
   }
 
@@ -220,6 +245,13 @@ export function computePhysicalDamagePreview(state: GameState): AttackDamagePrev
     pillbugShellHalved = true;
   }
 
+  // 渡鸦化羽闪避：下一次普攻伤害减半向上取整（法术不受影响）
+  let ravenDodgeHalved = false;
+  if (state.combat?.enemyId === 'boss_raven' && state.combat.ravenDodgeNextPhysical) {
+    finalDamage = Math.max(1, Math.ceil(finalDamage / 2));
+    ravenDodgeHalved = true;
+  }
+
   let sugarcaneExtraDamage = hasActiveSugarcaneBonus(state)
     ? Math.max(
         1,
@@ -230,7 +262,7 @@ export function computePhysicalDamagePreview(state: GameState): AttackDamagePrev
         )
       )
     : 0;
-  if (pillbugShellHalved && sugarcaneExtraDamage > 0) {
+  if ((pillbugShellHalved || ravenDodgeHalved) && sugarcaneExtraDamage > 0) {
     sugarcaneExtraDamage = Math.max(1, Math.ceil(sugarcaneExtraDamage / 2));
   }
 
@@ -254,6 +286,7 @@ export function computePhysicalDamagePreview(state: GameState): AttackDamagePrev
     weaponSpecialBonus,
     weaponSpecialLabel,
     pillbugShellHalved,
+    ravenDodgeHalved,
     finalDamage,
     sugarcaneExtraDamage,
     isArmed,
@@ -357,7 +390,10 @@ export function computeRetreatPreview(state: GameState) {
 export function createCombatState(
   enemyId: string,
   state: GameState,
-  options?: { initiatedByPlayerAssault?: boolean }
+  options?: {
+    initiatedByPlayerAssault?: boolean;
+    combatVictoryRewards?: CombatState['combatVictoryRewards'];
+  }
 ): {
   nextState: GameState;
   combat: CombatState;
@@ -437,6 +473,41 @@ export function createCombatState(
       zh: `【敌方特技预告】${enemy.name.zh}寒潮缠身：每第 3 次反击将额外抽干 ${COMBAT_CONFIG.snowKingEvery3rdStaminaLoss} 点体力！`,
       en: `[Enemy Telegraph] ${enemy.name.en} radiates glacial chill: every 3rd counter drains an extra ${COMBAT_CONFIG.snowKingEvery3rdStaminaLoss} Stamina!`,
     });
+  } else if (enemy.id === 'mantis_god') {
+    logs.push({
+      zh: `【敌方特技预告】${enemy.name.zh}双镰交叉蓄势：每第 2 次反击将撕裂伤口施加「流血」（可用乏力/屏障/影子或霜冻压制）！`,
+      en: `[Enemy Telegraph] ${enemy.name.en} crosses twin scythes: every 2nd counter inflicts [Bleeding] (counter with Weaken/Barrier/Shadow/Freeze)!`,
+    });
+  } else if (enemy.id === 'omniscience_skull') {
+    logs.push({
+      zh: `【敌方特技预告】${enemy.name.zh}低声诵念：每次反击侵蚀 ${COMBAT_CONFIG.omniscienceSkullSanityDrain} 理智；若你理智 < ${COMBAT_CONFIG.omniscienceSkullSafeSanityThreshold}，触发「裂魂」攻击 +${COMBAT_CONFIG.omniscienceSkullSoulShearBonus}！`,
+      en: `[Enemy Telegraph] ${enemy.name.en} chants: every counter drains -${COMBAT_CONFIG.omniscienceSkullSanityDrain} Sanity; if your Sanity < ${COMBAT_CONFIG.omniscienceSkullSafeSanityThreshold}, Soul Shear adds +${COMBAT_CONFIG.omniscienceSkullSoulShearBonus} ATK!`,
+    });
+  } else if (enemy.id === 'boss_raven') {
+    logs.push({
+      zh: `【敌方特技预告】${enemy.name.zh}（暗裔无视常规防御）：奇数反击掠夺 ${COMBAT_CONFIG.ravenOddCounterSatietyLoss} 饱食与 ${COMBAT_CONFIG.ravenOddCounterSanityLoss} 理智，偶数反击化羽闪避令你下次普攻伤害减半（法术不受影响）！`,
+      en: `[Enemy Telegraph] ${enemy.name.en} (Darkkin defense pierce): odd counters drain -${COMBAT_CONFIG.ravenOddCounterSatietyLoss} Satiety & -${COMBAT_CONFIG.ravenOddCounterSanityLoss} Sanity; even counters halve your next physical strike (spells bypass)!`,
+    });
+  } else if (enemy.id === 'boss_treant') {
+    logs.push({
+      zh: `【敌方特技预告】${enemy.name.zh}扎根再生：每次反击后若本回合未被火焰命中将再生 +${COMBAT_CONFIG.treantRegenPerCounter} 生命（用余烬箭/龙吟四海/余烬之刃可阻断）！`,
+      en: `[Enemy Telegraph] ${enemy.name.en} regenerates +${COMBAT_CONFIG.treantRegenPerCounter} HP after each counter unless hit by fire this round (Ember Bolt / Dragon Roar / Ember Blade blocks)!`,
+    });
+  } else if (enemy.id === 'boss_shadow_lord') {
+    logs.push({
+      zh: `【敌方特技预告】${enemy.name.zh}（暗裔无视常规防御）：每次反击侵蚀 ${COMBAT_CONFIG.shadowLordCounterSanityLoss} 理智；当你理智 < ${COMBAT_CONFIG.shadowLordLowSanityThreshold} 时攻击额外 +${COMBAT_CONFIG.shadowLordLowSanityAtkBonus}！`,
+      en: `[Enemy Telegraph] ${enemy.name.en} (Darkkin defense pierce): every counter drains -${COMBAT_CONFIG.shadowLordCounterSanityLoss} Sanity; gains +${COMBAT_CONFIG.shadowLordLowSanityAtkBonus} ATK while your Sanity < ${COMBAT_CONFIG.shadowLordLowSanityThreshold}!`,
+    });
+  } else if (enemy.id === 'boss_wilds_heart_form1') {
+    logs.push({
+      zh: `【敌方特技预告】${enemy.name.zh}（壳缚圣心）：每第 2 次反击释放低语潮汐，额外抽干 ${COMBAT_CONFIG.wildsHeartForm1StaminaDrain} 体力与 ${COMBAT_CONFIG.wildsHeartForm1SanityDrain} 理智；击破外壳后将苏醒为第二形态！`,
+      en: `[Enemy Telegraph] ${enemy.name.en} (Phase I): every 2nd counter unleashes Whisper Tide (-${COMBAT_CONFIG.wildsHeartForm1StaminaDrain} Stamina, -${COMBAT_CONFIG.wildsHeartForm1SanityDrain} Sanity); shattering its shell awakens Phase II!`,
+    });
+  } else if (enemy.id === 'boss_wilds_heart_form2') {
+    logs.push({
+      zh: `【敌方特技预告】${enemy.name.zh}（暗裔无视常规防御）：每次反击侵蚀 ${COMBAT_CONFIG.wildsHeartForm2SanityDrain} 理智，每第 2 次反击再生 +${COMBAT_CONFIG.wildsHeartForm2RegenPerCounter} 生命（火焰、「生命」圣刃或「龙吟四海」可阻断）！`,
+      en: `[Enemy Telegraph] ${enemy.name.en} (Phase II, Darkkin defense pierce): every counter drains -${COMBAT_CONFIG.wildsHeartForm2SanityDrain} Sanity and every 2nd counter heals +${COMBAT_CONFIG.wildsHeartForm2RegenPerCounter} HP unless seared by fire, [Life], or [Dragon Roar]!`,
+    });
   }
 
   if (immune) {
@@ -481,9 +552,12 @@ export function createCombatState(
     enemySpecialTriggered: false,
     enemyFirstPhysicalGuardUsed: false,
     enemyWeakenedCountersLeft: 0,
+    enemyWeakenedReduction: 0,
     empowerStrikesLeft: 0,
     barrierRemaining: 0,
     enemyBurnedThisRound: false,
+    ravenDodgeNextPhysical: false,
+    ...(options?.combatVictoryRewards ? { combatVictoryRewards: options.combatVictoryRewards } : {}),
     weaponHitCountsByInstanceId: {},
     monkeyStolenGold: 0,
     boarKingEnrageTriggered: false,
@@ -557,12 +631,63 @@ export function computeIncomingEnemyDamage(
     dmg *= BLESSING_CURSE_PARAMS.fragileDamageFactor;
   }
 
-  // 乏力法术削弱敌人发力而非玩家防御，始终生效（最低 1 伤）
+  // 乏力 / 龙吟四海削弱敌人发力而非玩家防御，始终生效（最低 1 伤）
   if ((combat.enemyWeakenedCountersLeft ?? 0) > 0) {
-    dmg -= COMBAT_CONFIG.weakenCounterReduction;
+    const reduction = combat.enemyWeakenedReduction && combat.enemyWeakenedReduction > 0
+      ? combat.enemyWeakenedReduction
+      : COMBAT_CONFIG.weakenCounterReduction;
+    dmg -= reduction;
+  }
+
+  // 逝者之书被动护佑：面对渡鸦 / 全知头骨 / 暗影领主时反击伤害额外 -1（最低 1 伤）
+  if (
+    hasObituarySlip(state) &&
+    (combat.enemyId === 'boss_raven' ||
+      combat.enemyId === 'omniscience_skull' ||
+      combat.enemyId === 'boss_shadow_lord')
+  ) {
+    dmg -= 1;
   }
 
   return Math.max(POTION_RULES.minIncomingDamage, Math.round(dmg));
+}
+
+/** 荒野之心一形态击破后原地切换为第二形态（不消耗额外行动、不反击，保留玩家增益与每战一次记录） */
+function transitionWildsHeartToPhase2(combat: CombatState, state: GameState): boolean {
+  if (combat.enemyId !== 'boss_wilds_heart_form1' || combat.enemyHp > 0) return false;
+  const form2 = ENEMIES_CATALOG.boss_wilds_heart_form2;
+  const callScale = 1 + state.wildsCall * WILDS_CALL_CONFIG.enemyScalePerPoint;
+  const scaledHp = Math.max(8, Math.round(form2.baseHp * callScale));
+  const scaledAtk = Math.max(2, Math.round(form2.baseAtk * callScale));
+  combat.enemyId = form2.id;
+  combat.enemyName = form2.name;
+  combat.enemyHp = scaledHp;
+  combat.enemyMaxHp = scaledHp;
+  combat.enemyAtk = scaledAtk;
+  combat.enemyRace = form2.race;
+  combat.enemyFaction = form2.faction;
+  combat.isBoss = true;
+  combat.escapeAllowed = false;
+  combat.enemyCounterCount = 0;
+  combat.enemySpecialTriggered = false;
+  combat.enemyFrozenTurns = 0;
+  combat.enemyPoisonTurns = 0;
+  combat.enemyBurnedThisRound = false;
+  combat.enemyWeakenedCountersLeft = 0;
+  combat.enemyWeakenedReduction = 0;
+  combat.enemySkipCounterThisRound = false;
+  combat.medicineUsedThisRound = false;
+  combat.bloodhoundHealTriggeredThisRound = false;
+  combat.round += 1;
+  combat.logs.push({
+    zh: `【阶段转换】圣心木壳轰然崩裂！原初真核【${form2.name.zh}】（生命 ${scaledHp} / 攻击 ${scaledAtk}）自裂隙深处苏醒！本回合喘息免受反击！`,
+    en: `[Phase Shift] The wooden shell shatters! [${form2.name.en}] (HP ${scaledHp} / ATK ${scaledAtk}) awakens from the core—no counterattack on the transition turn!`,
+  });
+  combat.logs.push({
+    zh: `【敌方特技预告】${form2.name.zh}（暗裔无视常规防御）：每次反击侵蚀 ${COMBAT_CONFIG.wildsHeartForm2SanityDrain} 理智，每第 2 次反击再生 +${COMBAT_CONFIG.wildsHeartForm2RegenPerCounter} 生命（火焰、「生命」圣刃或「龙吟四海」可阻断）！`,
+    en: `[Enemy Telegraph] ${form2.name.en} (Phase II, Darkkin defense pierce): every counter drains -${COMBAT_CONFIG.wildsHeartForm2SanityDrain} Sanity and every 2nd counter heals +${COMBAT_CONFIG.wildsHeartForm2RegenPerCounter} HP unless seared by fire, [Life], or [Dragon Roar]!`,
+  });
+  return true;
 }
 
 /** 检测野猪王首次跌至半血及以下并预告下一次反击 +3（致死时不触发） */
@@ -727,15 +852,33 @@ function resolveEnemyPhase(
     });
   } else {
     const enrageBonus = nextCombat.boarKingNextCounterBonus ?? 0;
-    const rawCounterAtk = nextCombat.enemyAtk + enrageBonus;
+    const skullShearBonus =
+      nextCombat.enemyId === 'omniscience_skull' &&
+      nextState.sanity < COMBAT_CONFIG.omniscienceSkullSafeSanityThreshold
+        ? COMBAT_CONFIG.omniscienceSkullSoulShearBonus
+        : 0;
+    const shadowLowSanBonus =
+      nextCombat.enemyId === 'boss_shadow_lord' &&
+      nextState.sanity < COMBAT_CONFIG.shadowLordLowSanityThreshold
+        ? COMBAT_CONFIG.shadowLordLowSanityAtkBonus
+        : 0;
+    const rawCounterAtk = nextCombat.enemyAtk + enrageBonus + skullShearBonus + shadowLowSanBonus;
     if (enrageBonus > 0) {
       nextCombat.boarKingNextCounterBonus = 0;
     }
 
     const weakenApplied = (nextCombat.enemyWeakenedCountersLeft ?? 0) > 0;
+    const activeWeakenReduction = weakenApplied
+      ? (nextCombat.enemyWeakenedReduction && nextCombat.enemyWeakenedReduction > 0
+          ? nextCombat.enemyWeakenedReduction
+          : COMBAT_CONFIG.weakenCounterReduction)
+      : 0;
     const preBarrierDamage = computeIncomingEnemyDamage(rawCounterAtk, nextState, nextCombat);
     if (weakenApplied) {
       nextCombat.enemyWeakenedCountersLeft = Math.max(0, (nextCombat.enemyWeakenedCountersLeft ?? 0) - 1);
+      if (nextCombat.enemyWeakenedCountersLeft === 0) {
+        nextCombat.enemyWeakenedReduction = 0;
+      }
     }
 
     let incoming = preBarrierDamage;
@@ -760,10 +903,24 @@ function resolveEnemyPhase(
     const ignoresDef = ENEMIES_CATALOG[nextCombat.enemyId]?.ignoresDefense === true;
     const pierceNoteZh = ignoresDef && incoming > 0 ? '（暗裔穿透防御）' : '';
     const pierceNoteEn = ignoresDef && incoming > 0 ? ' (Darkkin defense pierce)' : '';
-    const enrageNoteZh = enrageBonus > 0 ? `（狂暴+${enrageBonus}）` : '';
-    const enrageNoteEn = enrageBonus > 0 ? ` (Enraged +${enrageBonus})` : '';
-    const weakenNoteZh = weakenApplied ? `（【乏力】减伤 -${COMBAT_CONFIG.weakenCounterReduction}）` : '';
-    const weakenNoteEn = weakenApplied ? ` ([Weaken] -${COMBAT_CONFIG.weakenCounterReduction})` : '';
+    const enrageNoteZh =
+      enrageBonus > 0
+        ? `（狂暴+${enrageBonus}）`
+        : skullShearBonus > 0
+          ? `（裂魂+${skullShearBonus}）`
+          : shadowLowSanBonus > 0
+            ? `（低理智暗涌+${shadowLowSanBonus}）`
+            : '';
+    const enrageNoteEn =
+      enrageBonus > 0
+        ? ` (Enraged +${enrageBonus})`
+        : skullShearBonus > 0
+          ? ` (Soul Shear +${skullShearBonus})`
+          : shadowLowSanBonus > 0
+            ? ` (Dark Surge +${shadowLowSanBonus})`
+            : '';
+    const weakenNoteZh = weakenApplied ? `（削弱减伤 -${activeWeakenReduction}）` : '';
+    const weakenNoteEn = weakenApplied ? ` ([Weakened] -${activeWeakenReduction})` : '';
     const barrierNoteZh =
       barrierAbsorbed > 0
         ? `，【屏障】抵挡 ${barrierAbsorbed} 点（剩余 ${nextCombat.barrierRemaining}）`
@@ -891,6 +1048,135 @@ function resolveEnemyPhase(
             en: `[Glacial Crush] Snow King's 3rd counter drains an extra -${lostSta} Stamina!`,
           });
         }
+      } else if (nextCombat.enemyId === 'mantis_god') {
+        if (nextCombat.enemyCounterCount % 2 === 1) {
+          nextCombat.logs.push({
+            zh: '【敌方特技预告】镰臂螳螂神双镰交叉蓄势，下一次反击将撕裂护甲施加「流血」！',
+            en: '[Enemy Telegraph] Scythe Mantis God raises twin blades—its next counter will inflict [Bleeding]!',
+          });
+        } else {
+          const alreadyBleeding = nextState.statuses.bleeding;
+          if (!alreadyBleeding) {
+            nextState = { ...nextState, statuses: { ...nextState.statuses, bleeding: true } };
+          }
+          nextCombat.logs.push({
+            zh: alreadyBleeding
+              ? '【双镰撕裂】镰臂斩开旧伤（流血不重复叠加）。'
+              : '【双镰撕裂】双镰划开动脉，你陷入「流血」状态！',
+            en: alreadyBleeding
+              ? '[Twin Scythe Rend] reopens wounds (Bleeding already active).'
+              : '[Twin Scythe Rend] inflicts [Bleeding]!',
+          });
+        }
+      } else if (nextCombat.enemyId === 'omniscience_skull') {
+        const rawSanLoss = hasObituarySlip(nextState)
+          ? Math.max(1, COMBAT_CONFIG.omniscienceSkullSanityDrain - 1)
+          : COMBAT_CONFIG.omniscienceSkullSanityDrain;
+        const beforeSan = nextState.sanity;
+        nextState = callbacks.applySanityChange(nextState, -rawSanLoss);
+        const lostSan = Math.max(0, beforeSan - nextState.sanity);
+        nextCombat.logs.push({
+          zh: `【全知低语】头骨诵出禁忌真名，理智 -${lostSan}！`,
+          en: `[Omniscient Chant] drains -${lostSan} Sanity!`,
+        });
+      } else if (nextCombat.enemyId === 'boss_raven') {
+        if (nextCombat.enemyCounterCount % 2 === 1) {
+          const lostSat = Math.min(nextState.satiety, COMBAT_CONFIG.ravenOddCounterSatietyLoss);
+          nextState = { ...nextState, satiety: Math.max(0, nextState.satiety - COMBAT_CONFIG.ravenOddCounterSatietyLoss) };
+          const rawSanLoss = hasObituarySlip(nextState)
+            ? Math.max(1, COMBAT_CONFIG.ravenOddCounterSanityLoss - 1)
+            : COMBAT_CONFIG.ravenOddCounterSanityLoss;
+          const beforeSan = nextState.sanity;
+          nextState = callbacks.applySanityChange(nextState, -rawSanLoss);
+          const lostSan = Math.max(0, beforeSan - nextState.sanity);
+          nextCombat.logs.push({
+            zh: `【渡鸦掠食】黑羽扑面，掠走 ${lostSat} 饱食并侵蚀 ${lostSan} 理智！`,
+            en: `[Raven Plunder] steals -${lostSat} Satiety and -${lostSan} Sanity!`,
+          });
+        } else {
+          nextCombat.ravenDodgeNextPhysical = true;
+          nextCombat.logs.push({
+            zh: '【敌方特技预告】渡鸦化作漫天黑羽：你的下一次普攻伤害将减半（向上取整），法术不受影响！',
+            en: '[Enemy Telegraph] Raven disperses into feathers: your next physical strike deals half damage (spells bypass)!',
+          });
+        }
+      } else if (nextCombat.enemyId === 'boss_treant') {
+        if (!nextCombat.enemyBurnedThisRound) {
+          const beforeHp = nextCombat.enemyHp;
+          nextCombat.enemyHp = Math.min(nextCombat.enemyMaxHp, nextCombat.enemyHp + COMBAT_CONFIG.treantRegenPerCounter);
+          const healed = nextCombat.enemyHp - beforeHp;
+          if (healed > 0) {
+            nextCombat.logs.push({
+              zh: `【古树再生】树根汲取腐土生机，古树精恢复了 +${healed} 生命（本回合未被火焰灼烧）！`,
+              en: `[Ancient Regen] Treant heals +${healed} HP (not seared by fire this round)!`,
+            });
+          }
+        } else {
+          nextCombat.logs.push({
+            zh: '【火焰抑止】焦黑的火焰阻断了古树精本回合的再生！',
+            en: '[Flame Suppress] Fire seared the bark and blocked Treant regeneration this round!',
+          });
+        }
+      } else if (nextCombat.enemyId === 'boss_shadow_lord') {
+        const rawSanLoss = hasObituarySlip(nextState)
+          ? Math.max(1, COMBAT_CONFIG.shadowLordCounterSanityLoss - 1)
+          : COMBAT_CONFIG.shadowLordCounterSanityLoss;
+        const beforeSan = nextState.sanity;
+        nextState = callbacks.applySanityChange(nextState, -rawSanLoss);
+        const lostSan = Math.max(0, beforeSan - nextState.sanity);
+        nextCombat.logs.push({
+          zh: `【暗影压迫】深渊寒意渗入脑海，理智 -${lostSan}！`,
+          en: `[Shadow Oppression] drains -${lostSan} Sanity!`,
+        });
+      } else if (nextCombat.enemyId === 'boss_wilds_heart_form1') {
+        if (nextCombat.enemyCounterCount % 2 === 1) {
+          nextCombat.logs.push({
+            zh: `【敌方特技预告】壳缚圣心深处回响低语潮汐，下一次反击将额外抽干 ${COMBAT_CONFIG.wildsHeartForm1StaminaDrain} 体力与 ${COMBAT_CONFIG.wildsHeartForm1SanityDrain} 理智！`,
+            en: `[Enemy Telegraph] Heart of the Wilds gathers Whisper Tide—next counter drains -${COMBAT_CONFIG.wildsHeartForm1StaminaDrain} Stamina & -${COMBAT_CONFIG.wildsHeartForm1SanityDrain} Sanity!`,
+          });
+        } else {
+          const lostSta = Math.min(nextState.stamina, COMBAT_CONFIG.wildsHeartForm1StaminaDrain);
+          nextState = { ...nextState, stamina: Math.max(0, nextState.stamina - COMBAT_CONFIG.wildsHeartForm1StaminaDrain) };
+          const rawSanLoss = hasObituarySlip(nextState)
+            ? Math.max(1, COMBAT_CONFIG.wildsHeartForm1SanityDrain - 1)
+            : COMBAT_CONFIG.wildsHeartForm1SanityDrain;
+          const beforeSan = nextState.sanity;
+          nextState = callbacks.applySanityChange(nextState, -rawSanLoss);
+          const lostSan = Math.max(0, beforeSan - nextState.sanity);
+          nextCombat.logs.push({
+            zh: `【低语潮汐】圣心震颤抽干了你 ${lostSta} 体力与 ${lostSan} 理智！`,
+            en: `[Whisper Tide] drains -${lostSta} Stamina and -${lostSan} Sanity!`,
+          });
+        }
+      } else if (nextCombat.enemyId === 'boss_wilds_heart_form2') {
+        const rawSanLoss = hasObituarySlip(nextState)
+          ? Math.max(1, COMBAT_CONFIG.wildsHeartForm2SanityDrain - 1)
+          : COMBAT_CONFIG.wildsHeartForm2SanityDrain;
+        const beforeSan = nextState.sanity;
+        nextState = callbacks.applySanityChange(nextState, -rawSanLoss);
+        const lostSan = Math.max(0, beforeSan - nextState.sanity);
+        nextCombat.logs.push({
+          zh: `【真核侵蚀】原初低语直刺识海，理智 -${lostSan}！`,
+          en: `[Primal Erosion] drains -${lostSan} Sanity!`,
+        });
+        if (nextCombat.enemyCounterCount % 2 === 0) {
+          if (!nextCombat.enemyBurnedThisRound) {
+            const beforeHp = nextCombat.enemyHp;
+            nextCombat.enemyHp = Math.min(nextCombat.enemyMaxHp, nextCombat.enemyHp + COMBAT_CONFIG.wildsHeartForm2RegenPerCounter);
+            const healed = nextCombat.enemyHp - beforeHp;
+            if (healed > 0) {
+              nextCombat.logs.push({
+                zh: `【真核脉动】荒野真核汲取地脉再生 +${healed} 生命（火焰或「生命」圣刃可阻断）！`,
+                en: `[Primal Pulse] Heart regenerates +${healed} HP (fire or [Life] blocks)!`,
+              });
+            }
+          } else {
+            nextCombat.logs.push({
+              zh: '【再生抑止】炽焰或圣辉灼烧真核，成功阻断本回合再生！',
+              en: '[Regen Suppress] Fire or [Life] seared the Primal Core, blocking regeneration!',
+            });
+          }
+        }
       }
     }
   }
@@ -976,6 +1262,25 @@ function finalizeCombatVictory(
       worldFlags: [...nextWorld.worldFlags, GIANT_ELK_FIRST_ANTLER_WORLD_FLAG],
     };
   }
+  // V0.4.0 镰臂螳螂神智能补缺掉落：优先补齐尚未持有的左臂或右臂，确保双臂组件可稳定凑齐
+  if (combat.enemyId === 'mantis_god') {
+    const hasLeft = nextState.inventory.some((i) => i.itemId === 'mantis_left_arm' && i.quantity > 0);
+    const hasRight = nextState.inventory.some((i) => i.itemId === 'mantis_right_arm' && i.quantity > 0);
+    const armDrop: ItemId =
+      !hasLeft && hasRight
+        ? 'mantis_left_arm'
+        : hasLeft && !hasRight
+          ? 'mantis_right_arm'
+          : !hasLeft && !hasRight
+            ? 'mantis_left_arm'
+            : normalizeUnitRoll(rng) < 0.5
+              ? 'mantis_left_arm'
+              : 'mantis_right_arm';
+    nextState = callbacks.grantItem(nextState, armDrop);
+    const armDef = ITEMS_CATALOG[armDrop];
+    droppedNamesZh.push(armDef.name.zh);
+    droppedNamesEn.push(armDef.name.en);
+  }
   const extra = enemy?.supplementalLoot;
   for (const picked of [
     enemy && rollEnemyLoot(enemy, rng, enemy.lootItems),
@@ -996,9 +1301,110 @@ function finalizeCombatVictory(
     droppedNamesEn.push(matDef.name.en);
   }
 
+  // V0.4.0 击败最终 BOSS 第二形态：记录局内记忆与跨周目世界标记
+  if (combat.enemyId === 'boss_wilds_heart_form2') {
+    if (!nextState.worldMemory.some((m) => m.flag === 'defeated_wilds_heart_boss')) {
+      nextState = {
+        ...nextState,
+        worldMemory: [
+          ...nextState.worldMemory,
+          {
+            flag: 'defeated_wilds_heart_boss',
+            label: { zh: '斩破荒野之心', en: 'Shattered the Heart of the Wilds' },
+            turn: nextState.turn,
+          },
+        ],
+        lastHighlightedFlag: 'defeated_wilds_heart_boss',
+      };
+    }
+    if (!nextWorld.worldFlags.includes(WILDS_HEART_SLAIN_WORLD_FLAG)) {
+      nextWorld = {
+        ...nextWorld,
+        worldFlags: [...nextWorld.worldFlags, WILDS_HEART_SLAIN_WORLD_FLAG],
+      };
+    }
+  }
+
   // 只奖励主攻击致死。此时武器可能已损坏，战利品也可能已自动装备。
   if (killingWeaponId === 'cursed_blade') {
     nextState = callbacks.applySanityChange(nextState, STATUS_CONFIG.cursedBladeKillSanityGain);
+  } else if (killingWeaponId === 'soul_scourge') {
+    nextState = {
+      ...nextState,
+      mana: Math.min(nextState.maxMana, nextState.mana + COMBAT_CONFIG.soulScourgeKillManaGain),
+    };
+    nextState = callbacks.applySanityChange(nextState, COMBAT_CONFIG.soulScourgeKillSanityGain);
+  }
+
+  // V0.4.0 事件绑定胜后奖励（严格仅胜利发放，撤退或战败绝不结算）
+  const reward = combat.combatVictoryRewards;
+  let bonusGoldGain = 0;
+  let rewardWantedTriggered = false;
+  let rewardRavenGrudgeTriggered = false;
+  if (reward) {
+    if (reward.goldDelta) {
+      bonusGoldGain = reward.goldDelta;
+      nextState = { ...nextState, gold: Math.max(0, nextState.gold + reward.goldDelta) };
+    }
+    if (reward.addItems?.length) {
+      for (const rawId of reward.addItems) {
+        const finalId =
+          reward.duplicateWeaponFallback &&
+          rawId === reward.duplicateWeaponFallback.weaponId &&
+          nextState.inventory.some((i) => i.itemId === rawId && i.quantity > 0)
+            ? reward.duplicateWeaponFallback.fallbackItemId
+            : rawId;
+        nextState = callbacks.grantItem(nextState, finalId);
+        const def = ITEMS_CATALOG[finalId];
+        droppedNamesZh.push(def.name.zh);
+        droppedNamesEn.push(def.name.en);
+      }
+    }
+    if (reward.extraWeaponChance && normalizeUnitRoll(rng) < reward.extraWeaponChance.chance) {
+      const targetWeaponId = reward.extraWeaponChance.weaponId;
+      const alreadyOwned = nextState.inventory.some((i) => i.itemId === targetWeaponId && i.quantity > 0);
+      const extraId = alreadyOwned ? reward.extraWeaponChance.fallbackItemId : targetWeaponId;
+      nextState = callbacks.grantItem(nextState, extraId);
+      const def = ITEMS_CATALOG[extraId];
+      droppedNamesZh.push(def.name.zh);
+      droppedNamesEn.push(def.name.en);
+    }
+    if (reward.factionReputationDelta) {
+      const { faction, delta } = reward.factionReputationDelta;
+      nextState = {
+        ...nextState,
+        factionReputations: {
+          ...nextState.factionReputations,
+          [faction]: (nextState.factionReputations[faction] ?? 0) + delta,
+        },
+      };
+    }
+    if (reward.addMemory && !nextState.worldMemory.some((m) => m.flag === reward.addMemory!.flag)) {
+      nextState = {
+        ...nextState,
+        worldMemory: [
+          ...nextState.worldMemory,
+          { flag: reward.addMemory.flag, label: reward.addMemory.label, turn: nextState.turn },
+        ],
+        lastHighlightedFlag: reward.addMemory.flag,
+      };
+    }
+    if (reward.addWorldFlags?.length) {
+      nextWorld = {
+        ...nextWorld,
+        worldFlags: Array.from(new Set([...nextWorld.worldFlags, ...reward.addWorldFlags])),
+      };
+    }
+    if (reward.caravanAction === 'trigger_wanted') {
+      const wantedRes = applyCaravanRelationAction(nextWorld, 'trigger_wanted', nextState.generation);
+      nextWorld = wantedRes.world;
+      rewardWantedTriggered = wantedRes.changed;
+    }
+    if (reward.ravenAction === 'trigger_grudge') {
+      const grudgeRes = applyRavenRelationAction(nextWorld, 'trigger_grudge', nextState.generation);
+      nextWorld = grudgeRes.world;
+      rewardRavenGrudgeTriggered = grudgeRes.changed;
+    }
   }
 
   // 记录击杀与杀戮气息（如果击杀带种族/NPC）
@@ -1020,15 +1426,24 @@ function finalizeCombatVictory(
   const auraEn = killRes.auraTriggered
     ? ` "You carry the scent of slaughter." (${RACE_LABELS[combat.enemyRace!].en} hostility recorded)`
     : '';
-  const wantedZh = killRes.caravanWantedTriggered
-    ? ' 商队眼线目睹了你的劫杀行径，【商队通缉】已刻入荒野商路！'
+  const wantedZh =
+    killRes.caravanWantedTriggered || rewardWantedTriggered
+      ? ' 商队眼线目睹了你的劫杀行径，【商队通缉】已刻入荒野商路！'
+      : '';
+  const wantedEn =
+    killRes.caravanWantedTriggered || rewardWantedTriggered
+      ? ' Caravan scouts witnessed the ambush—[Caravan Wanted] is now posted across the trails!'
+      : '';
+  const grudgeZh = rewardRavenGrudgeTriggered
+    ? ' 渡鸦在溃逃前发出了怨毒的嘶鸣——【渡鸦怨恨】已刻入跨周目因果！'
     : '';
-  const wantedEn = killRes.caravanWantedTriggered
-    ? ' Caravan scouts witnessed the ambush—[Caravan Wanted] is now posted across the trails!'
+  const grudgeEn = rewardRavenGrudgeTriggered
+    ? ' The Raven lets out a venomous shriek—[Raven Grudge] is carved across generations!'
     : '';
 
   nextState = settleCombatExitModifiers({ ...nextState, combat });
 
+  const totalGoldGain = goldGain + bonusGoldGain;
   const recoveredZh = recoveredGold > 0 ? `并追回被藏起的 ${recoveredGold} 金币` : '';
   const recoveredEn = recoveredGold > 0 ? ` (plus ${recoveredGold} recovered Gold)` : '';
 
@@ -1036,8 +1451,8 @@ function finalizeCombatVictory(
     state: { ...nextState, combat: null },
     world: nextWorld,
     summaryNarrative: {
-      zh: `你击败了【${combat.enemyName.zh}】，获得 ${goldGain} 金币${recoveredZh}${lootZh}。${auraZh}${wantedZh}`,
-      en: `Defeated [${combat.enemyName.en}], gained ${goldGain} Gold${recoveredEn}${lootEn}.${auraEn}${wantedEn}`,
+      zh: `你击败了【${combat.enemyName.zh}】，获得 ${totalGoldGain} 金币${recoveredZh}${lootZh}。${auraZh}${wantedZh}${grudgeZh}`,
+      en: `Defeated [${combat.enemyName.en}], gained ${totalGoldGain} Gold${recoveredEn}${lootEn}.${auraEn}${wantedEn}${grudgeEn}`,
     },
   };
 }
@@ -1091,6 +1506,9 @@ export function executeCombatPhysicalAttack(
   if (preview.empowerBonus > 0) {
     nextCombat.empowerStrikesLeft = Math.max(0, (nextCombat.empowerStrikesLeft ?? 0) - 1);
   }
+  if (preview.ravenDodgeHalved) {
+    nextCombat.ravenDodgeNextPhysical = false;
+  }
   if (
     nextCombat.enemyId === 'skeleton_swordsman' &&
     !nextCombat.enemyFirstPhysicalGuardUsed
@@ -1100,6 +1518,9 @@ export function executeCombatPhysicalAttack(
 
   nextCombat.enemyHp = Math.max(0, nextCombat.enemyHp - preview.finalDamage);
   const killingWeaponId = nextCombat.enemyHp === 0 ? weapon?.itemId : undefined;
+  if ((weapon?.itemId === 'ember_blade' || weapon?.itemId === 'life_blade') && preview.finalDamage > 0) {
+    nextCombat.enemyBurnedThisRound = true;
+  }
   const extraPartsZh: string[] = [];
   const extraPartsEn: string[] = [];
   if (preview.empowerBonus > 0) {
@@ -1124,6 +1545,14 @@ export function executeCombatPhysicalAttack(
   if (preview.pillbugShellHalved) {
     extraPartsZh.push('西瓜虫缩壳减半');
     extraPartsEn.push('Pillbug Shell Halved');
+  }
+  if (preview.ravenDodgeHalved) {
+    extraPartsZh.push('渡鸦化羽闪避减半');
+    extraPartsEn.push('Raven Feather Dodge Halved');
+  }
+  if (weapon?.itemId === 'ember_blade' && preview.finalDamage > 0) {
+    extraPartsZh.push('余烬灼烧');
+    extraPartsEn.push('Ember Sear');
   }
   const suffixZh = extraPartsZh.length > 0 ? ` [${extraPartsZh.join(' / ')}]` : '';
   const suffixEn = extraPartsEn.length > 0 ? ` [${extraPartsEn.join(' / ')}]` : '';
@@ -1238,6 +1667,27 @@ export function executeCombatPhysicalAttack(
     }
   }
 
+  // 终局武器【生命】：每次物理攻击命中回复 +2 生命
+  if (weapon?.itemId === 'life_blade' && preview.finalDamage > 0 && nextState.hp > 0) {
+    const healed = Math.min(nextState.maxHp - nextState.hp, COMBAT_CONFIG.lifeBladeHitHeal);
+    if (healed > 0) {
+      nextState = { ...nextState, hp: Math.min(nextState.maxHp, nextState.hp + healed) };
+      if (nextState.statuses.majesticPending) {
+        nextState = {
+          ...nextState,
+          maxHp: nextState.maxHp + STATUS_CONFIG.majesticMaxHpBonus,
+          hp: nextState.hp + STATUS_CONFIG.majesticMaxHpBonus,
+          baseCombat: nextState.baseCombat + STATUS_CONFIG.majesticBaseCombatBonus,
+          statuses: { ...nextState.statuses, majesticPending: false },
+        };
+      }
+      nextCombat.logs.push({
+        zh: `【生命】翠光回涌，回复 +${healed} 生命！`,
+        en: `[Life] verdant pulse restores +${healed} HP!`,
+      });
+    }
+  }
+
   // 血犬血清单回合首次物理命中吸血（每战斗回合上限 1 次，不因甘蔗追击或同行者辅助重复触发）
   if (
     preview.finalDamage > 0 &&
@@ -1323,8 +1773,12 @@ export function executeCombatPhysicalAttack(
     checkBoarKingEnrage(nextCombat);
   }
 
-  // 检查是否获胜
+  // 检查是否触发最终 BOSS 双形态切换或战斗胜利
   if (nextCombat.enemyHp <= 0) {
+    if (transitionWildsHeartToPhase2(nextCombat, nextState)) {
+      const ticked = tickCombatRoundModifiers(nextState);
+      return { state: { ...ticked, combat: nextCombat }, world };
+    }
     const won = finalizeCombatVictory(nextState, world, nextCombat, callbacks, rng, killingWeaponId);
     return { state: won.state, world: won.world, victoryNarrative: won.summaryNarrative };
   }
@@ -1333,6 +1787,10 @@ export function executeCombatPhysicalAttack(
   const enemyRes = resolveEnemyPhase(nextState, nextCombat, callbacks);
   if (enemyRes.state.hp <= 0) return { state: enemyRes.state, world };
   if (enemyRes.enemyDefeatedByDot) {
+    if (transitionWildsHeartToPhase2(enemyRes.combat, enemyRes.state)) {
+      const ticked = tickCombatRoundModifiers(enemyRes.state);
+      return { state: { ...ticked, combat: enemyRes.combat }, world };
+    }
     const won = finalizeCombatVictory(enemyRes.state, world, enemyRes.combat, callbacks, rng);
     return { state: won.state, world: won.world, victoryNarrative: won.summaryNarrative };
   }
@@ -1428,8 +1886,9 @@ export function executeCombatSpell(
     checkBoarKingEnrage(nextCombat);
   }
   if (spell.weakenEnemyCounters) {
-    // 同名刷新不叠加，离场清除
+    // 同名刷新不叠加，离场清除（龙吟四海 -4 与乏力 -3 共享削弱槽并按当前法术强度写入）
     nextCombat.enemyWeakenedCountersLeft = spell.weakenEnemyCounters.count;
+    nextCombat.enemyWeakenedReduction = spell.weakenEnemyCounters.atkReduction;
     nextCombat.logs.push({
       zh: `【${spell.name.zh}】侵蚀敌势：${nextCombat.enemyName.zh} 接下来 ${spell.weakenEnemyCounters.count} 次反击各减 ${spell.weakenEnemyCounters.atkReduction} 伤（最低 1 伤）。`,
       en: `[${spell.name.en}] saps foe's strength: next ${spell.weakenEnemyCounters.count} counters reduced by ${spell.weakenEnemyCounters.atkReduction} (min 1).`,
@@ -1532,6 +1991,10 @@ export function executeCombatSpell(
   }
 
   if (nextCombat.enemyHp <= 0) {
+    if (transitionWildsHeartToPhase2(nextCombat, nextState)) {
+      const ticked = tickCombatRoundModifiers(nextState);
+      return { state: { ...ticked, combat: nextCombat }, world };
+    }
     const won = finalizeCombatVictory(nextState, world, nextCombat, callbacks, rng);
     return { state: won.state, world: won.world, victoryNarrative: won.summaryNarrative };
   }
@@ -1539,6 +2002,10 @@ export function executeCombatSpell(
   const enemyRes = resolveEnemyPhase(nextState, nextCombat, callbacks);
   if (enemyRes.state.hp <= 0) return { state: enemyRes.state, world };
   if (enemyRes.enemyDefeatedByDot) {
+    if (transitionWildsHeartToPhase2(enemyRes.combat, enemyRes.state)) {
+      const ticked = tickCombatRoundModifiers(enemyRes.state);
+      return { state: { ...ticked, combat: enemyRes.combat }, world };
+    }
     const won = finalizeCombatVictory(enemyRes.state, world, enemyRes.combat, callbacks, rng);
     return { state: won.state, world: won.world, victoryNarrative: won.summaryNarrative };
   }

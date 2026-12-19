@@ -146,6 +146,30 @@ export const COMBAT_CONFIG = {
   scalpelFullHpBonus: 3,
   weepingBloodLowHpBonus: 3,
   darkRitualBayonetLowSanityBonus: 3,
+  /** V0.4.0 终局武器与敌怪/BOSS 数值常量 */
+  ebonyClubCrushBonus: 4,
+  antlerWarbladeFirstHitBonus: 6,
+  soulScourgeLowSanityThreshold: 50,
+  soulScourgeLowSanityBonus: 5,
+  soulScourgeKillManaGain: 6,
+  soulScourgeKillSanityGain: 4,
+  mantisTwinBladesFollowupBonus: 6,
+  lifeBladeHitHeal: 2,
+  dragonRoarWeakenReduction: 4,
+  dragonRoarWeakenCount: 2,
+  treantRegenPerCounter: 6,
+  wildsHeartForm2RegenPerCounter: 5,
+  omniscienceSkullSanityDrain: 3,
+  omniscienceSkullSoulShearBonus: 5,
+  omniscienceSkullSafeSanityThreshold: 50,
+  ravenOddCounterSatietyLoss: 4,
+  ravenOddCounterSanityLoss: 2,
+  shadowLordCounterSanityLoss: 3,
+  shadowLordLowSanityThreshold: 40,
+  shadowLordLowSanityAtkBonus: 2,
+  wildsHeartForm1StaminaDrain: 5,
+  wildsHeartForm1SanityDrain: 3,
+  wildsHeartForm2SanityDrain: 3,
 } as const;
 
 /**
@@ -404,6 +428,10 @@ export function getModifierDefinition(
 
 /** V0.4.0 方案 A：巨鹿首次击败保底掉落巨鹿角的唯一世界标记（禁止被未来非唯一巨兽复用） */
 export const GIANT_ELK_FIRST_ANTLER_WORLD_FLAG = 'boss_giant_elk_first_antler_claimed' as const;
+/** V0.4.0 终局世界标记常量 */
+export const WILDS_HEART_SLAIN_WORLD_FLAG = 'world_wilds_heart_slain' as const;
+export const RIFT_MAP_UNLOCKED_WORLD_FLAG = 'world_rift_map_unlocked' as const;
+export const PARCHMENT_RELAY_MAX_STACKS = 3 as const;
 
 /** V0.4.0 分层节点调查材料采集池（每局每节点限 1 次） */
 export const NODE_INVESTIGATION_MATERIAL_POOLS = {

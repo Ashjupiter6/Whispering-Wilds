@@ -17,7 +17,13 @@ import {
   validateWorldRelations,
 } from './events/worldRelations.ts';
 import { canAct, isCaravanAssaultTarget } from './actionRules.ts';
-import { EXPLORATION_SPELL_CONFIG, POTION_BUFF_CATALOG, POTION_RULES, STATUS_CONFIG } from './config.ts';
+import {
+  EXPLORATION_SPELL_CONFIG,
+  PARCHMENT_RELAY_MAX_STACKS,
+  POTION_BUFF_CATALOG,
+  POTION_RULES,
+  STATUS_CONFIG,
+} from './config.ts';
 import { buildNpcTradeSession, currentEncounterShop, initialTradeStock, NPCS_CATALOG, tradeBelongsToRun } from './data/npcs.ts';
 import { getChoiceById } from './events/registry.ts';
 
@@ -368,6 +374,20 @@ export function validateWorldHistory(raw: unknown): raw is WorldHistory {
   ) {
     return false;
   }
+  if (raw.echoSteleVaultItem !== undefined && raw.echoSteleVaultItem !== null && !validRelics([raw.echoSteleVaultItem])) {
+    return false;
+  }
+  if (raw.altarSacrificedWeapon !== undefined && raw.altarSacrificedWeapon !== null && !validRelics([raw.altarSacrificedWeapon])) {
+    return false;
+  }
+  if (
+    raw.parchmentRelayCount !== undefined &&
+    (!isFiniteNumber(raw.parchmentRelayCount) ||
+      !Number.isInteger(raw.parchmentRelayCount) ||
+      raw.parchmentRelayCount < 0)
+  ) {
+    return false;
+  }
   return true;
 }
 
@@ -490,6 +510,12 @@ function normalizeWorld(raw: WorldHistory, version: number, commitId: string | n
     storageVersion: version,
     storageCommitId: commitId ?? undefined,
     historicalNotoriety: isFiniteNumber(raw.historicalNotoriety) ? raw.historicalNotoriety : 0,
+    echoSteleVaultItem: raw.echoSteleVaultItem ?? null,
+    altarSacrificedWeapon: raw.altarSacrificedWeapon ?? null,
+    parchmentRelayCount:
+      isFiniteNumber(raw.parchmentRelayCount) && Number.isInteger(raw.parchmentRelayCount) && raw.parchmentRelayCount >= 0
+        ? Math.min(PARCHMENT_RELAY_MAX_STACKS, raw.parchmentRelayCount)
+        : 0,
     worldFlags: [],
     completedWorldEvents: [],
     worldEventClaims: {},
@@ -900,11 +926,16 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
           ? normalizedCombat.enemyFirstPhysicalGuardUsed
           : false,
       enemyWeakenedCountersLeft: safeNonNegInt(normalizedCombat.enemyWeakenedCountersLeft),
+      enemyWeakenedReduction: safeNonNegInt(normalizedCombat.enemyWeakenedReduction),
       empowerStrikesLeft: safeNonNegInt(normalizedCombat.empowerStrikesLeft),
       barrierRemaining: safeNonNegInt(normalizedCombat.barrierRemaining),
       enemyBurnedThisRound:
         typeof normalizedCombat.enemyBurnedThisRound === 'boolean'
           ? normalizedCombat.enemyBurnedThisRound
+          : false,
+      ravenDodgeNextPhysical:
+        typeof normalizedCombat.ravenDodgeNextPhysical === 'boolean'
+          ? normalizedCombat.ravenDodgeNextPhysical
           : false,
       weaponHitCountsByInstanceId: cleanHitCounts,
       monkeyStolenGold: safeNonNegInt(normalizedCombat.monkeyStolenGold),

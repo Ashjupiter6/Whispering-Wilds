@@ -67,7 +67,13 @@ export type WeaponId =
   | 'ritual_dagger'
   | 'scalpel'
   | 'weeping_blood'
-  | 'dark_ritual_bayonet';
+  | 'dark_ritual_bayonet'
+  // V0.4.0 终局 5 把武器
+  | 'ebony_club'
+  | 'antler_warblade'
+  | 'soul_scourge'
+  | 'mantis_twin_blades'
+  | 'life_blade';
 
 export type SupplyItemId =
   | 'antidote'
@@ -103,6 +109,8 @@ export type SupplyItemId =
   | 'tome_abundance'
   | 'tome_alchemy'
   | 'tome_charm'
+  // V0.4.0 终局法卷
+  | 'tome_dragon_roar'
   // V0.4.0 新增 10 种材料（含强化涂层）
   | 'pine_resin'
   | 'tough_vine'
@@ -114,6 +122,13 @@ export type SupplyItemId =
   | 'frost_core'
   | 'giant_elk_antler'
   | 'reinforced_coating'
+  // V0.4.0 终局材料与遗物（树心/梦魇物质/灵魂碎片/螳螂神双臂组件/渡鸦讣告纸条）
+  | 'tree_heart'
+  | 'nightmare_matter'
+  | 'soul_fragment'
+  | 'mantis_left_arm'
+  | 'mantis_right_arm'
+  | 'obituary_slip'
   // V0.4.0 新增 11 种药水
   | 'minor_health_potion'
   | 'calming_potion'
@@ -171,7 +186,9 @@ export type SpellId =
   | 'wilds_blessing'
   | 'abundance'
   | 'alchemy'
-  | 'charm';
+  | 'charm'
+  // V0.4.0 终局法术
+  | 'dragon_roar';
 
 export interface ItemDefinition {
   id: ItemId;
@@ -425,6 +442,22 @@ export interface CombatState {
   enemySkipCounterThisRound?: boolean;
   /** V0.4.0 Phase 2 Batch 2 本场战斗已消耗的「每战限一次」法术 ID 列表 */
   usedOncePerCombatSpellIds?: SpellId[];
+  /** V0.4.0 乏力/龙吟四海当前削弱敌人反击攻击力数值（缺省 3） */
+  enemyWeakenedReduction?: number;
+  /** V0.4.0 渡鸦第 3 次反击后下一次普攻闪避半伤标记 */
+  ravenDodgeNextPhysical?: boolean;
+  /** V0.4.0 事件触发战斗的战后专属奖励（仅战斗胜利发放，撤退零收益） */
+  combatVictoryRewards?: {
+    goldDelta?: number;
+    addItems?: ItemId[];
+    factionReputationDelta?: { faction: FactionId; delta: number };
+    addMemory?: { flag: string; label: LocalizedText };
+    addWorldFlags?: string[];
+    caravanAction?: 'trigger_wanted';
+    ravenAction?: 'trigger_grudge';
+    duplicateWeaponFallback?: { weaponId: ItemId; fallbackItemId: ItemId };
+    extraWeaponChance?: { weaponId: ItemId; chance: number; fallbackItemId: ItemId };
+  };
   /** 标记本场战斗由玩家主动袭杀/劫掠 NPC 发起（用于区分主动袭杀与自卫反击） */
   initiatedByPlayerAssault?: boolean;
   logs: LocalizedText[];
@@ -513,7 +546,8 @@ export type EventArcId =
   | 'second_camp'
   | 'buried_bell'
   | 'hungry_god'
-  | 'phase2_proto';
+  | 'phase2_proto'
+  | 'endgame_v040';
 
 export type V3EventCategory =
   | 'exploration'
@@ -727,6 +761,8 @@ export interface EventResolution {
   startCombatEnemyId?: string;
   /** 搭配 startCombatEnemyId 使用：标记由玩家主动袭杀/抢劫发起的战斗 */
   playerAssaultCombat?: boolean;
+  /** 搭配 startCombatEnemyId 使用：仅在战斗胜利后发放的专属战后奖励（撤退零收益） */
+  combatVictoryRewards?: CombatState['combatVictoryRewards'];
   openTradeNpcId?: string;
   lootCorpseId?: string;
   scheduleDelayedEvent?: { eventId: string; delayActions: number; sourceNote: LocalizedText };
@@ -809,7 +845,11 @@ export type EndingType =
   | 'DEATH_NORMAL'
   | 'DEVOURED_BY_WILDS'
   | 'VICTORY_BEACON'
-  | 'VICTORY_COVENANT';
+  | 'VICTORY_COVENANT'
+  | 'VICTORY_DAWN_WARDEN'
+  | 'VICTORY_VERDANT_CYCLE'
+  | 'VICTORY_ABYSSAL_SOVEREIGN'
+  | 'VICTORY_ASHEN_LONER';
 
 /**
  * 跨周目遗体记录（仅普通死亡生成；「被荒野吞噬」不生成）
@@ -879,6 +919,12 @@ export interface WorldHistory {
   completedWorldEvents?: string[];
   worldEventClaims?: Record<string, WorldEventClaim>;
   worldRelations?: WorldRelations;
+  /** V0.4.0 E21 回声石碑单槽跨周目仓库（严格转移不复制） */
+  echoSteleVaultItem?: InventoryItem | null;
+  /** V0.4.0 E20 螳螂神祭坛献祭武器跨周目持久槽（严格转移不复制） */
+  altarSacrificedWeapon?: InventoryItem | null;
+  /** V0.4.0 E09 羊皮纸残页跨周目接力书写层数（上限 3） */
+  parchmentRelayCount?: number;
   pastRuns: PastRunSummary[];
 }
 
