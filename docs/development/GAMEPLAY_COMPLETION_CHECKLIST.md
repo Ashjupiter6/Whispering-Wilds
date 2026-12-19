@@ -96,7 +96,7 @@
 
 | 功能项 | 状态 | 代码位置 | 依赖关系 | 测试文件 | 剩余问题 |
 | --- | --- | --- | --- | --- | --- |
-| 核查 152 事件、27 项隔离、蘑菇/渡鸦事件链、延迟事件、世界标记与永久死亡 | NOT STARTED | `src/game/events/packs/arcMycelium.ts`, `src/game/events/packs/arcRavenTrade.ts`, `src/game/events/registry.ts`, `src/game/events/worldRelations.ts` | Batch 1–4；仅解封全部依赖与批准数值闭合的 `item:unregistered` | `tests/v040-batch5-events-relations.test.ts`（待建） | 严守 152 事件总量与无关 `pendingFeatureTag` 隔离 |
+| 核查 152 事件、27 项隔离、蘑菇/渡鸦事件链、延迟事件、世界标记（含巨鹿首掉标记跨代摘要）与带涂层遗体 E01 转移 | VERIFIED | `src/game/events/packs/arcMycelium.ts`, `src/game/events/packs/arcRavenTrade.ts`, `src/game/events/registry.ts`, `src/game/crossRunSummary.ts` | 逐项核查全部 14 项 `item:unregistered` 仍各自依赖冻结终局材料/未注册武器敌怪或待定稿平衡数值，依规保持 27 项全量隔离 | `tests/v040-batch5-events-relations.test.ts`, `tests/v022-batch2-balance.test.ts`, `tests/v030-events-expansion.test.ts` | 14 项 `item:unregistered` 与其余 13 项隔离需待二期敌怪/武器/法术/数值定稿后解封 |
 
 ### Batch 6：存档兼容与整合收尾
 
