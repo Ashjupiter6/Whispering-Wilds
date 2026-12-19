@@ -1,15 +1,15 @@
-# Whispering Wilds V0.5.0 美术资产清单（第一批）
+# Whispering Wilds V0.5.0 美术资产清单（第一批 + 第二批）
 
 - **开发分支**：`feat/v050-art-assets`（基于 V0.5.0 UI 缺陷修复基线 `a9615c0`，未修改 `main`）
 - **视觉基准**：**古老暗黑奇幻冒险手记**（半写实手绘插画，低饱和度；主色调为墨黑 `#151310`、炭灰 `#2b2723`、雾白 `#d8d2c7`、旧纸米黄 `#e4d8bf`，辅以少量暖黄灯光 `#d4a259` 与暗红 `#8c322a` 点缀；远景柔化、薄雾纵深、旧纸颗粒与褪色纹理；禁止大面积墨绿/青绿、禁止 3D 建模、禁止传统国画山水卷轴构图）
 - **资源许可**：全部为本项目原创生成资产（Original — Whispering Wilds Project），无第三方版权风险
-- **前端集成原则**：全部由前端动态加载（`src/assets/art/manifest.ts` 统一注册），支持 `decoding="async"` 与非首屏 `loading="lazy"`；图片加载失败时自动降级为 SVG 地形/图标与完整双语文字，严禁将概念图作为整页背景
+- **前端集成原则**：全部由前端动态加载（`src/assets/art/manifest.ts` 统一注册），支持 `decoding="async"` 与 `loading="lazy"`；图片加载失败时自动降级为 SVG 地形/Lucide 图标与完整双语文字，严禁将概念图作为整页背景
 
 ## 一、目录结构
 
 ```text
 src/assets/art/
-├── manifest.ts                     # 类型化资产注册表与 14 节点 -> 7 区域映射
+├── manifest.ts                     # 类型化资产注册表（世界地图、7 区域、12 物品图标与 5 UI 件）
 ├── map/
 │   └── world_map.webp              # 世界地图底层羊皮纸地形图
 ├── environments/
@@ -27,10 +27,22 @@ src/assets/art/
 │   ├── button_ornament.svg         # 手绘按钮装饰框
 │   └── map_pin.svg                 # 暗红舆图图钉与小旗
 └── items/
-    └── README.md                   # 第二批物品图标体系规格（256x256 WebP）
+    ├── icon_food_meat.webp         # 基础食物：熏烤野味与肉干
+    ├── icon_food_berry.webp        # 基础食物：荒野浆果与块茎
+    ├── icon_food_mushroom.webp     # 基础食物：林地松茸与菌菇
+    ├── icon_mat_resin.webp         # 基础材料：琥珀松脂与木炭
+    ├── icon_mat_metal.webp         # 基础材料：磨刀石与废铁零件
+    ├── icon_mat_bone.webp          # 基础材料：寒地兽骨与古纹碎片
+    ├── icon_potion_tonic.webp      # 基础药剂：精力与灵泉药瓶
+    ├── icon_potion_antidote.webp   # 基础药剂：火漆解毒草药瓶
+    ├── icon_potion_bandage.webp    # 基础药剂：战地绷带与药膏盒
+    ├── icon_weapon_dagger.webp     # 基础武器：锈蚀匕首与短刃
+    ├── icon_weapon_spear.webp      # 基础武器：猎骨长矛与长柄战刃
+    ├── icon_weapon_axe.webp        # 基础武器：霜铁战斧与重型战器
+    └── README.md                   # 物品图标体系规格说明
 ```
 
-## 二、第一批资产明细
+## 二、第一批资产明细（世界地图 + 7 区域插画 + 5 UI 矢量件）
 
 | 分类 | 资产 ID | 路径 | 尺寸 | 格式 | 体积 | 压缩率 | 动态用途与绑定组件 |
 | :--- | :--- | :--- | :--- | :--- | ---: | ---: | :--- |
@@ -48,9 +60,28 @@ src/assets/art/
 | UI 资源 | `button_ornament` | `src/assets/art/ui/button_ornament.svg` | 320×52 | SVG | 541 B | 矢量 | 手绘铁金边框按钮装饰 |
 | UI 资源 | `map_pin` | `src/assets/art/ui/map_pin.svg` | 48×48 | SVG | 559 B | 矢量 | 暗红地图标记图钉与小旗 |
 
-> **总体积**：8 张核心位图插画经 WebP (`quality=82, method=6`, Lanczos 重采样) 压缩后合计 **1.63 MB**（单张 165–320 KB），5 个 UI 矢量件合计 **3.9 KB**。
+## 三、第二批资产明细（可复用物品图标体系 · 12 枚核心图标）
 
-## 三、14 节点与 7 张区域插画映射关系
+通过 `src/components/ItemIcon.tsx` 与 `resolveItemIconKey(itemId, category)` 接入 `InventoryTab.tsx`（行囊）与 `CraftingTab.tsx`（烹饪、锻造、炼金），统一 3/4 桌面俯角手绘笔触与比例，图片失败或非图标分类自动降级为同尺寸 Lucide 矢量图标：
+
+| 分类 | 资产 ID | 路径 | 尺寸 | 格式 | 体积 | 压缩率 | 复用覆盖范围 |
+| :--- | :--- | :--- | :--- | :--- | ---: | ---: | :--- |
+| 食物 | `icon_food_meat` | `src/assets/art/items/icon_food_meat.webp` | 256×256 | WebP | 16,272 B (15.9 KB) | 98.4% | 生肉、烤肉、野猪肉、麋鹿肉、雪怪肉等肉类补给 |
+| 食物 | `icon_food_berry` | `src/assets/art/items/icon_food_berry.webp` | 256×256 | WebP | 9,522 B (9.3 KB) | 98.8% | 各色浆果、未知块茎、永恒果实、甘蔗 |
+| 食物 | `icon_food_mushroom` | `src/assets/art/items/icon_food_mushroom.webp` | 256×256 | WebP | 11,508 B (11.2 KB) | 98.6% | 松茸、乳菇、叶绿素精华、烟叶 |
+| 材料 | `icon_mat_resin` | `src/assets/art/items/icon_mat_resin.webp` | 256×256 | WebP | 12,846 B (12.5 KB) | 98.5% | 松脂、木炭、坚韧藤蔓、粗韧猪皮、强化涂层 |
+| 材料 | `icon_mat_metal` | `src/assets/art/items/icon_mat_metal.webp` | 256×256 | WebP | 10,062 B (9.8 KB) | 98.8% | 磨刀石、秘银锻石、废铁零件、松脂火把、裂纹罗盘 |
+| 材料 | `icon_mat_bone` | `src/assets/art/items/icon_mat_bone.webp` | 256×256 | WebP | 9,314 B (9.1 KB) | 98.8% | 寒地兽骨、暗影碎片、护林骨符、剧毒孢子及高阶遗物材料 |
+| 药剂 | `icon_potion_tonic` | `src/assets/art/items/icon_potion_tonic.webp` | 256×256 | WebP | 11,152 B (10.9 KB) | 98.7% | 精力药剂、灵泉药剂及通用炼金饮剂 |
+| 药剂 | `icon_potion_antidote` | `src/assets/art/items/icon_potion_antidote.webp` | 256×256 | WebP | 10,788 B (10.5 KB) | 98.7% | 草药解毒剂、净化与静林类药水 |
+| 药剂 | `icon_potion_bandage` | `src/assets/art/items/icon_potion_bandage.webp` | 256×256 | WebP | 11,976 B (11.7 KB) | 98.6% | 战地绷带与松脂药膏 |
+| 武器 | `icon_weapon_dagger` | `src/assets/art/items/icon_weapon_dagger.webp` | 256×256 | WebP | 6,932 B (6.8 KB) | 99.1% | 锈蚀匕首、余烬之刃、猎刃、咒刃、仪式匕首、手术刀、泣血、暗仪刺刀等刃具 |
+| 武器 | `icon_weapon_spear` | `src/assets/art/items/icon_weapon_spear.webp` | 256×256 | WebP | 5,904 B (5.8 KB) | 99.2% | 猎骨长矛、骨刺、鹿角战刃、荆鞭、噬魂鞭笞者 |
+| 武器 | `icon_weapon_axe` | `src/assets/art/items/icon_weapon_axe.webp` | 256×256 | WebP | 5,594 B (5.5 KB) | 99.2% | 霜铁战斧、朽木棍、骇人骨棒、黑檀木棒、雪王肾结石 |
+
+> **总资源体积**：第一批 8 张地图/场景 WebP（**1.63 MB**）+ 5 个 UI SVG（**3.9 KB**）+ 第二批 12 枚物品图标 WebP（**119.0 KB**），全部 25 件资产合计仅 **1.75 MB**。
+
+## 四、14 节点与 7 张区域插画映射关系
 
 现有 `src/game/data/map.ts` 的 14 个节点坐标（`xPercent`, `yPercent`）与全部连接关系保持 100% 不变：
 
@@ -63,11 +94,3 @@ src/assets/art/
 | `snow_ridge`（雪脊） | `howling_ridge`（嚎风雪脊）、`blizzard_pass`（雪暴隘口）、`frost_gorge`（霜蚀裂谷） |
 | `stag_glade`（鹿林空地） | `elk_glade`（巨鹿圣林） |
 | `wilds_core`（荒野核心） | `wilds_core`（荒野核心·守望塔） |
-
-## 四、后续批次计划（第二批：物品图标）
-
-待第一批世界地图与 7 张区域插画完成本地浏览器截图验收后，立即启动第二批物品图标生成（放置于 `src/assets/art/items/`），优先覆盖：
-1. 基础食物与干粮
-2. 采集与锻造材料
-3. 药剂与涂层
-4. 武器与核心装备

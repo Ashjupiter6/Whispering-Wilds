@@ -1,4 +1,4 @@
-import type { Language } from '../../game/types.ts';
+import type { ItemCategory, Language } from '../../game/types.ts';
 
 export type RegionArtKey =
   | 'pine_forest'
@@ -8,6 +8,20 @@ export type RegionArtKey =
   | 'snow_ridge'
   | 'stag_glade'
   | 'wilds_core';
+
+export type ItemIconKey =
+  | 'food_meat'
+  | 'food_berry'
+  | 'food_mushroom'
+  | 'mat_resin'
+  | 'mat_metal'
+  | 'mat_bone'
+  | 'potion_tonic'
+  | 'potion_antidote'
+  | 'potion_bandage'
+  | 'weapon_dagger'
+  | 'weapon_spear'
+  | 'weapon_axe';
 
 export interface ArtAssetEntry {
   id: string;
@@ -145,6 +159,241 @@ export const REGION_ENVIRONMENT_ART: Record<RegionArtKey, ArtAssetEntry> = {
     },
   },
 };
+
+export const ITEM_ICON_ASSETS: Record<ItemIconKey, ArtAssetEntry> = {
+  food_meat: {
+    id: 'icon_food_meat',
+    category: 'item',
+    url: '/src/assets/art/items/icon_food_meat.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 16272,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '肉类与肉干食物图标（生肉、烤肉、野猪肉、麋鹿肉、雪怪肉等）',
+    alt: { zh: '熏烤野味与麻绳捆扎肉干图标', en: 'Smoked game meat and dried jerky icon' },
+  },
+  food_berry: {
+    id: 'icon_food_berry',
+    category: 'item',
+    url: '/src/assets/art/items/icon_food_berry.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 9522,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '浆果、果实与块茎食物图标（各色浆果、未知块茎、永恒果实、甘蔗）',
+    alt: { zh: '荒野暗红浆果与块茎图标', en: 'Wild forest berries and tuber icon' },
+  },
+  food_mushroom: {
+    id: 'icon_food_mushroom',
+    category: 'item',
+    url: '/src/assets/art/items/icon_food_mushroom.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 11508,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '菌菇与草本食物图标（松茸、乳菇、叶绿素精华、烟叶）',
+    alt: { zh: '林地松茸与荒野菌菇图标', en: 'Wild forest matsutake mushrooms icon' },
+  },
+  mat_resin: {
+    id: 'icon_mat_resin',
+    category: 'item',
+    url: '/src/assets/art/items/icon_mat_resin.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 12846,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '天然与有机材料图标（松脂、木炭、藤蔓、猪皮、强化涂层）',
+    alt: { zh: '琥珀松脂与冷木炭材料图标', en: 'Amber pine resin and charcoal material icon' },
+  },
+  mat_metal: {
+    id: 'icon_mat_metal',
+    category: 'item',
+    url: '/src/assets/art/items/icon_mat_metal.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 10062,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '锻造石料、金属零件与工具图标（磨刀石、秘银锻石、废铁、火把、罗盘）',
+    alt: { zh: '磨刀石与废铁零件图标', en: 'Whetstone and salvaged scrap metal icon' },
+  },
+  mat_bone: {
+    id: 'icon_mat_bone',
+    category: 'item',
+    url: '/src/assets/art/items/icon_mat_bone.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 9314,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '兽骨、暗影碎片与遗物材料图标（寒地兽骨、暗影碎片、骨符、孢子、古物）',
+    alt: { zh: '寒地兽骨与蚀刻黑石碎片图标', en: 'Frostland bone and etched shard icon' },
+  },
+  potion_tonic: {
+    id: 'icon_potion_tonic',
+    category: 'item',
+    url: '/src/assets/art/items/icon_potion_tonic.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 11152,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '琥珀药剂与增益饮剂图标（精力药剂、灵泉药剂及炼金药水）',
+    alt: { zh: '暖琥珀色精力与灵泉药剂瓶图标', en: 'Warm amber apothecary tonic phial icon' },
+  },
+  potion_antidote: {
+    id: 'icon_potion_antidote',
+    category: 'item',
+    url: '/src/assets/art/items/icon_potion_antidote.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 10788,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '解毒与净化药瓶图标（草药解毒剂、净化/静林类药剂）',
+    alt: { zh: '暗红火漆封口的解毒草药瓶图标', en: 'Wax-sealed herbal antidote bottle icon' },
+  },
+  potion_bandage: {
+    id: 'icon_potion_bandage',
+    category: 'item',
+    url: '/src/assets/art/items/icon_potion_bandage.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 11976,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '外伤包扎与止血用品图标（战地绷带与松脂药膏）',
+    alt: { zh: '战地亚麻绷带与铜制药膏盒图标', en: 'Linen field bandage and salve tin icon' },
+  },
+  weapon_dagger: {
+    id: 'icon_weapon_dagger',
+    category: 'item',
+    url: '/src/assets/art/items/icon_weapon_dagger.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 6932,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '匕首与利刃类武器图标（锈蚀匕首、余烬之刃、猎刃、咒刃、仪式匕首、手术刀等）',
+    alt: { zh: '锈蚀铁匕首与皮革缠柄短刃图标', en: 'Weathered iron hunting dagger icon' },
+  },
+  weapon_spear: {
+    id: 'icon_weapon_spear',
+    category: 'item',
+    url: '/src/assets/art/items/icon_weapon_spear.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 5904,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '长矛、骨刺与长柄武器图标（猎骨长矛、骨刺、鹿角战刃、荆鞭、噬魂鞭笞者）',
+    alt: { zh: '寒地兽骨长矛图标', en: 'Bone-tipped hunting spear icon' },
+  },
+  weapon_axe: {
+    id: 'icon_weapon_axe',
+    category: 'item',
+    url: '/src/assets/art/items/icon_weapon_axe.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 5594,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '战斧与重型钝器武器图标（霜铁战斧、朽木棍、骇人骨棒、黑檀木棒、雪王肾结石）',
+    alt: { zh: '霜铁战斧与重型战器图标', en: 'Heavy frostiron battle axe icon' },
+  },
+};
+
+const EXACT_ITEM_ICON_MAP: Record<string, ItemIconKey> = {
+  // Food
+  raw_meat: 'food_meat',
+  cooked_meat: 'food_meat',
+  elk_meat: 'food_meat',
+  cooked_elk_meat: 'food_meat',
+  boar_meat: 'food_meat',
+  cooked_boar_meat: 'food_meat',
+  yeti_meat: 'food_meat',
+  own_flesh: 'food_meat',
+  red_berry: 'food_berry',
+  blue_berry: 'food_berry',
+  purple_berry: 'food_berry',
+  black_berry: 'food_berry',
+  yellow_berry: 'food_berry',
+  unknown_tuber: 'food_berry',
+  eternal_fruit: 'food_berry',
+  sugarcane: 'food_berry',
+  milk_mushroom: 'food_mushroom',
+  matsutake: 'food_mushroom',
+  chlorophyll_essence: 'food_mushroom',
+  tobacco: 'food_mushroom',
+  // Materials & Tools
+  pine_resin: 'mat_resin',
+  charcoal: 'mat_resin',
+  tough_vine: 'mat_resin',
+  boar_hide: 'mat_resin',
+  reinforced_coating: 'mat_resin',
+  scrap_metal: 'mat_metal',
+  whetstone: 'mat_metal',
+  enhance_stone: 'mat_metal',
+  pine_torch: 'mat_metal',
+  cracked_compass: 'mat_metal',
+  bone_material: 'mat_bone',
+  shadow_shard: 'mat_bone',
+  ward_charm: 'mat_bone',
+  toxic_spore_gland: 'mat_bone',
+  altar_relic: 'mat_bone',
+  // Potions & Medicine
+  field_bandage: 'potion_bandage',
+  antidote: 'potion_antidote',
+  stamina_tonic: 'potion_tonic',
+  mana_elixir: 'potion_tonic',
+  // Weapons
+  rusty_dagger: 'weapon_dagger',
+  ember_blade: 'weapon_dagger',
+  cursed_blade: 'weapon_dagger',
+  hunter_blade: 'weapon_dagger',
+  ritual_dagger: 'weapon_dagger',
+  scalpel: 'weapon_dagger',
+  weeping_blood: 'weapon_dagger',
+  dark_ritual_bayonet: 'weapon_dagger',
+  mantis_twin_blades: 'weapon_dagger',
+  life_blade: 'weapon_dagger',
+  hunter_spear: 'weapon_spear',
+  bone_spike: 'weapon_spear',
+  thorn_whip: 'weapon_spear',
+  antler_warblade: 'weapon_spear',
+  soul_scourge: 'weapon_spear',
+  frost_axe: 'weapon_axe',
+  rotten_club: 'weapon_axe',
+  grim_bone_club: 'weapon_axe',
+  ebony_club: 'weapon_axe',
+  snow_king_stone: 'weapon_axe',
+};
+
+export function resolveItemIconKey(
+  itemId: string,
+  category?: ItemCategory | string
+): ItemIconKey | undefined {
+  if (itemId in EXACT_ITEM_ICON_MAP) {
+    return EXACT_ITEM_ICON_MAP[itemId];
+  }
+  if (category === 'weapon') return 'weapon_dagger';
+  if (category === 'food') return 'food_berry';
+  if (category === 'medicine') {
+    if (itemId.includes('purify') || itemId.includes('antidote') || itemId.includes('quiet') || itemId.includes('dew')) {
+      return 'potion_antidote';
+    }
+    if (itemId.includes('bandage')) return 'potion_bandage';
+    return 'potion_tonic';
+  }
+  if (category === 'material') return 'mat_bone';
+  if (category === 'tool') return 'mat_metal';
+  if (category === 'relic') return 'mat_bone';
+  return undefined;
+}
 
 export const NODE_TO_REGION_ART: Record<string, RegionArtKey> = {
   camp_edge: 'pine_forest',

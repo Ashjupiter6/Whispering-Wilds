@@ -115,14 +115,58 @@ async function main() {
       console.log(`Captured ${target.label}: ${path.relative(repoRoot, dest)}`);
     }
 
+    // Phase 2: Seed representative food, materials, potions & weapons and capture Satchel & Crafting
+    const { state: bagState, world: bagWorld } = newSession();
+    const seededBagRun = {
+      ...bagState,
+      inventory: [
+        { instanceId: 'w1', itemId: 'rusty_dagger', quantity: 1, durability: 12, maxDurability: 12, uses: 0 },
+        { instanceId: 'w2', itemId: 'hunter_spear', quantity: 1, durability: 14, maxDurability: 14, uses: 0 },
+        { instanceId: 'w3', itemId: 'frost_axe', quantity: 1, durability: 18, maxDurability: 18, uses: 0 },
+        { instanceId: 'f1', itemId: 'cooked_meat', quantity: 2 },
+        { instanceId: 'f2', itemId: 'red_berry', quantity: 3 },
+        { instanceId: 'f3', itemId: 'matsutake', quantity: 2 },
+        { instanceId: 'p1', itemId: 'stamina_tonic', quantity: 2 },
+        { instanceId: 'p2', itemId: 'antidote', quantity: 1 },
+        { instanceId: 'p3', itemId: 'field_bandage', quantity: 2 },
+        { instanceId: 'm1', itemId: 'pine_resin', quantity: 3 },
+        { instanceId: 'm2', itemId: 'whetstone', quantity: 2 },
+        { instanceId: 'm3', itemId: 'bone_material', quantity: 2 },
+      ],
+      equippedWeaponInstanceId: 'w1',
+    };
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.evaluate(
+      ([runKey, worldKey, runData, worldData]) => {
+        localStorage.setItem(runKey, JSON.stringify(runData));
+        localStorage.setItem(worldKey, JSON.stringify(worldData));
+      },
+      [RUN_STORAGE_KEY, WORLD_STORAGE_KEY, seededBagRun, bagWorld]
+    );
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.getByText('继续上次远征', { exact: true }).click();
+    await page.getByRole('button', { name: /行囊/ }).click();
+    await page.waitForSelector('[data-item-icon]', { timeout: 10000 });
+    await page.waitForTimeout(350);
+    const bagDest = path.join(outDir, '08-inventory-item-icons.png');
+    await page.screenshot({ path: bagDest, fullPage: true });
+    console.log(`Captured 行囊物品图标: ${path.relative(repoRoot, bagDest)}`);
+
+    await page.getByRole('button', { name: /制作/ }).click();
+    await page.waitForTimeout(350);
+    const craftDest = path.join(outDir, '09-crafting-item-icons.png');
+    await page.screenshot({ path: craftDest, fullPage: false });
+    console.log(`Captured 制作工坊图标: ${path.relative(repoRoot, craftDest)}`);
+
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(250);
-    const mobileDest = path.join(outDir, '08-mobile-layout.png');
+    await page.getByRole('button', { name: /冒险/ }).click();
+    await page.waitForTimeout(300);
+    const mobileDest = path.join(outDir, '10-mobile-layout.png');
     await page.screenshot({ path: mobileDest, fullPage: false });
     console.log(`Captured 移动端布局: ${path.relative(repoRoot, mobileDest)}`);
 
     assert.equal(failedAssets.length, 0, `Asset load failures: ${failedAssets.join(', ')}`);
-    console.log('ALL PHASE 1 ART ASSET SCREENSHOTS VERIFIED SUCCESSFULLY.');
+    console.log('ALL PHASE 1 & PHASE 2 ART ASSET SCREENSHOTS VERIFIED SUCCESSFULLY.');
   } finally {
     await browser.close();
     server.close();
