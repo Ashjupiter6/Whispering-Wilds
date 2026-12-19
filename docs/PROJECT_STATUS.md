@@ -1,5 +1,16 @@
 # 项目交接与工程状态
 
+## V0.4.0 Release Candidate 1（`release/v0.4.0-rc1` · 待最终发布批准）· 2026-12-19
+
+**Whispering Wilds V0.4.0 已在独立发布候选分支 `release/v0.4.0-rc1` 完成 P0 集成、剩余全部缺陷（`DEF-002` / `DEF-003` / `DEF-004`）修复、全量自动化门禁回归与真实浏览器最终验收（未合并 `main`、未推送 GitHub、未打正式发布标签，暂停等待最终发布批准）。**
+
+| 核对项 | 结果 |
+| --- | --- |
+| 分支与基线保护 | `integration/v040-full` 已以 `--ff-only` 集成 P0 修复 `cfc49f5`；`release/v0.4.0-rc1` 切自 `cfc49f5`（独立 worktree `D:\whispering-wilds-qa-v040`）；全部历史分支、worktree 与 `D:\whispering-wilds\docs\design\` 两份 Rev 2.1 原始设计稿完好未动 |
+| 缺陷闭环（4/4 `VERIFIED`） | **`DEF-001`（P0）**：双形态荒野之心转阶段不再触发 `VERSION_CONFLICT` 回滚，同时显式拦截逆向回退 `form2 → form1`；**`DEF-002`（P2）**：`APP_VERSION` 更新为 `V0.4.0` 并同步全部文档与测试；**`DEF-003`（P3）**：`/api/stats` 独立软限流优雅降级 HTTP 200 + 客户端 5s 节流/60s 退避；**`DEF-004`（P3）**：结局后点击「继承世界历史」先返回第 N 代标题页允许「换一位旅人」切换出身并完整保留跨代遗产。当前未决缺陷 **P0: 0 / P1: 0 / P2: 0 / P3: 0** |
+| 自动化门禁与构建（`VERIFIED`） | `npm.cmd run lint`（`tsc --noEmit`）0 错误；`npm.cmd test` 全量套件（含 `tests/v040-def001-boss-phase-storage.test.ts` 与 `tests/v040-rc1-release-readiness.test.ts`）0 失败 0 跳过；`validateEventRegistry()` 返回 `[]`；106 物品 / 30 配方 / 20 法术 / 31 敌人 / 192 事件 / 560 选项 / 0 `pendingFeatureTag`；`npm.cmd run build` 通过 |
+| 真实浏览器 RC1 验收（`VERIFIED`） | 隔离生产服务 `http://127.0.0.1:4179` + `Chromium 161.0.8219.4`：`QA-01` 自然游玩 113 操作、`QA-02` 核心系统 7/7、`QA-03` 全 6 结局 6/6（含双形态实机通关、负向门槛拦截、结局后回标题页选出身开第 2 代）、`QA-04` 刷新/双标签同步/冲突保护/死后禁续关 4/4、`QA-05` 20 屏双语响应式 0 溢出 0 泄漏且版本显示 `V0.4.0`，全程 **0 控制台/页面/请求错误** |
+
 ## V0.4.0 P0 缺陷修复分支（`fix/v040-def001-boss-phase-transition`）· 2026-12-19
 
 **针对真实浏览器最终验收发现的 P0 阻塞缺陷 `DEF-001`（双形态最终 BOSS 转阶段触发 `VERSION_CONFLICT` 软锁 4/6 结局），已在独立 worktree（`D:\whispering-wilds-qa-v040`）基于 `integration/v040-full`（`68fd110`）创建修复分支 `fix/v040-def001-boss-phase-transition` 完成修复、永久回归补齐与真实浏览器 6/6 结局复测（未合入 `integration/v040-full`/`main`、未推送 GitHub、未混入版本号或 P3 改动）。**

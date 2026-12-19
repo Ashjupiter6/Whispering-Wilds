@@ -2,7 +2,15 @@
 
 游戏版本取自 [`APP_VERSION`](src/game/config.ts)。下表日期使用本地提交时间（UTC+8）。
 
-## V0.4.0 全面玩法完成集成基线（`integration/v040-full` · 尚未合入 main / 未推送）· 2026-12-19
+## V0.4.0-rc1（`release/v0.4.0-rc1` · 发布候选，待批准合入 main / 未推送）· 2026-12-19
+
+- **P0 终局 BOSS 转阶段与存档安全修复（`DEF-001`，`cfc49f5`，已集成至 `integration/v040-full`）**：修复 `src/game/storage.ts` 中 `hasSemanticRegression` 误将【荒野之心】一形态击破原地转二形态的阶段计数器重置判为 `VERSION_CONFLICT` 导致 4/6 结局软锁的问题；同步新增显式校验封堵 `form2 → form1` 逆向回退及同场任意换怪，完整保留跨阶段单调字段、跨标签页冲突与死亡不可复活防线，并新增永久回归套件 `tests/v040-def001-boss-phase-storage.test.ts`。
+- **版本号正式升级（`DEF-002`）**：将 `src/game/config.ts` 的 `APP_VERSION` 更新为 `V0.4.0`，同步标题页/结局编年史展示、自动化测试断言与工程交接文档。
+- **统计上报限流与优雅降级（`DEF-003`）**：`server.ts` 为 `POST /api/stats` 拆分独立软限流（60 次/分钟，超限返回 HTTP 200 与 `rateLimited: true`，不刷盘且避免浏览器 429 控制台报错；AI 接口保持严格 429 保护）；`src/App.tsx` 增加客户端 5 秒节流与 60 秒退避。
+- **结局后跨代重开体验修复（`DEF-004`）**：`src/App.tsx` 新增 `handleReturnToTitleAfterEnding` 绑定至 `EndChronicleCard.onPlayAgain`，结局后点击「继承世界历史·第 N 代启程」先返回第 N 代标题页，允许点击「换一位旅人」切换出身后再开局，完整保留跨代已测绘节点、遗体、唯一 NPC 永久死亡与编年史。
+- **RC1 门禁与真实浏览器最终验收**：新增 `tests/v040-rc1-release-readiness.test.ts`；`tsc --noEmit`、全量测试与 `vite build` 全部通过；真实 `Chromium 161.0.8219.4` 隔离生产验收实现 6/6 结局全通、结局后回标题页选出身开第 2 代通过、存档刷新/双标签同步/冲突保护/死后禁续关通过、20 屏双语零溢出（显示 `V0.4.0`），全程 0 控制台/页面/请求错误。
+
+## V0.4.0 全面玩法完成集成基线（`integration/v040-full` · 历史记录）· 2026-12-19
 
 - **唯一集成基线保全（`ceedd67`）**：核查全部分支与 worktree 真实祖先拓扑，基于 `integration/v040-phase2`（`fed3432`，整合 Phase 1 `7590bb7` 与 Phase 2 Batch 1–2 `5d4d711`）合并 `feat/v040-phase2-batch3`（`9108ddc`），建立唯一清晰基线 `integration/v040-full`；保留全部历史分支、worktree 与 `docs/design/` 未提交 Rev 2.1 原稿。
 - **终局目录、战斗机制与双形态最终 BOSS（`b815c59`）**：
