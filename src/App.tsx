@@ -54,7 +54,7 @@ import { CombatPanel } from './components/CombatPanel.tsx';
 import { EndChronicleCard } from './components/EndChronicleCard.tsx';
 import { HudAndMemory, type ActiveTab } from './components/HudAndMemory.tsx';
 import { DiamondChoiceButton } from './components/InkPrimitives.tsx';
-import { RichProse, SceneArtwork } from './components/SceneArtwork.tsx';
+import { resolveNodeSceneArtKey, RichProse, SceneArtwork } from './components/SceneArtwork.tsx';
 import { TitleCard } from './components/TitleCard.tsx';
 import { TradePanel } from './components/TradePanel.tsx';
 import { WildsMap } from './components/WildsMap.tsx';
@@ -1154,7 +1154,11 @@ export default function App() {
                           </div>
                         ) : (
                           <div className="flex flex-col">
-                            <SceneArtwork artKey={currentEvent.artKey} lang={lang} hero />
+                            <SceneArtwork
+                              artKey={resolveNodeSceneArtKey(state.currentNodeId, state.weather, currentEvent.artKey)}
+                              lang={lang}
+                              hero
+                            />
                             <div className="relative z-10 -mt-10 px-1 sm:-mt-12">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="font-ledger text-xs tracking-[0.1em] text-[#e0c389]">
