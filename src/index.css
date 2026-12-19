@@ -282,3 +282,6 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(201, 166, 107, 0.48);
 }
+
+html:has(.map-dialog[open]) { overflow: hidden; }
+.map-dialog::backdrop { background: rgb(9 8 7 / 80%); }

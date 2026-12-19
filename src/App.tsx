@@ -48,6 +48,7 @@ import {
   type StorageSnapshot,
 } from './game/storage.ts';
 import type { GameState, ItemId, Language, SpellId, WorldHistory } from './game/types.ts';
+import { MapDialog } from './components/MapDialog.tsx';
 import { BottomNav } from './components/BottomNav.tsx';
 import { CombatPanel } from './components/CombatPanel.tsx';
 import { EndChronicleCard } from './components/EndChronicleCard.tsx';
@@ -142,6 +143,7 @@ export default function App() {
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => loadReducedMotionPref());
   const [activeTab, setActiveTab] = useState<ActiveTab>('adventure');
   const [mobileMapOpen, setMobileMapOpen] = useState(false);
+  const closeMobileMap = useCallback(() => setMobileMapOpen(false), []);
 
   const [initialSnap] = useState<StorageSnapshot>(() => loadStorageSnapshot());
   const [initialDeath] = useState(() => loadPendingDeath(initialSnap));
@@ -1385,12 +1387,7 @@ export default function App() {
 
             {/* 平板 / 手机端羊皮纸地图抽屉 */}
             {state.phase === 'PLAYING' && mobileMapOpen && (
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-label={copy.mapTitle}
-                className="fixed inset-0 z-50 flex items-end justify-center bg-[#090807]/80 p-2 sm:items-center sm:p-4 lg:hidden"
-              >
+              <MapDialog title={copy.mapTitle} onDismiss={closeMobileMap}>
                 <div className="relative max-h-[92dvh] w-full max-w-[540px] overflow-y-auto rounded-[2px] border border-[#c9a66b]/35 bg-[#161411] p-3">
                   <div className="mb-2 flex items-center justify-between border-b border-[#c9a66b]/20 pb-2">
                     <span className="font-display text-sm font-bold text-[#f3ece0]">
@@ -1421,7 +1418,7 @@ export default function App() {
                     onRest={() => void handleRest()}
                   />
                 </div>
-              </div>
+              </MapDialog>
             )}
           </>
         )}

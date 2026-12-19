@@ -100,7 +100,7 @@ export interface DiamondChoiceButtonProps {
  * Concept-art numbered diamond choice row:
  * - Left: rotated diamond numeral (`1`, `2`, `3`...)
  * - Center: Serif choice title + optional muted subtitle
- * - Right: crisp cost/effect indicator (`体力 -4`, etc.)
+ * - Below: wrapping cost/effect indicator (`体力 -4`, etc.)
  * - Active/featured/hover state switches to pale-gold wash with dark ink text.
  */
 export const DiamondChoiceButton: React.FC<DiamondChoiceButtonProps> = ({
@@ -121,7 +121,7 @@ export const DiamondChoiceButton: React.FC<DiamondChoiceButtonProps> = ({
         featured ? 'ink-choice-row-featured' : ''
       }`}
     >
-      <div className="flex items-center gap-3.5 min-w-0">
+      <div className="flex items-center gap-3.5 min-w-0 w-full">
         <span
           className="ink-choice-diamond w-6 h-6 shrink-0 rotate-45 border border-[#c9a66b]/65 bg-[#1b1814] text-[#e0c389] flex items-center justify-center transition-colors"
           aria-hidden="true"
@@ -130,8 +130,8 @@ export const DiamondChoiceButton: React.FC<DiamondChoiceButtonProps> = ({
             {index}
           </span>
         </span>
-        <div className="min-w-0">
-          <div className="font-display text-[15px] sm:text-base font-medium leading-snug truncate sm:whitespace-normal">
+        <div className="min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere]">
+          <div className="font-display text-[15px] sm:text-base font-medium leading-snug ink-choice-label">
             {label}
           </div>
           {subLabel && (
@@ -139,13 +139,13 @@ export const DiamondChoiceButton: React.FC<DiamondChoiceButtonProps> = ({
               {subLabel}
             </div>
           )}
+          {costLabel && (
+            <div className="ink-choice-cost mt-1 font-ledger text-xs sm:text-[13px] text-[#c9a66b] tracking-tight">
+              {costLabel}
+            </div>
+          )}
         </div>
       </div>
-      {costLabel && (
-        <span className="ink-choice-cost shrink-0 font-ledger text-xs sm:text-[13px] text-[#c9a66b] tracking-tight">
-          {costLabel}
-        </span>
-      )}
     </button>
   );
 };
