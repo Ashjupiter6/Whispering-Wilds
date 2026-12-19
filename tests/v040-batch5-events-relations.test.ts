@@ -15,15 +15,15 @@ import { GAME_EVENTS, validateEventRegistry } from '../src/game/events/registry.
 import type { GameState, InventoryItem } from '../src/game/types.ts';
 import { deathCause, fixedRoll, newSession } from './v011-fixtures.ts';
 
-test('V0.4.0 Batch 5: 185事件(152+Phase2三批33)注册零错误且27项未批准隔离继续严格Fail-Closed', () => {
-  assert.equal(GAME_EVENTS.length, 185);
-  assert.equal(GAME_EVENTS.flatMap((e) => e.choices).length, 535);
+test('V0.4.0 Batch 5: 192事件(152+Phase2三批33+终局7)注册零错误且27项隔离已全部完成依赖解封', () => {
+  assert.equal(GAME_EVENTS.length, 192);
+  assert.equal(GAME_EVENTS.flatMap((e) => e.choices).length, 560);
   assert.deepEqual(validateEventRegistry(), []);
 
   const pending = GAME_EVENTS.flatMap((e) =>
     e.choices.filter((c) => e.pendingFeatureTag || c.pendingFeatureTag || c.condition?.pendingFeatureTag)
   );
-  assert.equal(pending.length, 27);
+  assert.equal(pending.length, 0);
 });
 
 test('V0.4.0 Batch 5: E01林间回声跨代转移带V0.4.0涂层的遗体武器并保留实例与世界印记联动E03', () => {

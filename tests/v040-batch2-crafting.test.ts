@@ -38,12 +38,12 @@ function stockForRecipe(base: GameState, recipeId: string): GameState {
   return next;
 }
 
-test('V0.4.0 Batch 2: 25配方完整注册（烹饪3+锻造8+炼金14）且保留既有兼容导出', () => {
-  assert.equal(CRAFT_RECIPES.length, 25);
+test('V0.4.0 Batch 2: 30配方完整注册（烹饪3+锻造13+炼金14）且保留既有兼容导出', () => {
+  assert.equal(CRAFT_RECIPES.length, 30);
   assert.equal(CRAFT_RECIPES.filter((r) => r.station === 'cooking').length, 3);
-  assert.equal(CRAFT_RECIPES.filter((r) => r.station === 'forging').length, 8);
+  assert.equal(CRAFT_RECIPES.filter((r) => r.station === 'forging').length, 13);
   assert.equal(CRAFT_RECIPES.filter((r) => r.station === 'alchemy').length, 14);
-  assert.equal(new Set(CRAFT_RECIPES.map((r) => r.id)).size, 25);
+  assert.equal(new Set(CRAFT_RECIPES.map((r) => r.id)).size, 30);
   assert.equal(COOKING_RECIPES.length, 3);
   assert.equal(FIELD_CRAFT_RECIPES.length, 2);
 });

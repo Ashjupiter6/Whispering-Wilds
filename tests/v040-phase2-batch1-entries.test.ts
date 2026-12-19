@@ -47,7 +47,7 @@ test('Phase2 Batch 1 入口校验: 11 个事件零静态错误、营地/核心�
   const pendingCount = GAME_EVENTS.flatMap((e) =>
     e.choices.filter((c) => e.pendingFeatureTag || c.pendingFeatureTag || c.condition?.pendingFeatureTag)
   ).length;
-  assert.equal(pendingCount, 27);
+  assert.equal(pendingCount, 0);
 });
 
 test('Phase2 Batch 1 呼唤门槛与地点断言: 低于门槛不可遭遇，达标后可自然抽中全部 4 敌人', () => {

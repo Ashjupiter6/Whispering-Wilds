@@ -199,11 +199,11 @@ test('V0.3.2-B3-T4 旧档水合兼容且重复读档幂等：不重复扣减理�
   assert.equal(snap2.activeRun?.maxSanity, expectedMaxSanity);
 });
 
-test('V0.3.2-B3 事件注册及 27 项隔离身份、可见性和直接提交', () => {
+test('V0.3.2-B3 事件注册基线指纹与 V0.4.0 全部 27 项隔离解封验证', () => {
   assert.deepEqual(validateEventRegistry(), [], '事件注册表静态校验必须零错误');
-  // 原 V0.3.2 基线 152 事件 ID 指纹保持 100% 不变 + Phase 2 (Batch 1: 11 + Batch 2: 18 + Batch 3: 4) = 185
-  assert.equal(GAME_EVENTS.length, 185);
-  const baselineEventIds = GAME_EVENTS.filter((event) => event.arc !== 'phase2_proto')
+  // 原 V0.3.2 基线 152 事件 ID 指纹保持 100% 不变 + Phase 2 (33) + V0.4.0 终局 (7) = 192
+  assert.equal(GAME_EVENTS.length, 192);
+  const baselineEventIds = GAME_EVENTS.filter((event) => event.arc !== 'phase2_proto' && event.arc !== 'endgame_v040')
     .map((event) => event.id)
     .sort();
   assert.equal(baselineEventIds.length, 152);
@@ -213,27 +213,12 @@ test('V0.3.2-B3 事件注册及 27 项隔离身份、可见性和直接提交', 
   );
   const phase2Ids = GAME_EVENTS.filter((event) => event.arc === 'phase2_proto').map((event) => event.id);
   assert.equal(phase2Ids.length, 33);
-  const { state, world } = newSession();
-  const pending: string[][] = [];
-  for (const event of GAME_EVENTS) {
-    for (const choice of event.choices) {
-      const tag = event.pendingFeatureTag || choice.pendingFeatureTag || choice.condition?.pendingFeatureTag;
-      if (!tag) continue;
-      pending.push([event.id, choice.id, tag]);
-      const current = { ...state, currentEventId: event.id };
-      const availability = evaluateChoiceAvailability(choice, current, world);
-      assert.equal(availability.visible, false);
-      assert.ok(availability.disabledReason);
-      const rejected = resolveEventChoice(current, world, choice.id, fixedRoll);
-      assert.ok(rejected.error);
-      assert.equal(rejected.state, current);
-      assert.equal(rejected.world, world);
-    }
-  }
-  assert.equal(pending.length, 27, '现有 27 个 pendingFeatureTag 隔离项不得变动');
-  // a80d6c5 的事件、选项、标签三元组排序后计算的 SHA-256。
-  assert.equal(createHash('sha256').update(JSON.stringify(pending.sort())).digest('hex'),
-    '89c8ce627a446e98ea6dcd507c38779fa26ff900503af7ad2e0e55a8232db20d');
+  const endgameIds = GAME_EVENTS.filter((event) => event.arc === 'endgame_v040').map((event) => event.id);
+  assert.equal(endgameIds.length, 7);
+  const pending = GAME_EVENTS.flatMap((event) =>
+    event.choices.filter((choice) => Boolean(event.pendingFeatureTag || choice.pendingFeatureTag || choice.condition?.pendingFeatureTag))
+  );
+  assert.equal(pending.length, 0, 'V0.4.0 全部 27 个 pendingFeatureTag 隔离项应已完成依赖并解封');
 });
 
 test('V0.3.2-B3-T5 暗裔暗语三态互斥且可执行', () => {

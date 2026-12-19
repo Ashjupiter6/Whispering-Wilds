@@ -39,7 +39,7 @@ test('Phase2 Batch 2 入口校验: 18 个事件零错误、营地/核心零侵�
   const pendingCount = GAME_EVENTS.flatMap((e) =>
     e.choices.filter((c) => e.pendingFeatureTag || c.pendingFeatureTag || c.condition?.pendingFeatureTag)
   ).length;
-  assert.equal(pendingCount, 27, '27 项既有隔离暂不得擅自解封');
+  assert.equal(pendingCount, 0);
 });
 
 test('Phase2 Batch 2 呼唤门槛与地点断言: 低于门槛不可遭遇，达标可自然抽中全部 6 敌人', () => {

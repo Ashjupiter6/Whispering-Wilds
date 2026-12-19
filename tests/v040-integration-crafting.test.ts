@@ -23,6 +23,11 @@ const specs = [
   ['craft_hunter_spear', 'hunter_spear', 'scrap_metal bone_material bone_material tough_vine', 8],
   ['craft_frost_axe', 'frost_axe', 'scrap_metal scrap_metal frost_core bone_material', 10],
   ['craft_reinforced_coating', 'reinforced_coating', 'pine_resin enhance_stone', 6],
+  ['forge_ebony_club', 'ebony_club', 'tree_heart bone_material bone_material pine_resin pine_resin', 12],
+  ['forge_antler_warblade', 'antler_warblade', 'giant_elk_antler enhance_stone frost_core', 14],
+  ['forge_soul_scourge', 'soul_scourge', 'soul_fragment nightmare_matter tough_vine tough_vine', 14],
+  ['forge_mantis_twin_blades', 'mantis_twin_blades', 'mantis_left_arm mantis_right_arm enhance_stone', 14],
+  ['forge_life_blade', 'life_blade', 'tree_heart life_essence life_essence soul_fragment', 16],
   ['brew_minor_health', 'minor_health_potion', 'red_berry red_berry pine_resin', 4],
   ['brew_calming_potion', 'calming_potion', 'blue_berry blue_berry pine_resin', 4],
   ['brew_antidote', 'antidote', 'milk_mushroom pine_resin', 4],
@@ -43,8 +48,11 @@ test('所有配方原料有生产来源，战利品、商人和已开放事件�
   const sources = new Set(Object.values(NPCS_CATALOG).flatMap(n => n.baseStockIds ?? []));
   for (const enemy of Object.values(ENEMIES_CATALOG)) {
     if (enemy.guaranteedDrop) sources.add(enemy.guaranteedDrop);
+    if (enemy.bonusMaterialDrop) sources.add(enemy.bonusMaterialDrop.itemId);
     for (const item of [...enemy.lootItems ?? [], ...enemy.supplementalLoot?.items ?? []]) sources.add(item);
   }
+  // 巨鹿首杀在 combat.ts 中由代码保底发放 giant_elk_antler（不写入静态 lootItems 以免改变旧掉落池权重）
+  sources.add('giant_elk_antler');
   for (const event of GAME_EVENTS) for (const choice of event.choices) {
     if (event.pendingFeatureTag || choice.pendingFeatureTag || choice.condition?.pendingFeatureTag) continue;
     for (const id of choice.effect?.addItems ?? []) sources.add(id);

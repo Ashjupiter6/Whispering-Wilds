@@ -139,14 +139,14 @@ test('V0.2.2-B2 未核实法术/Kael隔离/待平衡分支全部 Fail-Closed 且
     }
   }
 
-  // 黑浆果随机重抽在 E07（仅 e07_leave 合法）时必须 100% 选中安全离开，绝不抽中 Kael/反转术式隔离选项
-  const e07State = enterEvent(state, 'event_b2_vine_bound_hunter', { reason: 'encounter' });
-  const kaelRes = resolveEventChoice(e07State, world, 'e07_kael_companion_assist', () => 0);
-  assert.equal(kaelRes.state, e07State);
+  // 无凯德同行时，e07_kael_companion_assist 仍被严格拦截；且黑浆果随机重抽在合法选项间正常收敛
+  const noKaelState = enterEvent({ ...state, companion: null }, 'event_b2_vine_bound_hunter', { reason: 'encounter' });
+  const kaelRes = resolveEventChoice(noKaelState, world, 'e07_kael_companion_assist', () => 0);
+  assert.equal(kaelRes.state, noKaelState);
 
-  const randomizedLeave = resolveEventChoice(e07State, world, 'e07_leave', () => 0);
+  const randomizedLeave = resolveEventChoice(noKaelState, world, 'e07_leave', () => 0);
   assert.equal(randomizedLeave.state.statuses.randomizeNextChoice, false);
-  assert.equal(randomizedLeave.state.turn, e07State.turn + 1);
+  assert.equal(randomizedLeave.state.turn, noKaelState.turn + 1);
 });
 
 test('V0.2.2-B2 E01 真实遗体实例转移保留全属性、标记取走且无遗体绝不凭空生成', () => {

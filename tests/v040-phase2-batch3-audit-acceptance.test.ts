@@ -31,7 +31,7 @@ test('Phase2 Batch 3 入口验收: 4 个探索/经济法术学习入口可达、
     GAME_EVENTS.flatMap((e) =>
       e.choices.filter((c) => e.pendingFeatureTag || c.pendingFeatureTag || c.condition?.pendingFeatureTag)
     ).length,
-    27
+    0
   );
 
   const { state: base, world } = newSession('exiled_hunter');

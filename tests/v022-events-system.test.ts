@@ -152,9 +152,8 @@ test('V0.2.2-B1 生产注册表精确保留原有24个事件、静态校验通�
   const errors = validateEventRegistry();
   assert.deepEqual(errors, []);
 
-  // 原规划的 10 个法术已于 Phase 2 Batch 1–3 全部进入正式法术目录（19 个法术），
-  // 但 Batch 2 事件中对应的 pendingFeatureTag 隔离项仍由下述测试保证严格 Fail-Closed
-  assert.equal(Object.keys(SPELLS_CATALOG).length, 19);
+  // V0.4.0 全量法术目录：20 个法术（含终局法术龙吟四海）
+  assert.equal(Object.keys(SPELLS_CATALOG).length, 20);
 });
 
 test('V0.2.2-B1 Legacy Compatibility Adapter 跨全地图与状态矩阵 100% 等价原算法', () => {

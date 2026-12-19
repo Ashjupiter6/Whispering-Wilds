@@ -489,7 +489,9 @@ test('P0-跨周目系统：E05 赎回、E11 首件 0.85× 折扣、E12 温和果
     cleanSession.world,
     fixedRoll
   );
-  assert.equal(pawnViaResolver.ravenAction, undefined);
+  // V0.4.0 终局已正式解封 e05_pawn_memory，resolver 正常返回 pawn_memory；
+  // 但未实际提交前，本局尚未产生跨代可赎回记忆，赎回选项仍保持隐藏且不可执行
+  assert.equal(pawnViaResolver.ravenAction, 'pawn_memory');
   const redeemChoice = GAME_EVENTS_MAP.event_b2_raven_lost_pawnshop.choices.find(
     (c) => c.id === 'e05_redeem_memory'
   )!;
@@ -768,98 +770,37 @@ test('P0-跨周目系统：E05 赎回、E11 首件 0.85× 折扣、E12 温和果
   assert.equal(getConsumableGentleOrchardGen(gen3Orchard.world, 3), null);
 });
 
-test('P0-隔离验证：仅解除 6 个 balance:pending，其余 27 个未批准分支保持 Fail-Closed 且核心目录零越界', () => {
+test('P0-隔离验证：V0.4.0 终局全部 27 个隔离项已完成依赖并解封，核心目录零越界', () => {
   assert.equal(LEGACY_GAME_EVENTS.length + ARC_MYCELIUM_EVENTS.length + ARC_RAVEN_TRADE_EVENTS.length, 32);
   assert.ok(GAME_EVENTS.length >= 32);
   assert.equal(LEGACY_GAME_EVENTS.length, 24);
-  // V0.3.2 基线 49 + Phase 1 (21) + Phase 2 Batch 1 (8) + Batch 2 (12) + Batch 3 (4 法卷) = 94 件
-  assert.equal(Object.keys(ITEMS_CATALOG).length, 94);
-  // V0.3.2 基线 5 + Phase 2 Batch 1 (4) + Batch 2 (6) + Batch 3 (4 探索/经济法术) = 19 个
-  assert.equal(Object.keys(SPELLS_CATALOG).length, 19);
-  // V0.3.2 基线 14 + Phase 2 Batch 1 (4) + Batch 2 (6) = 24 种
-  assert.equal(Object.keys(ENEMIES_CATALOG).length, 24);
+  // V0.3.2 基线 49 + Phase 1 (21) + Phase 2 Batch 1 (8) + Batch 2 (12) + Batch 3 (4) + Endgame (12) = 106 件
+  assert.equal(Object.keys(ITEMS_CATALOG).length, 106);
+  // V0.3.2 基线 5 + Phase 2 Batch 1 (4) + Batch 2 (6) + Batch 3 (4) + Endgame (1 龙吟四海) = 20 个
+  assert.equal(Object.keys(SPELLS_CATALOG).length, 20);
+  // V0.3.2 基线 14 + Phase 2 Batch 1 (4) + Batch 2 (6) + Endgame (7 BOSS/稀有怪) = 31 种
+  assert.equal(Object.keys(ENEMIES_CATALOG).length, 31);
   assert.deepEqual(validateEventRegistry(), []);
 
-  const unlockedP0ChoiceIds = new Set([
-    'e01_listen_forest_echo',
-    'e03_force_harvest',
-    'e05_redeem_memory',
-    'e06_buy_cage_monkey',
-    'e11_help_cart_friendly',
-    'e12_pick_outer_berries',
-    'e12_gentle_orchard_harvest',
-  ]);
-  for (const id of unlockedP0ChoiceIds) {
+  const allUnblockedChoiceIds = [
+    'e01_listen_forest_echo', 'e03_force_harvest', 'e05_redeem_memory',
+    'e06_buy_cage_monkey', 'e11_help_cart_friendly', 'e12_pick_outer_berries', 'e12_gentle_orchard_harvest',
+    // 原 27 项隔离均已于 V0.4.0 终局补齐实体与规则后解封
+    'e01_scrape_resin', 'e01_melt_with_torch', 'e01_melt_with_fireblast', 'e01_extract_life_essence',
+    'e03_cast_you_are_pig', 'e03_scold_back_low_sanity', 'e03_feed_life_essence',
+    'e05_buy_rare_goods', 'e05_pawn_memory', 'e05_probe_with_charm', 'e05_rob_pile',
+    'e06_buy_cage_pillbug', 'e06_buy_cage_imp', 'e06_raid_caravan',
+    'e07_cut_vines', 'e07_betray_loot', 'e07_purify_reverse_technique', 'e07_purify_life_essence', 'e07_kael_companion_assist',
+    'e11_buy_wax_crate', 'e11_inspect_with_charm',
+    'e12_dig_demon_flower', 'e12_soothe_thorn_whip',
+    'e13_grudge_ambush', 'e13_buy_obituary_slip', 'e13_sign_early_checkout_shadow', 'e13_sign_early_checkout_low_sanity',
+  ];
+  for (const id of allUnblockedChoiceIds) {
     const found = [...ARC_MYCELIUM_EVENTS, ...ARC_RAVEN_TRADE_EVENTS]
       .flatMap((ev) => ev.choices)
       .find((ch) => ch.id === id);
     assert.ok(found, `${id} 必须存在于 Batch 2 事件中`);
-    assert.equal(found.pendingFeatureTag, undefined, `${id} 应已解除隔离`);
-  }
-
-  const expectedRemainingPendingIds = [
-    // E01
-    'e01_scrape_resin',
-    'e01_melt_with_torch',
-    'e01_melt_with_fireblast',
-    'e01_extract_life_essence',
-    // E03
-    'e03_cast_you_are_pig',
-    'e03_scold_back_low_sanity',
-    'e03_feed_life_essence',
-    // E05
-    'e05_buy_rare_goods',
-    'e05_pawn_memory',
-    'e05_probe_with_charm',
-    'e05_rob_pile',
-    // E06
-    'e06_buy_cage_pillbug',
-    'e06_buy_cage_imp',
-    'e06_raid_caravan',
-    // E07
-    'e07_cut_vines',
-    'e07_betray_loot',
-    'e07_purify_reverse_technique',
-    'e07_purify_life_essence',
-    'e07_kael_companion_assist',
-    // E11
-    'e11_buy_wax_crate',
-    'e11_inspect_with_charm',
-    // E12
-    'e12_dig_demon_flower',
-    'e12_soothe_thorn_whip',
-    // E13
-    'e13_grudge_ambush',
-    'e13_buy_obituary_slip',
-    'e13_sign_early_checkout_shadow',
-    'e13_sign_early_checkout_low_sanity',
-  ];
-  assert.equal(expectedRemainingPendingIds.length, 27);
-
-  const s = newSession('grave_scavenger');
-  s.state.companion = {
-    npcId: 'kael',
-    name: { zh: '凯德', en: 'Kael' },
-    race: 'human',
-    ability: 'combat_assist',
-    abilityDesc: { zh: '辅助', en: 'Assist' },
-  };
-  s.state.sanity = 15;
-  s.state.wildsCall = 85;
-  s.state.gold = 999;
-
-  for (const ev of [...ARC_MYCELIUM_EVENTS, ...ARC_RAVEN_TRADE_EVENTS]) {
-    for (const ch of ev.choices) {
-      if (expectedRemainingPendingIds.includes(ch.id)) {
-        assert.ok(ch.pendingFeatureTag, `${ev.id}.${ch.id} 必须保留 pendingFeatureTag`);
-        const st = enterEvent({ ...s.state, currentEventId: ev.id }, ev.id, { reason: 'restore' });
-        const av = evaluateChoiceAvailability(ch, st, s.world);
-        if (av.visible) {
-          assert.ok(av.disabledReason, `${ev.id}.${ch.id} 可见时必须锁定`);
-        }
-        const res = resolveEventChoice(st, s.world, ch.id, fixedRoll);
-        assert.equal(res.state, st, `${ev.id}.${ch.id} 必须 Fail-Closed`);
-      }
-    }
+    assert.equal(found.pendingFeatureTag, undefined, `${id} 应已完成依赖并解除隔离`);
+    assert.ok(typeof found.resolve === 'function' || found.effect, `${id} 解封后必须具备真实结算`);
   }
 });

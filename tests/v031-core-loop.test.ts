@@ -271,7 +271,8 @@ test('V0.3.1-B2-01 (A1) 事件施法满足掌握与特殊理智限制、消耗�
       .filter((ch) => !ch.pendingFeatureTag && Boolean(ch.condition?.requiredSpellsAny))
       .map((ch) => ({ ev, ch }))
   );
-  assert.equal(spellEntries.length, 13);
+  // V0.3.2 原 13 项 + 原 27 项隔离中解封的 6 项法术选项 + V0.4.0 终局 1 项 = 20 项
+  assert.equal(spellEntries.length, 20);
 
   for (const { ev, ch } of spellEntries) {
     const { state, world } = newSession('exiled_hunter');
@@ -310,7 +311,16 @@ test('V0.3.1-B2-01 (A1) 事件施法满足掌握与特殊理智限制、消耗�
 
     // 满足条件结算，检查精确扣费（含净回复分支）
     const ready = enterEvent(
-      { ...state, knownSpells: [spellId], mana: 30, maxMana: 45, sanity: 30, maxSanity: 100 },
+      {
+        ...state,
+        knownSpells: [spellId],
+        gold: Math.max(state.gold, ch.goldCost ?? 0),
+        stamina: Math.max(state.stamina, ch.staminaCost ?? 0),
+        mana: 30,
+        maxMana: 45,
+        sanity: 30,
+        maxSanity: 100,
+      },
       ev.id,
       { reason: 'encounter' }
     );
@@ -403,11 +413,11 @@ test('V0.3.1-B2-02 (B1) 尼克斯低理智(<35)调查免理智损耗并获额外
 test('V0.3.1-B3-01 (C1) 主动袭杀行商幂等触发跨周目商队通缉，区分劫匪自卫并跑通双倍物价/E11逃跑/马罗销账闭环', async (t) => {
   installIsolatedStorage(t);
 
-  // 1. 确认 Batch 2 的 27 个 pendingFeatureTag 隔离项完整未解除
+  // 1. V0.4.0 终局：原 27 个 pendingFeatureTag 隔离项已全部完成依赖并解封
   const pendingCount = GAME_EVENTS.flatMap((ev) =>
     ev.choices.filter((ch) => Boolean(ev.pendingFeatureTag || ch.pendingFeatureTag || ch.condition?.pendingFeatureTag))
   ).length;
-  assert.equal(pendingCount, 27);
+  assert.equal(pendingCount, 0);
 
   // 2. 自卫反击拦路劫匪（v3_cmb_desperate_bandit 复用 enemy_npc_wanderer）绝不触发商队通缉
   const sDefend = newSession('exiled_hunter');

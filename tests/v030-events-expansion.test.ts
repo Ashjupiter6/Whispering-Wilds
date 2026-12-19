@@ -93,7 +93,7 @@ test('V0.3.0-01 注册完整性、总数(152+11+18+4=185)、10大分类配额与
   assert.equal(V040_PHASE2_BATCH1_EVENTS.length, 11);
   assert.equal(V040_PHASE2_BATCH2_EVENTS.length, 18);
   assert.equal(V040_PHASE2_BATCH3_EVENTS.length, 4);
-  assert.equal(GAME_EVENTS.length, 185);
+  assert.equal(GAME_EVENTS.length, 192);
   assert.deepEqual(validateEventRegistry(), []);
 
   const expectedQuotas: Record<V3EventCategory, number> = {
