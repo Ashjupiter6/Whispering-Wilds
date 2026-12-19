@@ -563,6 +563,8 @@ function canPrepareFireSource(state: GameState, world?: WorldHistory): boolean {
     if (!repaired.error && canPerformAnyStaminaAction(repaired.state, world)) return true;
     const enhanced = enhanceWeaponWithStone(state, item.instanceId);
     if (!enhanced.error && canPerformAnyStaminaAction(enhanced.state, world)) return true;
+    const coated = applyCoatingToWeapon(state, item.instanceId);
+    if (!coated.error && canPerformAnyStaminaAction(coated.state, world)) return true;
   }
   // 按配方顺序预览材料链。仅构建临时物品，不推进正式实例序号。
   let preview = state;
@@ -579,12 +581,38 @@ function canPrepareFireSource(state: GameState, world?: WorldHistory): boolean {
   return false;
 }
 
+/** 仅用于进食预判。净化不推进回合，不能绕过本回合用药限制。 */
+function previewNauseaCure(state: GameState): GameState {
+  if (state.statuses.nauseaActions <= 0 || !state.inventory.some(it => it.quantity > 0 &&
+      ITEMS_CATALOG[it.itemId]?.curesNausea && !supplyUseError(state, it.itemId))) return state;
+  return { ...state, statuses: { ...state.statuses, nauseaActions: 0 } };
+}
+
 /** 非战斗只能通过行囊、地图、当前交易与已注册的事件选项脱困。预判不抽随机数、不生成物品。 */
 function canRecoverInField(state: GameState, world?: WorldHistory): boolean {
   if (state.sanity >= RESOURCE_CONFIG.lowSanityThreshold) return true;
   if (state.companion && canPerformAnyStaminaAction(dismissCompanion(state), world)) return true;
   if (canPrepareFireSource(state, world)) return true;
+  if (canRecoverWithSupplies(state, world)) return true;
 
+  // 按统一预检先扣原料与体力，再验证成品是否能解锁行动或恢复。不能把原料再次当作补给。
+  for (const recipe of CRAFT_RECIPES) {
+    const def = ITEMS_CATALOG[recipe.result];
+    if (recipe.station !== 'alchemy' && !def.isFireSource &&
+        recipe.result !== 'whetstone' && recipe.result !== 'reinforced_coating') continue;
+    const plan = previewCraftRecipe(state, recipe);
+    if (plan.error) continue;
+    const inventory = [...plan.state.inventory, {
+      instanceId: recipe.id, itemId: recipe.result, quantity: 1, durability: def.maxDurability,
+    }];
+    const preview = { ...plan.state, inventory };
+    if (canPerformAnyStaminaAction(preview, world) || canPrepareFireSource(preview, world) ||
+        canRecoverWithSupplies(preview, world)) return true;
+  }
+  return false;
+}
+
+function canRecoverWithSupplies(state: GameState, world?: WorldHistory): boolean {
   // 先试用现有补给准备事件。药剂、法卷不推进回合，必须扣掉用于准备的物品。
   let prepared = state;
   for (const item of state.inventory) {
@@ -621,6 +649,7 @@ function canRecoverInField(state: GameState, world?: WorldHistory): boolean {
   if (prepared !== state && canPerformAnyStaminaAction(prepared, world)) return true;
 
   // 累计能否通过进食解锁睡眠，不改变其他物品的当前食用门槛。
+  prepared = previewNauseaCure(prepared);
   let potentialSanity = prepared.sanity;
   for (const item of prepared.inventory) {
     if (item.quantity <= 0) continue;
@@ -690,6 +719,7 @@ function canBuyRecovery(state: GameState, world?: WorldHistory): boolean {
 export function hasAnyStaminaRecoveryOption(state: GameState, world?: WorldHistory): boolean {
   if (!canAct(state)) return false;
   if (!state.combat) return canRecoverInField(state, world) || canBuyRecovery(state, world);
+  const eating = previewNauseaCure(state);
   for (const item of state.inventory) {
     if (item.quantity <= 0) continue;
     const def = ITEMS_CATALOG[item.itemId];
@@ -703,7 +733,7 @@ export function hasAnyStaminaRecoveryOption(state: GameState, world?: WorldHisto
     if (def?.category === 'food') {
       const id = item.itemId as FoodId;
       const fx = FOOD_EFFECTS[id];
-      if (!fx || foodUseError(state, id)) continue;
+      if (!fx || foodUseError(eating, id)) continue;
       if ((fx.staminaDelta ?? 0) > 0 || fx.staminaToFull || fx.restoreAllToFull ||
           fx.isAltarRelic) return true;
     }
@@ -3028,15 +3058,17 @@ export function buyFromTradeSessionWithWorld(
   const npcId = state.trade.npcId;
   const fac = state.trade.faction;
   const shop = currentEncounterShop(state);
+  // 本次售出只计算一次余量，面板报价和同场库存使用同一个结果。
+  const remainingStock = offer.stock - 1;
   if (shop) {
-    next = { ...next, encounterShop: { ...shop, remaining: { ...shop.remaining, [itemId]: offer.stock - 1 } } };
+    next = { ...next, encounterShop: { ...shop, remaining: { ...shop.remaining, [itemId]: remainingStock } } };
   }
   const relBonus = 3;
 
   let nextWorld = world;
   let updatedTrade = {
     ...state.trade,
-    offers: state.trade.offers.map((o) => (o.itemId === itemId ? { ...o, stock: o.stock - 1 } : o)),
+    offers: state.trade.offers.map((o) => (o.itemId === itemId ? { ...o, stock: remainingStock } : o)),
   };
 
   // 首件跨周目折扣仅生效一次：购买首件后立刻消费凭据并还原后续商品价格

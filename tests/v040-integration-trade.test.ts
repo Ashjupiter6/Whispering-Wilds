@@ -60,6 +60,28 @@ for (const mode of ['open', 'closed', 'both', 'other encounter']) {
   });
 }
 
+test('同一遭遇新旧库存记录不一致时，任一已售罄都不会补回，报价与存读保持一致', t => {
+  t.after(reset);
+  for (const oldSold of [1, 2]) {
+    reset();
+    const opened = visit();
+    let bought = buy(opened.state, opened.world, item, fixedRoll);
+    if (oldSold === 1) bought = buy(bought.state, bought.world!, item, fixedRoll);
+    const mixed = { ...bought.state, encounterTradePurchases: {
+      eventSeq: bought.state.activeEventSeq, npcId: 'marrow', purchased: { [item]: oldSold },
+    } };
+    assert.ok(save(mixed, bought.world!).ok);
+    const first = load();
+    assert.equal(stock(first.activeRun!), 0);
+    assert.equal(first.activeRun!.encounterShop?.remaining[item], 0);
+    assert.ok(save(close(first.activeRun!), first.world).ok);
+    const second = load();
+    const reopened = choose(second.activeRun!, second.world, entry, noRoll);
+    assert.equal(stock(reopened.state), 0);
+    assert.equal(buy(reopened.state, reopened.world, item, noRoll).state, reopened.state);
+  }
+});
+
 test('同场门控重新生效时保留售罄，材料和药水分别扣减，下一次遭遇恢复', t => {
   reset();
   t.after(reset);

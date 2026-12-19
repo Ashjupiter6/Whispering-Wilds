@@ -16,7 +16,7 @@ import {
   validateWorldRelations,
 } from './events/worldRelations.ts';
 import { canAct, isCaravanAssaultTarget } from './actionRules.ts';
-import { POTION_BUFF_CATALOG, STATUS_CONFIG } from './config.ts';
+import { POTION_BUFF_CATALOG, POTION_RULES, STATUS_CONFIG } from './config.ts';
 import { buildNpcTradeSession, currentEncounterShop, initialTradeStock, NPCS_CATALOG, tradeBelongsToRun } from './data/npcs.ts';
 import { getChoiceById } from './events/registry.ts';
 
@@ -409,6 +409,7 @@ function validRunHistory(raw: Partial<Record<
       !validGrowthEntry(growth.talkingMushroom, 'feeds'))) return false;
   if (combat === null || combat === undefined) return true;
   if (!isPlainRecord(combat)) return false;
+  if (combat.round !== undefined && (!isFiniteNumber(combat.round) || !Number.isSafeInteger(combat.round) || combat.round < 1)) return false;
   const { hasCastSpell, shadowMeldFreeSpellUsed, initiatedByPlayerAssault } = combat;
   if (initiatedByPlayerAssault !== undefined && typeof initiatedByPlayerAssault !== 'boolean') return false;
   if (initiatedByPlayerAssault === true &&
@@ -822,33 +823,28 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
   const lastHighlightedFlag = worldMemory.some(entry => entry.flag === state.lastHighlightedFlag)
     ? state.lastHighlightedFlag : null;
 
-  // V0.4.0 TimedModifier 计时域归一化（旧档缺省一律视为 'exploration_action'）
+  // 旧祝福、诅咒按探索行动计时。已注册药效以目录为准，防止错域或超长药效。
   const rawModifiers = Array.isArray(state.modifiers) ? state.modifiers : [];
   const normalizedModifiers = rawModifiers
-    .filter((m) => m && typeof m.id === 'string' && isFiniteNumber(m.remainingActions) && m.remainingActions > 0)
+    .filter((m) => m && typeof m.id === 'string' && Number.isSafeInteger(m.remainingActions) && m.remainingActions > 0)
     .map((m) => {
-      const validUnit =
-        m.durationUnit === 'exploration_action' ||
-        m.durationUnit === 'combat_round' ||
-        m.durationUnit === 'combat_encounter';
-      const defaultUnit = POTION_BUFF_CATALOG[m.id]?.durationUnit ?? 'exploration_action';
+      const potion = Object.hasOwn(POTION_BUFF_CATALOG, m.id) ? POTION_BUFF_CATALOG[m.id] : undefined;
       return {
         ...m,
-        durationUnit: validUnit ? m.durationUnit : defaultUnit,
+        kind: potion?.kind ?? m.kind,
+        durationUnit: potion?.durationUnit ?? 'exploration_action',
+        remainingActions: potion ? Math.min(m.remainingActions, potion.defaultDuration) : m.remainingActions,
       };
     });
 
   // V0.4.0 武器涂层字段归一化（缺失按无涂层处理，归 0 时清空涂层加成）
   const normalizedInventory = state.inventory.map((it) => {
     if (it.coatingCombatsLeft === undefined && it.coatingAtkBonus === undefined) return it;
-    const left =
-      typeof it.coatingCombatsLeft === 'number' && Number.isInteger(it.coatingCombatsLeft) && it.coatingCombatsLeft > 0
-        ? it.coatingCombatsLeft
-        : 0;
-    const bonus =
-      left > 0 && typeof it.coatingAtkBonus === 'number' && Number.isFinite(it.coatingAtkBonus) && it.coatingAtkBonus > 0
-        ? it.coatingAtkBonus
-        : 0;
+    const active = ITEMS_CATALOG[it.itemId]?.category === 'weapon' &&
+      Number.isSafeInteger(it.coatingCombatsLeft) && (it.coatingCombatsLeft ?? 0) > 0 &&
+      Number.isSafeInteger(it.coatingAtkBonus) && (it.coatingAtkBonus ?? 0) > 0;
+    const left = active ? Math.min(it.coatingCombatsLeft!, POTION_RULES.coatingCombats) : 0;
+    const bonus = active ? Math.min(it.coatingAtkBonus!, POTION_RULES.coatingAtkBonus) : 0;
     return { ...it, coatingCombatsLeft: left, coatingAtkBonus: bonus };
   });
 
@@ -861,6 +857,7 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
     const coatedIds = Array.from(new Set(rawIds.filter((id): id is string => typeof id === 'string' && id.length > 0)));
     normalizedCombat = {
       ...normalizedCombat,
+      round: normalizedCombat.round ?? 1,
       medicineUsedThisRound:
         typeof normalizedCombat.medicineUsedThisRound === 'boolean'
           ? normalizedCombat.medicineUsedThisRound
@@ -1339,15 +1336,16 @@ function hasSemanticRegression(
         if (!newEncounter && ((prior.initiatedByPlayerAssault === true) !== (current.initiatedByPlayerAssault === true) ||
             (prior.hasCastSpell && !current.hasCastSpell) ||
             (prior.shadowMeldFreeSpellUsed && !current.shadowMeldFreeSpellUsed))) return true;
-        if (!newEncounter && current.round === prior.round &&
-            ((prior.medicineUsedThisRound && !current.medicineUsedThisRound) ||
-             (prior.bloodhoundHealTriggeredThisRound && !current.bloodhoundHealTriggeredThisRound))) {
-          return true;
-        }
         if (!newEncounter) {
+          // 战斗回合推进必然伴随游戏回合推进。单改 round 不能刷新用药或吸血次数。
+          if (!Number.isSafeInteger(current.round) || current.round < 1 || current.round < prior.round ||
+              current.round - prior.round > candidateState.turn - previous.turn) return true;
+          if (current.round === prior.round &&
+              ((prior.medicineUsedThisRound && current.medicineUsedThisRound !== true) ||
+               (prior.bloodhoundHealTriggeredThisRound && current.bloodhoundHealTriggeredThisRound !== true))) return true;
           const priorCoated = prior.coatedWeaponInstanceIdsThisCombat ?? [];
           const currentCoated = current.coatedWeaponInstanceIdsThisCombat ?? [];
-          if (priorCoated.some((id) => !currentCoated.includes(id))) return true;
+          if (!Array.isArray(currentCoated) || priorCoated.some((id) => !currentCoated.includes(id))) return true;
         }
       }
       if (previous.seenUniqueEvents.some(id => !candidateState.seenUniqueEvents?.includes(id)) ||

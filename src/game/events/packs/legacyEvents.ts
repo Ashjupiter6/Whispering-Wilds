@@ -1009,7 +1009,8 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
       {
         id: 'challenge_giant_elk',
         label: { zh: '直面 BOSS「荒野巨鹿」', en: 'Challenge BOSS: The Giant Elk' },
-        hint: { zh: '高危战斗 · 击败唯一掉落【麋鹿肉】及战利品', en: 'Boss Battle · Guaranteed Giant Elk Meat' },
+        hint: { zh: '高危战斗 · 首次击败必得麋鹿肉与巨鹿角', en: 'Boss Battle · First victory grants Giant Elk Meat and a Giant Elk Antler' },
+        condition: { forbidSlainUniqueNpcIds: ['giant_elk'] },
         staminaCost: 5,
         resolve: () => ({
           narrative: {

@@ -137,8 +137,8 @@ export function CharacterTab({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {state.knownSpells.map((spellId) => {
               const spell = SPELLS_CATALOG[spellId];
-              const { cost, description } = combatSpellText(state, spell, lang);
-              const sanitySign = spell.sanityDeltaOnCast >= 0 ? `+${spell.sanityDeltaOnCast}` : `${spell.sanityDeltaOnCast}`;
+              const { cost, description, delta } = combatSpellText(state, spell, lang);
+              const sanitySign = delta > 0 ? `+${delta}` : String(delta);
               return (
                 <div
                   key={spellId}

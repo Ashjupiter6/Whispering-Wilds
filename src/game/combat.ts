@@ -14,7 +14,7 @@ import {
 } from './actionRules.ts';
 import { ITEMS_CATALOG } from './data/items.ts';
 import { normalizeUnitRoll, pickFromPool } from './events/resolver.ts';
-import { ENEMIES_CATALOG, RACE_LABELS } from './data/npcs.ts';
+import { ENEMIES_CATALOG, isUniqueNpcSlain, RACE_LABELS } from './data/npcs.ts';
 import { SPELLS_CATALOG, type SpellDefinition } from './data/spells.ts';
 import type {
   CombatState,
@@ -179,6 +179,13 @@ export function getEffectiveCombatSpellManaCost(
     return 0;
   }
   return spell.manaCost;
+}
+
+/** 战斗法术先按月露折算，之后再由通用理智规则处理振奋、呼唤、同行与上下限。 */
+export function combatSpellSanityDelta(state: GameState, spell: SpellDefinition): number {
+  const delta = spell.sanityDeltaOnCast;
+  return delta < 0 && state.modifiers.some(m => m.id === 'potion_moon_dew')
+    ? -Math.ceil(-delta / 2) : delta;
 }
 
 /** 施法、按钮与终局检查共用同一组门槛。 */
@@ -496,14 +503,17 @@ export function resolveEnemyTier(enemy: EnemyDefinition): EnemyTier {
   return enemy.isUniqueNpc ? 'unique_npc' : 'normal';
 }
 
-function rollEnemyLoot(enemy: EnemyDefinition, rng: () => number): ItemId | undefined {
-  if (!enemy.lootItems?.length) return undefined;
+function rollEnemyLoot(
+  enemy: EnemyDefinition, rng: () => number, pool: ItemId[] | undefined, tierShare = 1
+): ItemId | undefined {
+  if (!pool?.length) return undefined;
   const tier = resolveEnemyTier(enemy);
-  const chance = tier === 'normal' ? COMBAT_CONFIG.normalEnemyLootDropChance
+  const tierChance = tier === 'normal' ? COMBAT_CONFIG.normalEnemyLootDropChance
     : tier === 'elite' ? COMBAT_CONFIG.eliteEnemyLootDropChance : 1;
-  // 必触发的池只抽取物品，普通和精英先独立判定是否命中。
+  // 两槽分别掷点。新增物品保留混合池中的实际掉率，不占原池的份额。
+  const chance = tierChance * tierShare;
   if (chance === 1 || normalizeUnitRoll(rng) < chance) {
-    return pickFromPool(enemy.lootItems, rng);
+    return pickFromPool(pool, rng);
   }
   return undefined;
 }
@@ -550,8 +560,12 @@ function finalizeCombatVictory(
       worldFlags: [...nextWorld.worldFlags, GIANT_ELK_FIRST_ANTLER_WORLD_FLAG],
     };
   }
-  const picked = enemy && rollEnemyLoot(enemy, rng);
-  if (picked) {
+  const extra = enemy?.supplementalLoot;
+  for (const picked of [
+    enemy && rollEnemyLoot(enemy, rng, enemy.lootItems),
+    extra && rollEnemyLoot(enemy, rng, extra.items, extra.tierShare),
+  ]) {
+    if (!picked) continue;
     nextState = callbacks.grantItem(nextState, picked);
     const def = ITEMS_CATALOG[picked];
     droppedNamesZh.push(def.name.zh);
@@ -611,6 +625,7 @@ export function executeCombatPhysicalAttack(
   rng: () => number = Math.random
 ): { state: GameState; world: WorldHistory; victoryNarrative?: LocalizedText; error?: LocalizedText } {
   if (!state.combat || state.generation !== world.generation || !canAct(state)) return { state, world };
+  if (state.combat.enemyId === 'boss_giant_elk' && isUniqueNpcSlain('giant_elk', state, world)) return { state, world };
   const preview = computePhysicalDamagePreview(state);
   if (!preview.canAttack) return { state, world, error: preview.disabledReason };
 
@@ -777,6 +792,7 @@ export function executeCombatSpell(
 ): { state: GameState; world: WorldHistory; victoryNarrative?: LocalizedText } {
   if (!state.combat || state.generation !== world.generation ||
       !combatSpellAvailability(state, spellId).canCast) return { state, world };
+  if (state.combat.enemyId === 'boss_giant_elk' && isUniqueNpcSlain('giant_elk', state, world)) return { state, world };
   const spell = SPELLS_CATALOG[spellId];
 
   let nextState = state;
@@ -798,17 +814,15 @@ export function executeCombatSpell(
   }
 
   // 法术对理智的影响（清明结界正向反馈；月露使负向理智消耗减半向上取整）
-  const effectiveSanityDelta =
-    spell.sanityDeltaOnCast < 0 && nextState.modifiers.some((m) => m.id === 'potion_moon_dew')
-      ? -Math.ceil(Math.abs(spell.sanityDeltaOnCast) / 2)
-      : spell.sanityDeltaOnCast;
-  nextState = callbacks.applySanityChange(nextState, effectiveSanityDelta);
+  nextState = callbacks.applySanityChange(nextState, combatSpellSanityDelta(nextState, spell));
+  const delta = nextState.sanity - state.sanity;
+  const sanity = delta > 0 ? `+${delta}` : String(delta);
 
   if (spell.baseDamage) {
     nextCombat.enemyHp = Math.max(0, nextCombat.enemyHp - spell.baseDamage);
     nextCombat.logs.push({
-      zh: `你施放【${spell.name.zh}】，独立法术造成 ${spell.baseDamage} 点伤害（${spell.sanityDeltaOnCast >= 0 ? `理智+${spell.sanityDeltaOnCast}` : `理智${spell.sanityDeltaOnCast}`}）！`,
-      en: `Cast [${spell.name.en}] for ${spell.baseDamage} independent spell damage!`,
+      zh: `你施放【${spell.name.zh}】，独立法术造成 ${spell.baseDamage} 点伤害（理智${sanity}）！`,
+      en: `Cast [${spell.name.en}] for ${spell.baseDamage} independent spell damage (Sanity ${sanity})!`,
     });
   }
 
@@ -830,8 +844,8 @@ export function executeCombatSpell(
       });
     }
     nextCombat.logs.push({
-      zh: `【${spell.name.zh}】恢复了 +${healed} 生命与 +${spell.healStamina ?? 0} 体力。`,
-      en: `[${spell.name.en}] restores +${healed} HP and +${spell.healStamina ?? 0} Stamina.`,
+      zh: `【${spell.name.zh}】恢复了 +${healed} 生命与 +${spell.healStamina ?? 0} 体力（理智${sanity}）。`,
+      en: `[${spell.name.en}] restores +${healed} HP and +${spell.healStamina ?? 0} Stamina (Sanity ${sanity}).`,
     });
   }
   if (spell.healStamina) {

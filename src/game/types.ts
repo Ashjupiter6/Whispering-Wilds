@@ -313,6 +313,8 @@ export interface EnemyDefinition {
   baseAtk: number;
   goldReward: number;
   lootItems?: ItemId[];
+  /** 独立于原池判定。tierShare 为新增物品在 a89a75e 混合池中所占权重。 */
+  supplementalLoot?: { tierShare: number; items: ItemId[] };
   guaranteedDrop?: ItemId;
   escapeAllowed: boolean;
 }

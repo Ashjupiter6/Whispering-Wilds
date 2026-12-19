@@ -385,7 +385,8 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseHp: 18,
     baseAtk: 4,
     goldReward: 8,
-    lootItems: ['raw_meat', 'bone_material'],
+    lootItems: ['raw_meat'],
+    supplementalLoot: { tierShare: 1 / 2, items: ['bone_material'] },
     escapeAllowed: true,
   },
   wild_boar: {
@@ -399,7 +400,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseAtk: 5,
     goldReward: 10,
     guaranteedDrop: 'boar_meat',
-    lootItems: ['boar_hide'],
+    supplementalLoot: { tierShare: 1, items: ['boar_hide'] },
     escapeAllowed: true,
   },
   hunting_yeti: {
@@ -413,7 +414,8 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseAtk: 7,
     goldReward: 18,
     guaranteedDrop: 'yeti_meat',
-    lootItems: ['enhance_stone', 'frost_core', 'bone_material'],
+    lootItems: ['enhance_stone'],
+    supplementalLoot: { tierShare: 2 / 3, items: ['frost_core', 'bone_material'] },
     escapeAllowed: true,
   },
   boss_giant_elk: {
@@ -445,8 +447,8 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseHp: 28,
     baseAtk: 6,
     goldReward: 16,
-    // V0.4.0：霜核与霜髓药剂（低权，1/6）加入随机池
-    lootItems: ['whetstone', 'frost_axe', 'frost_core', 'whetstone', 'frost_core', 'frostmarrow_elixir'],
+    lootItems: ['whetstone', 'frost_axe'],
+    supplementalLoot: { tierShare: 3 / 6, items: ['frost_core', 'frost_core', 'frostmarrow_elixir'] },
     escapeAllowed: true,
   },
   enemy_fungoid_forager: {
@@ -461,7 +463,8 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseHp: 24,
     baseAtk: 5,
     goldReward: 14,
-    lootItems: ['milk_mushroom', 'antidote', 'life_essence', 'tough_vine'],
+    lootItems: ['milk_mushroom', 'antidote'],
+    supplementalLoot: { tierShare: 2 / 4, items: ['life_essence', 'tough_vine'] },
     escapeAllowed: true,
   },
   enemy_darkkin_drifter: {
@@ -476,8 +479,8 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseHp: 30,
     baseAtk: 7,
     goldReward: 20,
-    // V0.4.0：暗影碎片与月露（低权，1/6）加入随机池
-    lootItems: ['tome_abyssal_gaze', 'mana_elixir', 'shadow_shard', 'mana_elixir', 'shadow_shard', 'moon_dew'],
+    lootItems: ['tome_abyssal_gaze', 'mana_elixir'],
+    supplementalLoot: { tierShare: 3 / 6, items: ['shadow_shard', 'shadow_shard', 'moon_dew'] },
     escapeAllowed: true,
   },
   enemy_npc_erin: {
@@ -508,7 +511,8 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseAtk: 5,
     goldReward: 22,
     guaranteedDrop: 'antidote',
-    lootItems: ['field_bandage', 'purifying_draught'],
+    lootItems: ['field_bandage'],
+    supplementalLoot: { tierShare: 1 / 2, items: ['purifying_draught'] },
     escapeAllowed: true,
   },
   enemy_npc_kael: {
@@ -539,7 +543,8 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseAtk: 6,
     goldReward: 42,
     guaranteedDrop: 'enhance_stone',
-    lootItems: ['whetstone', 'field_bandage', 'reinforced_coating'],
+    lootItems: ['whetstone', 'field_bandage'],
+    supplementalLoot: { tierShare: 1 / 3, items: ['reinforced_coating'] },
     escapeAllowed: true,
   },
   enemy_npc_nyx: {

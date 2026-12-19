@@ -71,16 +71,16 @@ test('V0.4.0 Batch 3: 新增敌人材料与药水掉落池按分级概率与显�
   // 普通敌怪 70% 命中：野猪必掉 boar_meat + 随机 boar_hide；雪狼随机 bone_material
   assert.deepEqual(winEnemy('wild_boar', [0.5, 0]), ['boar_meat', 'boar_hide']);
   assert.deepEqual(winEnemy('wild_boar', [0.70]), ['boar_meat']);
-  assert.deepEqual(winEnemy('snow_wolf', [0.5, 0.9]), ['bone_material']);
+  assert.deepEqual(winEnemy('snow_wolf', [0.7, 0.34, 0.9]), ['bone_material']);
 
   // 精英敌怪 85% 命中：雪人 frost_core / bone_material；霜裔斥候 frost_core / frostmarrow_elixir；暗裔影卫 shadow_shard / moon_dew
-  assert.deepEqual(winEnemy('hunting_yeti', [0.5, 0.5]), ['yeti_meat', 'frost_core']);
-  assert.deepEqual(winEnemy('enemy_frost_scout', [0.5, 0.99]), ['frostmarrow_elixir']);
-  assert.deepEqual(winEnemy('enemy_darkkin_drifter', [0.5, 0.99]), ['moon_dew']);
+  assert.deepEqual(winEnemy('hunting_yeti', [0.85, 0.5, 0]), ['yeti_meat', 'frost_core']);
+  assert.deepEqual(winEnemy('enemy_frost_scout', [0.85, 0.4, 0.99]), ['frostmarrow_elixir']);
+  assert.deepEqual(winEnemy('enemy_darkkin_drifter', [0.85, 0.4, 0.99]), ['moon_dew']);
 
   // 唯一 NPC 100% 池：林 purifying_draught；马罗 reinforced_coating
-  assert.deepEqual(winEnemy('enemy_npc_lin', [0.99]), ['antidote', 'purifying_draught']);
-  assert.deepEqual(winEnemy('enemy_npc_marrow', [0.99]), ['enhance_stone', 'reinforced_coating']);
+  assert.deepEqual(winEnemy('enemy_npc_lin', [0.99, 0.49, 0.99]), ['antidote', 'field_bandage', 'purifying_draught']);
+  assert.deepEqual(winEnemy('enemy_npc_marrow', [0.99, 0.3, 0.99]), ['enhance_stone', 'field_bandage', 'reinforced_coating']);
 });
 
 test('V0.4.0 Batch 3: 分层节点调查采集按L0-L1/L2/L3-L5投放材料且单节点每局限一次', () => {

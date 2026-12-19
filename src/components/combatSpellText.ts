@@ -1,4 +1,5 @@
-import { getEffectiveCombatSpellManaCost } from '../game/combat.ts';
+import { combatSpellSanityDelta, getEffectiveCombatSpellManaCost } from '../game/combat.ts';
+import { applySanityDelta } from '../game/engine.ts';
 import type { SpellDefinition } from '../game/data/spells.ts';
 import type { GameState, Language } from '../game/types.ts';
 
@@ -7,7 +8,9 @@ export function combatSpellText(state: GameState, spell: SpellDefinition, lang: 
   const zh = lang === 'zh';
   const mana = getEffectiveCombatSpellManaCost(state, spell);
   const cost = zh ? `${mana} 法力` : `${mana} MP`;
-  if (mana === spell.manaCost) return { cost, description: spell.description[lang] };
+  const delta = applySanityDelta(state, combatSpellSanityDelta(state, spell)).sanity - state.sanity;
+  const free = mana < spell.manaCost;
+  if (!free && delta === spell.sanityDeltaOnCast) return { cost, delta, description: spell.description[lang] };
 
   const effects: string[] = [];
   if (spell.baseDamage) effects.push(zh ? `伤害 ${spell.baseDamage}` : `${spell.baseDamage} damage`);
@@ -17,10 +20,10 @@ export function combatSpellText(state: GameState, spell: SpellDefinition, lang: 
   }
   if (spell.healHp) effects.push(zh ? `生命 +${spell.healHp}` : `HP +${spell.healHp}`);
   if (spell.healStamina) effects.push(zh ? `体力 +${spell.healStamina}` : `Stamina +${spell.healStamina}`);
-  const delta = spell.sanityDeltaOnCast;
   effects.push(`${zh ? '理智' : 'Sanity'} ${delta > 0 ? '+' : ''}${delta}`);
   return {
-    cost: cost + (zh ? ' · 融入暗影首施免蓝' : ' · Shadow Meld (first cast)'),
+    cost: free ? cost + (zh ? ' · 融入暗影首施免蓝' : ' · Shadow Meld (first cast)') : cost,
+    delta,
     description: effects.join(' · '),
   };
 }
