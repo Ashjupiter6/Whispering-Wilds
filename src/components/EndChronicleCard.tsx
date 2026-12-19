@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Copy, Check, RotateCcw, RefreshCw, Skull, Flame } from 'lucide-react';
+import { Copy, Check, RotateCcw, RefreshCw, Skull, Flame, ScrollText } from 'lucide-react';
 import { APP_VERSION } from '../game/config.ts';
 import { ITEMS_CATALOG } from '../game/data/items.ts';
 import { MAP_NODES } from '../game/data/map.ts';
 import type { GameState, Language, WorldHistory } from '../game/types.ts';
+import { InkDivider } from './InkPrimitives.tsx';
 import { RichProse, SceneArtwork } from './SceneArtwork.tsx';
 
 interface EndChronicleCardProps {
@@ -29,6 +30,22 @@ export function EndChronicleCard({
 
   const isVictory = state.phase === 'VICTORY';
   const isDevoured = state.ending === 'DEVOURED_BY_WILDS';
+
+  const endingTag = isVictory
+    ? state.ending === 'VICTORY_COVENANT'
+      ? { zh: '结局 · 永夜契约', en: 'Ending · Covenant' }
+      : state.ending === 'VICTORY_DAWN_WARDEN'
+        ? { zh: '结局 · 破晓守望', en: 'Ending · Dawn Warden' }
+        : state.ending === 'VICTORY_VERDANT_CYCLE'
+          ? { zh: '结局 · 翠影循环', en: 'Ending · Verdant Cycle' }
+          : state.ending === 'VICTORY_ABYSSAL_SOVEREIGN'
+            ? { zh: '结局 · 深渊王座', en: 'Ending · Abyssal Sovereign' }
+            : state.ending === 'VICTORY_ASHEN_LONER'
+              ? { zh: '结局 · 灰烬孤行', en: 'Ending · Ashen Loner' }
+              : { zh: '结局 · 烽火生还', en: 'Ending · Watchtower Escape' }
+    : isDevoured
+      ? { zh: '特殊终局 · 荒野吞噬', en: 'Special End · Devoured' }
+      : { zh: '终局 · 荒野陨落', en: 'End · Fallen Traveler' };
 
   const heading = isVictory
     ? state.ending === 'VICTORY_COVENANT'
@@ -79,133 +96,173 @@ export function EndChronicleCard({
   };
 
   return (
-    <div className="animate-card-reveal flex flex-col gap-4 px-5 py-5">
-      <SceneArtwork artKey={isVictory ? 'beacon' : 'blizzard'} compact />
+    <div className="animate-ink-reveal flex flex-col bg-[#161411] text-[#f3ece0]">
+      {/* 终局水墨头图 */}
+      <div className="relative overflow-hidden border-b border-[#c9a66b]/20">
+        <SceneArtwork artKey={isVictory ? 'beacon' : 'blizzard'} hero />
+        <div className="relative z-10 -mt-12 px-5 pb-5 text-center sm:-mt-16 sm:px-8">
+          <div className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#c9a66b]/35 bg-[#14120f]/90 px-2.5 py-0.5 font-ledger text-[10.5px] tracking-[0.12em] text-[#e0c389]">
+            <span>{endingTag[lang]}</span>
+            <span>·</span>
+            <span>
+              {lang === 'zh'
+                ? `第 ${state.generation} 代 · ${state.origin.name.zh}`
+                : `Gen ${state.generation} · ${state.origin.name.en}`}
+            </span>
+          </div>
+          <h2 className="mt-2 flex items-center justify-center gap-2 font-display text-2xl font-bold tracking-wide text-[#f6f1e6] sm:text-3xl">
+            {isVictory ? (
+              <Flame className="h-5 w-5 text-[#e0c389]" />
+            ) : (
+              <Skull className="h-5 w-5 text-[#d46960]" />
+            )}
+            <span>{heading}</span>
+          </h2>
+        </div>
+      </div>
 
-      <div className="text-center">
-        <p className="font-ledger text-[11px] font-semibold tracking-wide text-[#a85412]">
-          {lang === 'zh'
-            ? `第 ${state.generation} 代 · ${state.origin.name.zh}`
-            : `Generation ${state.generation} · ${state.origin.name.en}`}
-        </p>
-        <h2 className="mt-1 flex items-center justify-center gap-2 font-display text-2xl font-bold text-[#241911]">
-          {isVictory ? <Flame className="h-5 w-5 text-[#a85412]" /> : <Skull className="h-5 w-5 text-[#8f2424]" />}
-          <span>{heading}</span>
-        </h2>
+      <div className="mx-auto flex w-full max-w-[780px] flex-col gap-5 px-5 py-6 sm:px-8">
         {state.lastOutcome && (
-          <p className="mt-2 text-sm leading-relaxed text-[#3e2e21]">
-            <RichProse text={state.lastOutcome.narrative[lang]} />
+          <p className="text-center text-[14.5px] leading-relaxed text-[#d6d0c4]">
+            <RichProse text={state.lastOutcome.narrative[lang]} tone="dark" />
           </p>
         )}
-      </div>
 
-      {/* 遗体与跨周目继承反馈 */}
-      {!isVictory && (
-        <div
-          className={`rounded-[4px] border p-3 text-xs ${
-            isDevoured
-              ? 'border-[#8f2424]/45 bg-[#8f2424]/10 text-[#7d1b1b]'
-              : 'border-[#241911]/18 bg-[#ebe0c5]/80 text-[#35261a]'
-          }`}
-        >
-          {isDevoured ? (
-            <p className="font-medium">
-              {lang === 'zh'
-                ? '你没有留下遗体或随身物品。下一代仍会继承已测绘的地图和唯一 NPC 的死亡记录。'
-                : 'Devoured by the Wilds: No corpse or retained items were left behind. Charted nodes and slain unique NPCs still persist.'}
-            </p>
-          ) : state.generatedCorpse ? (
-            <div>
-              <p className="font-semibold text-[#241911]">
+        {/* 遗体与跨周目继承反馈 */}
+        {!isVictory && (
+          <div
+            className={`rounded-[2px] border p-3.5 text-xs ${
+              isDevoured
+                ? 'border-[#b4433a]/50 bg-[#261614] text-[#f0c0bb]'
+                : 'border-[#c9a66b]/25 bg-[#1d1a16] text-[#d6d0c4]'
+            }`}
+          >
+            {isDevoured ? (
+              <p className="leading-relaxed">
                 {lang === 'zh'
-                  ? `已在【${currentNodeName}】留下未知遗体（后续角色探索至此可拾取遗留物）：`
-                  : `Unknown Corpse left at [${currentNodeName}]:`}
+                  ? '你没有留下遗体或随身物品。下一代仍会继承已测绘的地图和唯一 NPC 的死亡记录。'
+                  : 'Devoured by the Wilds: No corpse or retained items were left behind. Charted nodes and slain unique NPCs still persist.'}
               </p>
-              <p className="mt-1 font-ledger text-[11px] text-[#4b392a]">
-                {state.generatedCorpse.items.length > 0
-                  ? state.generatedCorpse.items.map((item) => {
-                      const id = typeof item === 'string' ? item : item.itemId;
-                      return ITEMS_CATALOG[id].name[lang];
-                    }).join(' · ')
-                  : lang === 'zh'
-                    ? '随身行囊空空，未留下物品。'
-                    : 'No items retained.'}
+            ) : state.generatedCorpse ? (
+              <div>
+                <p className="font-display text-sm font-semibold text-[#f3ece0]">
+                  {lang === 'zh'
+                    ? `已在【${currentNodeName}】留下未知遗体（后续旅人探索至此可拾取遗留物）：`
+                    : `Unknown Corpse left at [${currentNodeName}]:`}
+                </p>
+                <p className="mt-1.5 font-ledger text-xs text-[#c9a66b]">
+                  {state.generatedCorpse.items.length > 0
+                    ? state.generatedCorpse.items
+                        .map((item) => {
+                          const id = typeof item === 'string' ? item : item.itemId;
+                          return ITEMS_CATALOG[id].name[lang];
+                        })
+                        .join(' · ')
+                    : lang === 'zh'
+                      ? '随身行囊空空，未留下物品。'
+                      : 'No items retained.'}
+                </p>
+              </div>
+            ) : null}
+          </div>
+        )}
+
+        {/* 幸存者纪事卷轴 */}
+        <section className="rounded-[2px] border border-[#c9a66b]/28 bg-[#1c1915] p-5">
+          <div className="grid grid-cols-3 divide-x divide-[#c9a66b]/18 pb-4 text-center">
+            <div className="px-2">
+              <div className="font-ledger text-[10.5px] text-[#9d9689]">
+                {lang === 'zh' ? '终局位置' : 'Location'}
+              </div>
+              <div className="mt-1 font-display text-sm font-semibold text-[#f3ece0]">
+                {currentNodeName}
+              </div>
+            </div>
+            <div className="px-2">
+              <div className="font-ledger text-[10.5px] text-[#9d9689]">
+                {lang === 'zh' ? '经历回合' : 'Turns'}
+              </div>
+              <div className="mt-1 font-ledger text-base font-bold text-[#f3ece0]">
+                {state.turn}
+              </div>
+            </div>
+            <div className="px-2">
+              <div className="font-ledger text-[10.5px] text-[#9d9689]">
+                {lang === 'zh' ? '世界已测绘' : 'Charted'}
+              </div>
+              <div className="mt-1 font-ledger text-base font-bold text-[#e0c389]">
+                {Object.keys(world.chartedNodes).length}/14
+              </div>
+            </div>
+          </div>
+
+          <InkDivider className="mb-4" />
+
+          <div>
+            <div className="flex items-center gap-1.5 font-ledger text-[11px] font-semibold tracking-[0.12em] text-[#c9a66b]">
+              <ScrollText className="h-3.5 w-3.5" />
+              <span>{lang === 'zh' ? '幸存者纪事' : 'Survivor Chronicle'}</span>
+            </div>
+            {chronicleLoading ? (
+              <p className="mt-2 text-sm italic text-[#9d9689]">
+                {lang === 'zh' ? '正在铭刻荒野纪事…' : 'Inscribing chronicle...'}
               </p>
-            </div>
-          ) : null}
+            ) : state.chronicle ? (
+              <p className="mt-2 font-display text-[15px] italic leading-relaxed text-[#f3ece0]">
+                “{state.chronicle}”
+              </p>
+            ) : (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#e2857b]">
+                <span>{chronicleError}</span>
+                <button
+                  type="button"
+                  onClick={onRetryChronicle}
+                  className="inline-flex items-center gap-1 rounded-[2px] border border-[#c9a66b]/30 bg-[#24201a] px-2.5 py-1 font-ledger text-[11px] text-[#f3ece0] hover:border-[#c9a66b]/60"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  <span>{lang === 'zh' ? '重试' : 'Retry'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 下周目继承操作 */}
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <button
+            type="button"
+            onClick={handleCopyShare}
+            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#c9a66b]/35 bg-[#1f1c18] px-4 py-2.5 font-ledger text-xs font-semibold text-[#e7dfd1] transition-colors hover:border-[#c9a66b]/65 hover:bg-[#27231d]"
+          >
+            {copied ? (
+              <Check className="h-4 w-4 text-[#e0c389]" />
+            ) : (
+              <Copy className="h-4 w-4 text-[#c9a66b]" />
+            )}
+            <span>
+              {copied
+                ? lang === 'zh'
+                  ? '已复制战报'
+                  : 'Copied'
+                : lang === 'zh'
+                  ? '复制战报卡片'
+                  : 'Copy Card'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onPlayAgain}
+            className="ink-choice-row ink-choice-row-featured flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] px-4 py-2.5 font-display text-sm font-bold transition-opacity hover:opacity-95"
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span>
+              {lang === 'zh'
+                ? `继承世界历史·第 ${world.generation} 代启程`
+                : `Next Generation (Gen ${world.generation})`}
+            </span>
+          </button>
         </div>
-      )}
-
-      {/* 幸存者纪事 */}
-      <div className="rounded-[4px] border border-[#241911]/18 bg-[#f7efdc] p-4">
-        <div className="grid grid-cols-3 divide-x divide-[#241911]/12 border-b border-[#241911]/12 pb-3 text-center">
-          <div>
-            <div className="font-ledger text-[10px] text-[#65503e]">{lang === 'zh' ? '终局位置' : 'Location'}</div>
-            <div className="mt-0.5 font-ledger text-xs font-semibold text-[#241911]">{currentNodeName}</div>
-          </div>
-          <div>
-            <div className="font-ledger text-[10px] text-[#65503e]">{lang === 'zh' ? '经历回合' : 'Turns'}</div>
-            <div className="mt-0.5 font-ledger text-sm font-semibold text-[#241911]">{state.turn}</div>
-          </div>
-          <div>
-            <div className="font-ledger text-[10px] text-[#65503e]">{lang === 'zh' ? '世界已测绘' : 'Charted'}</div>
-            <div className="mt-0.5 font-ledger text-sm font-semibold text-[#a85412]">
-              {Object.keys(world.chartedNodes).length}/14
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-3">
-          <div className="font-ledger text-[10px] font-semibold tracking-wide text-[#65503e]">
-            {lang === 'zh' ? '幸存者纪事' : 'Survivor Chronicle'}
-          </div>
-          {chronicleLoading ? (
-            <p className="mt-1.5 text-sm italic text-[#65503e]">
-              {lang === 'zh' ? '正在铭刻荒野纪事…' : 'Inscribing chronicle...'}
-            </p>
-          ) : state.chronicle ? (
-            <p className="mt-1.5 text-[14px] italic leading-relaxed text-[#241911]">
-              “{state.chronicle}”
-            </p>
-          ) : (
-            <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-[#8f2424]">
-              <span>{chronicleError}</span>
-              <button
-                type="button"
-                onClick={onRetryChronicle}
-                className="inline-flex items-center gap-1 rounded-[3px] border border-[#241911]/20 bg-[#efe4ca] px-2 py-1 font-ledger text-[11px] text-[#241911]"
-              >
-                <RefreshCw className="h-3 w-3" />
-                <span>{lang === 'zh' ? '重试' : 'Retry'}</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 下周目继承开局 */}
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <button
-          type="button"
-          onClick={handleCopyShare}
-          className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[4px] border border-[#241911]/25 bg-[#ece0c2] px-4 py-2.5 font-ledger text-xs font-semibold text-[#241911] hover:bg-[#e1d1aa]"
-        >
-          {copied ? <Check className="h-4 w-4 text-[#285935]" /> : <Copy className="h-4 w-4 text-[#65503e]" />}
-          <span>{copied ? (lang === 'zh' ? '已复制战报' : 'Copied') : lang === 'zh' ? '复制战报卡片' : 'Copy Card'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onPlayAgain}
-          className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[4px] bg-[#a85412] px-4 py-2.5 font-display text-sm font-semibold text-[#fdf8ec] hover:bg-[#8b430d]"
-        >
-          <RotateCcw className="h-4 w-4" />
-          <span>
-            {lang === 'zh'
-              ? `继承世界历史·第 ${world.generation} 代启程`
-              : `Next Generation (Gen ${world.generation})`}
-          </span>
-        </button>
       </div>
     </div>
   );

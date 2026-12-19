@@ -1,0 +1,370 @@
+import { useState } from 'react';
+import { Flame, FlaskConical, Hammer } from 'lucide-react';
+import { STATUS_CONFIG } from '../game/config.ts';
+import { COOKING_RECIPES, CRAFT_RECIPES, FIELD_CRAFT_RECIPES, ITEMS_CATALOG } from '../game/data/items.ts';
+import { canAct } from '../game/actionRules.ts';
+import {
+  FREE_ALCHEMY_NODE_IDS,
+  pickFireSourceInstance,
+  previewCraftRecipe,
+  previewFieldCraft,
+  previewStaminaCooking,
+} from '../game/engine.ts';
+import type { GameState, Language } from '../game/types.ts';
+import { InkSectionHeader } from './InkPrimitives.tsx';
+
+type CraftStationFilter = 'all' | 'cooking' | 'forging' | 'alchemy';
+
+interface CraftingTabProps {
+  lang: Language;
+  state: GameState;
+  onCook: (recipeId: string, method: 'torch' | 'stamina') => void;
+  onCraft: (recipeId: string) => void;
+}
+
+export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) {
+  const [station, setStation] = useState<CraftStationFilter>('all');
+
+  const isFreeAlchemyShelter = FREE_ALCHEMY_NODE_IDS.has(state.currentNodeId);
+  const forgingRecipes = CRAFT_RECIPES.filter((r) => r.station === 'forging');
+  const unifiedIds = new Set(CRAFT_RECIPES.map((r) => r.id));
+  const extraLegacyFieldRecipes = FIELD_CRAFT_RECIPES.filter((r) => !unifiedIds.has(r.id));
+  const alchemyRecipes = CRAFT_RECIPES.filter((r) => r.station === 'alchemy');
+
+  const inCombat = state.combat !== null;
+  const canCook = canAct(state) && !inCombat;
+  const { error: staminaCookError, delta } = previewStaminaCooking(state);
+  const cookingStamina = delta > 0 ? `+${delta}` : String(-delta);
+  const fireSource = pickFireSourceInstance(
+    state.inventory,
+    STATUS_CONFIG.cookTorchDurabilityCost,
+    state.equippedWeaponInstanceId
+  );
+
+  const tabs: Array<{ id: CraftStationFilter; label: string }> = [
+    { id: 'all', label: lang === 'zh' ? '全部工坊' : 'All Stations' },
+    { id: 'cooking', label: lang === 'zh' ? `烹饪 (${COOKING_RECIPES.length})` : `Cooking (${COOKING_RECIPES.length})` },
+    {
+      id: 'forging',
+      label:
+        lang === 'zh'
+          ? `锻造 (${forgingRecipes.length + extraLegacyFieldRecipes.length})`
+          : `Forging (${forgingRecipes.length + extraLegacyFieldRecipes.length})`,
+    },
+    { id: 'alchemy', label: lang === 'zh' ? `炼金 (${alchemyRecipes.length})` : `Alchemy (${alchemyRecipes.length})` },
+  ];
+
+  return (
+    <div className="animate-ink-reveal flex flex-col gap-5 p-4 sm:p-5 text-[#f3ede0]">
+      <InkSectionHeader
+        title={lang === 'zh' ? '荒野制作 · 烹饪、锻造与炼金' : 'Field Crafting · Cooking, Forging & Alchemy'}
+        subtitle={
+          lang === 'zh'
+            ? '材料满足时将以淡金标亮。营地与猎人小屋内炼金免体力消耗。'
+            : 'Available ingredients highlight in pale gold. Alchemy is free at Camp & Cabin.'
+        }
+        right={
+          inCombat ? (
+            <span className="rounded-[2px] border border-[#b54a3d]/45 bg-[#9a342a]/18 px-2 py-0.5 font-ledger text-[11px] text-[#f0b4ac]">
+              {lang === 'zh' ? '战斗中暂不可制作' : 'Locked in combat'}
+            </span>
+          ) : undefined
+        }
+      />
+
+      {/* Station Filter Pills */}
+      <div className="flex flex-wrap gap-1.5">
+        {tabs.map((t) => {
+          const active = station === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setStation(t.id)}
+              className={`rounded-[2px] border px-2.5 py-1 font-ledger text-xs transition-colors cursor-pointer ${
+                active
+                  ? 'border-[#e0c389]/65 bg-[#c9a66b] font-semibold text-[#1c1812]'
+                  : 'border-[#f3ede0]/16 bg-[#1d1a16] text-[#c2bbb0] hover:border-[#c9a66b]/40 hover:text-[#f6f1e6]'
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 1. Field Cooking */}
+      {(station === 'all' || station === 'cooking') && (
+        <section className="flex flex-col gap-2.5">
+          <h3 className="flex items-center gap-1.5 border-b border-[#c9a66b]/20 pb-1.5 font-display text-sm font-semibold text-[#e0c389]">
+            <Flame className="h-4 w-4 text-[#c9a66b]" />
+            <span>
+              {lang === 'zh'
+                ? `营火烹饪（火源耐久或 ${cookingStamina} 体力）`
+                : `Field Cooking (Fire Durability or ${cookingStamina} Stamina)`}
+            </span>
+          </h3>
+          <div className="flex flex-col gap-2">
+            {COOKING_RECIPES.map((recipe) => {
+              const hasRaw = state.inventory.some(
+                (it) => it.itemId === recipe.inputFood && it.quantity > 0
+              );
+              const inDef = ITEMS_CATALOG[recipe.inputFood];
+              const outDef = ITEMS_CATALOG[recipe.outputFood];
+              const canStaminaCook = canCook && hasRaw && !staminaCookError;
+              const canTorchCook = canCook && hasRaw && Boolean(fireSource);
+
+              return (
+                <div
+                  key={recipe.id}
+                  className="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-[#f3ede0]/14 bg-[#1a1815] px-3.5 py-2.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="font-display text-sm font-medium text-[#f6f1e6]">
+                      <span className={hasRaw ? 'text-[#e0c389]' : 'text-[#8c857b]'}>
+                        {inDef.name[lang]}
+                      </span>
+                      <span className="mx-1.5 text-[#6f695f]">→</span>
+                      <span>{outDef.name[lang]}</span>
+                    </div>
+                    <p className="mt-0.5 font-prose text-xs text-[#9d9689]">{recipe.note[lang]}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      disabled={!canTorchCook}
+                      onClick={() => onCook(recipe.id, 'torch')}
+                      className={`rounded-[2px] px-2.5 py-1.5 font-ledger text-[11px] font-semibold transition-colors ${
+                        canTorchCook
+                          ? 'cursor-pointer bg-[#c9a66b] text-[#1c1812] hover:bg-[#dfc389]'
+                          : 'cursor-not-allowed border border-[#f3ede0]/10 bg-[#23201b] text-[#7a746a]'
+                      }`}
+                    >
+                      {fireSource
+                        ? ITEMS_CATALOG[fireSource.itemId].name[lang]
+                        : lang === 'zh'
+                          ? '火源烹饪'
+                          : 'Use Fire'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canStaminaCook}
+                      onClick={() => onCook(recipe.id, 'stamina')}
+                      className={`rounded-[2px] border px-2.5 py-1.5 font-ledger text-[11px] font-semibold transition-colors ${
+                        canStaminaCook
+                          ? 'cursor-pointer border-[#c9a66b]/45 bg-[#25211b] text-[#e0c389] hover:bg-[#312b22]'
+                          : 'cursor-not-allowed border-[#f3ede0]/10 bg-[#23201b] text-[#7a746a]'
+                      }`}
+                    >
+                      {lang === 'zh' ? `${cookingStamina}体力烹饪` : `${cookingStamina} Stam`}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* 2. Forging & Prep */}
+      {(station === 'all' || station === 'forging') && (
+        <section className="flex flex-col gap-2.5">
+          <h3 className="flex items-center gap-1.5 border-b border-[#c9a66b]/20 pb-1.5 font-display text-sm font-semibold text-[#e0c389]">
+            <Hammer className="h-4 w-4 text-[#c9a66b]" />
+            <span>{lang === 'zh' ? '锻造与整备' : 'Forging & Prep'}</span>
+          </h3>
+          <div className="flex flex-col gap-2">
+            {forgingRecipes.map((recipe) => {
+              const { ingredients: ingredientStates, effectiveStaminaCost, fireCost, error } =
+                previewCraftRecipe(state, recipe);
+              const canCraft = !error;
+              const costTags: string[] = [];
+              if (effectiveStaminaCost > 0) {
+                costTags.push(lang === 'zh' ? `${effectiveStaminaCost}体力` : `${effectiveStaminaCost} Stam`);
+              }
+              if (fireCost > 0) {
+                costTags.push(lang === 'zh' ? `火源${fireCost}耐久` : `${fireCost} Fire Dur`);
+              }
+              return (
+                <div
+                  key={recipe.id}
+                  className="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-[#f3ede0]/14 bg-[#1a1815] px-3.5 py-2.5"
+                >
+                  <div className="min-w-0 flex-1 text-xs">
+                    <div className="flex flex-wrap items-baseline gap-1">
+                      {ingredientStates.map((ing, idx) => (
+                        <span key={ing.itemId}>
+                          {idx > 0 ? <span className="text-[#6f695f]"> + </span> : ''}
+                          <span
+                            className={
+                              ing.hasEnough ? 'font-semibold text-[#e0c389]' : 'text-[#8c857b]'
+                            }
+                          >
+                            {ITEMS_CATALOG[ing.itemId].name[lang]}
+                            {ing.quantity > 1 ? ` ×${ing.quantity}` : ''}
+                          </span>
+                        </span>
+                      ))}
+                      <span className="mx-1 text-[#6f695f]">→</span>
+                      <strong className="font-display text-sm text-[#f6f1e6]">
+                        {ITEMS_CATALOG[recipe.result].name[lang]}
+                      </strong>
+                      {costTags.length > 0 && (
+                        <span className="ml-1 font-ledger text-[10.5px] text-[#c9a66b]">
+                          ({costTags.join(' · ')})
+                        </span>
+                      )}
+                    </div>
+                    {recipe.description && (
+                      <p className="mt-1 font-prose text-xs text-[#9d9689]">
+                        {recipe.description[lang]}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!canCraft}
+                    title={error?.[lang]}
+                    onClick={() => onCraft(recipe.id)}
+                    className={`rounded-[2px] px-3 py-1.5 font-ledger text-xs font-semibold transition-colors ${
+                      canCraft
+                        ? 'cursor-pointer bg-[#c9a66b] text-[#1c1812] hover:bg-[#dfc389]'
+                        : 'cursor-not-allowed border border-[#f3ede0]/10 bg-[#23201b] text-[#7a746a]'
+                    }`}
+                  >
+                    {lang === 'zh' ? '锻造' : 'Forge'}
+                  </button>
+                </div>
+              );
+            })}
+
+            {extraLegacyFieldRecipes.map((recipe) => {
+              const { ingredients: ingredientStates, error } = previewFieldCraft(state, recipe);
+              const canCraft = !error;
+              return (
+                <div
+                  key={recipe.id}
+                  className="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-[#f3ede0]/14 bg-[#1a1815] px-3.5 py-2.5"
+                >
+                  <div className="min-w-0 flex-1 text-xs">
+                    <div className="flex flex-wrap items-baseline gap-1">
+                      {ingredientStates.map((ing, idx) => (
+                        <span key={ing.itemId}>
+                          {idx > 0 ? <span className="text-[#6f695f]"> + </span> : ''}
+                          <span
+                            className={
+                              ing.hasEnough ? 'font-semibold text-[#e0c389]' : 'text-[#8c857b]'
+                            }
+                          >
+                            {ITEMS_CATALOG[ing.itemId].name[lang]}
+                            {ing.quantity > 1 ? ` ×${ing.quantity}` : ''}
+                          </span>
+                        </span>
+                      ))}
+                      <span className="mx-1 text-[#6f695f]">→</span>
+                      <strong className="font-display text-sm text-[#f6f1e6]">
+                        {ITEMS_CATALOG[recipe.result].name[lang]}
+                      </strong>
+                    </div>
+                    <p className="mt-1 font-prose text-xs text-[#9d9689]">{recipe.note[lang]}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!canCraft}
+                    title={error?.[lang]}
+                    onClick={() => onCraft(recipe.id)}
+                    className={`rounded-[2px] px-3 py-1.5 font-ledger text-xs font-semibold transition-colors ${
+                      canCraft
+                        ? 'cursor-pointer bg-[#c9a66b] text-[#1c1812] hover:bg-[#dfc389]'
+                        : 'cursor-not-allowed border border-[#f3ede0]/10 bg-[#23201b] text-[#7a746a]'
+                    }`}
+                  >
+                    {lang === 'zh' ? '锻造' : 'Forge'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* 3. Wilds Alchemy */}
+      {(station === 'all' || station === 'alchemy') && (
+        <section className="flex flex-col gap-2.5">
+          <h3 className="flex items-center gap-1.5 border-b border-[#7a9cb0]/30 pb-1.5 font-display text-sm font-semibold text-[#bfd8e6]">
+            <FlaskConical className="h-4 w-4 text-[#8eb2c7]" />
+            <span>
+              {lang === 'zh'
+                ? `荒野炼金（${isFreeAlchemyShelter ? '营地/猎屋免体力' : '野外消耗体力'}）`
+                : `Alchemy (${isFreeAlchemyShelter ? '0 Stamina at Camp/Cabin' : 'Stamina Cost in Wilds'})`}
+            </span>
+          </h3>
+          <div className="flex flex-col gap-2">
+            {alchemyRecipes.map((recipe) => {
+              const { ingredients: ingredientStates, effectiveStaminaCost, freeByShelter, error } =
+                previewCraftRecipe(state, recipe);
+              const canBrew = !error;
+              return (
+                <div
+                  key={recipe.id}
+                  className="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-[#7a9cb0]/25 bg-[#191d20] px-3.5 py-2.5"
+                >
+                  <div className="min-w-0 flex-1 text-xs">
+                    <div className="flex flex-wrap items-baseline gap-1">
+                      {ingredientStates.map((ing, idx) => (
+                        <span key={ing.itemId}>
+                          {idx > 0 ? <span className="text-[#6f695f]"> + </span> : ''}
+                          <span
+                            className={
+                              ing.hasEnough ? 'font-semibold text-[#e0c389]' : 'text-[#8c857b]'
+                            }
+                          >
+                            {ITEMS_CATALOG[ing.itemId].name[lang]}
+                            {ing.quantity > 1 ? ` ×${ing.quantity}` : ''}
+                          </span>
+                        </span>
+                      ))}
+                      <span className="mx-1 text-[#6f695f]">→</span>
+                      <strong className="font-display text-sm text-[#f6f1e6]">
+                        {ITEMS_CATALOG[recipe.result].name[lang]}
+                      </strong>
+                      <span className="ml-1 font-ledger text-[10.5px] text-[#8eb2c7]">
+                        (
+                        {freeByShelter
+                          ? lang === 'zh'
+                            ? '免体力'
+                            : '0 Stam'
+                          : lang === 'zh'
+                            ? `${effectiveStaminaCost}体力`
+                            : `${effectiveStaminaCost} Stam`}
+                        )
+                      </span>
+                    </div>
+                    {recipe.description && (
+                      <p className="mt-1 font-prose text-xs text-[#a5b1b8]">
+                        {recipe.description[lang]}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!canBrew}
+                    title={error?.[lang]}
+                    onClick={() => onCraft(recipe.id)}
+                    className={`rounded-[2px] border px-3 py-1.5 font-ledger text-xs font-semibold transition-colors ${
+                      canBrew
+                        ? 'cursor-pointer border-[#8eb2c7]/50 bg-[#23323b] text-[#d9ecf7] hover:bg-[#2c3f4a]'
+                        : 'cursor-not-allowed border-[#f3ede0]/10 bg-[#23201b] text-[#7a746a]'
+                    }`}
+                  >
+                    {lang === 'zh' ? '炼制' : 'Brew'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

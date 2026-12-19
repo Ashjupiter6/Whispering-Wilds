@@ -10,16 +10,19 @@ import {
   History,
   AlertTriangle,
   RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import { APP_VERSION_LABEL } from '../game/config.ts';
 import { canRecoverIntoWorld, type StorageSnapshot } from '../game/storage.ts';
 import type { CharacterOrigin, Language, WorldHistory } from '../game/types.ts';
 import { getUiCopy } from '../game/i18n.ts';
+import { InkDivider } from './InkPrimitives.tsx';
 import { SceneArtwork } from './SceneArtwork.tsx';
 
 interface TitleCardProps {
   lang: Language;
   soundEnabled: boolean;
+  reducedMotion: boolean;
   isBusy: boolean;
   snapshot: StorageSnapshot;
   hasSavedRun: boolean;
@@ -30,6 +33,7 @@ interface TitleCardProps {
   notice: string | null;
   onToggleLang: () => void;
   onToggleSound: () => void;
+  onToggleReducedMotion: () => void;
   onRerollOrigin: () => void;
   onStartNew: () => void;
   onResume: () => void;
@@ -42,6 +46,7 @@ interface TitleCardProps {
 export function TitleCard({
   lang,
   soundEnabled,
+  reducedMotion,
   isBusy,
   snapshot,
   hasSavedRun,
@@ -52,6 +57,7 @@ export function TitleCard({
   notice,
   onToggleLang,
   onToggleSound,
+  onToggleReducedMotion,
   onRerollOrigin,
   onStartNew,
   onResume,
@@ -122,283 +128,329 @@ export function TitleCard({
   };
 
   return (
-    <div className="animate-card-reveal flex flex-col gap-5 px-5 py-6">
-      <div className="flex items-center justify-between border-b border-[#241911]/12 pb-3">
-        <span className="font-ledger text-[11px] tracking-wide text-[#65503e]">
-          {lang === 'zh'
-            ? `${APP_VERSION_LABEL.zh} · 第 ${world.generation} 代探索者`
-            : `${APP_VERSION_LABEL.en} · Generation ${world.generation}`}
-        </span>
-        <div className="flex items-center gap-2">
+    <div className="animate-ink-reveal flex flex-col bg-[#161411] text-[#f3ece0]">
+      {/* 顶栏：版本、世代与语言/音效/动效控制 */}
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c9a66b]/20 bg-[#12110f] px-4 py-3 sm:px-6">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex h-6 w-6 items-center justify-center rounded-[2px] border border-[#c9a66b]/45 bg-[#1d1a16] font-display text-xs font-bold text-[#e0c389]">
+            荒
+          </span>
+          <span className="font-ledger text-[11px] tracking-[0.08em] text-[#b8b0a2]">
+            {lang === 'zh'
+              ? `${APP_VERSION_LABEL.zh} · 第 ${world.generation} 代探索者`
+              : `${APP_VERSION_LABEL.en} · Generation ${world.generation}`}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleReducedMotion}
+            className={`inline-flex min-h-[32px] items-center gap-1 rounded-[2px] border px-2.5 py-1 font-ledger text-[11px] transition-colors ${
+              reducedMotion
+                ? 'border-[#c9a66b]/50 bg-[#c9a66b]/15 text-[#e0c389]'
+                : 'border-[#c9a66b]/20 bg-[#1c1a16] text-[#b8b0a2] hover:border-[#c9a66b]/40 hover:text-[#f3ece0]'
+            }`}
+            title={copy.reducedMotionLabel}
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">
+              {reducedMotion
+                ? lang === 'zh'
+                  ? '已减弱动效'
+                  : 'Calm Motion'
+                : lang === 'zh'
+                  ? '水墨动效'
+                  : 'Ink Motion'}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={onToggleLang}
-            className="min-h-[34px] whitespace-nowrap shrink-0 rounded-[3px] border border-[#241911]/20 bg-[#efe4ca] px-2.5 py-1 font-ledger text-xs font-medium text-[#241911] transition-colors hover:bg-[#e5d5b1]"
+            className="min-h-[32px] shrink-0 whitespace-nowrap rounded-[2px] border border-[#c9a66b]/25 bg-[#1c1a16] px-2.5 py-1 font-ledger text-xs font-medium text-[#e7dfd1] transition-colors hover:border-[#c9a66b]/55 hover:text-[#f6f1e6]"
           >
             {lang === 'zh' ? '中文 / EN' : 'EN / 中文'}
           </button>
+
           <button
             type="button"
             onClick={onToggleSound}
-            className="inline-flex min-h-[34px] min-w-[34px] shrink-0 items-center justify-center rounded-[3px] border border-[#241911]/20 bg-[#efe4ca] px-2 text-[#241911] transition-colors hover:bg-[#e5d5b1]"
+            className="inline-flex min-h-[32px] min-w-[32px] shrink-0 items-center justify-center rounded-[2px] border border-[#c9a66b]/25 bg-[#1c1a16] px-2 text-[#e7dfd1] transition-colors hover:border-[#c9a66b]/55"
             aria-label={soundEnabled ? copy.soundOn : copy.soundOff}
           >
             {soundEnabled ? (
-              <Volume2 className="h-4 w-4 text-[#a85412]" aria-hidden="true" />
+              <Volume2 className="h-4 w-4 text-[#e0c389]" aria-hidden="true" />
             ) : (
-              <VolumeX className="h-4 w-4 text-[#65503e]" aria-hidden="true" />
+              <VolumeX className="h-4 w-4 text-[#8c8477]" aria-hidden="true" />
             )}
           </button>
         </div>
+      </header>
+
+      {/* 水墨卷首主视觉区 */}
+      <div className="relative overflow-hidden border-b border-[#c9a66b]/18">
+        <SceneArtwork artKey="clear" hero />
+        <div className="relative z-10 -mt-14 px-5 pb-6 pt-2 text-center sm:-mt-20 sm:px-8">
+          <p className="font-ledger text-[11px] uppercase tracking-[0.26em] text-[#e0c389]/85">
+            WHISPERING WILDS
+          </p>
+          <h1 className="mt-1.5 font-display text-3xl font-bold tracking-[0.14em] text-[#f6f1e6] sm:text-4xl">
+            {copy.title}
+          </h1>
+          <p className="mx-auto mt-2.5 max-w-[52ch] text-[14px] leading-relaxed text-[#d6d0c4]">
+            {copy.subtitle}
+          </p>
+        </div>
       </div>
 
-      {/* 标题页可见故障、冲突或跨页同步提示 */}
-      {notice && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-[4px] border border-[#8f2424]/40 bg-[#8f2424]/10 px-3 py-2 text-xs text-[#7d1b1b]"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{notice}</span>
-        </div>
-      )}
-
-      {/* 异常存档状态显式恢复面板（不静默清档，不陷入无法继续也无法重建） */}
-      {hasStorageIssue && (
-        <div className="flex flex-col gap-2.5 rounded-[4px] border border-[#8f2424]/45 bg-[#f7e7e4] p-3.5 text-xs text-[#5d1515]">
-          <div className="flex items-center gap-1.5 font-display text-sm font-bold">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>
-              {lang === 'zh'
-                ? `存档异常 (${snapshot.status}${snapshot.integrityIssue ? ` · ${snapshot.integrityIssue}` : ''})`
-                : `Storage Anomaly (${snapshot.status})`}
-            </span>
+      {/* 主体：提示、存档异常恢复、跨代概览、角色身份创建与启程 */}
+      <div className="mx-auto flex w-full max-w-[780px] flex-col gap-5 px-5 py-6 sm:px-8">
+        {notice && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-[2px] border border-[#b4433a]/50 bg-[#b4433a]/12 px-3.5 py-2.5 text-xs text-[#f0b9b4]"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#d46960]" />
+            <span>{notice}</span>
           </div>
-          <p className="leading-relaxed">
-            {snapshot.status === 'STORAGE_UNAVAILABLE'
-              ? lang === 'zh'
-                ? '当前浏览器环境拒绝访问本地存储，进度无法持久化。请开启存储权限后重试，或谨慎进入离线试玩。'
-                : 'Browser storage is unavailable; progress cannot be persisted.'
-              : snapshot.status === 'READ_FAILED'
-                ? lang === 'zh'
-                  ? '读取本地存档失败。为保护已有世界历史不被覆盖，请重试读取。'
-                  : 'Failed to read saved data. Retry before starting a new run.'
-                : !recoverable
-                  ? lang === 'zh'
-                    ? '无法核实世界与角色的代际或存档完整性，不能安全恢复。已保留原始数据，请重试读取或先备份存档。清空重建会删除全部世界历史。'
-                    : 'The world and character cannot be safely reconciled. Original data retained. Retry or back up first. Rebuilding deletes all history.'
-                  : snapshot.recovery === 'CLOSED_GENERATION'
-                    ? lang === 'zh'
-                      ? '旧角色所属世代已经结束。确认后将保留世界历史，替换旧角色并创建本代新旅人。'
-                      : 'This old run has ended. Confirm to replace it with a new traveler and keep world history.'
-                    : lang === 'zh'
-                      ? `${snapshot.isLegacyV1 ? '旧版角色存档损坏' : '角色存档缺失'}。确认后将保留第 ${world.generation} 代世界历史并重建角色，原角色进度无法延续。`
-                      : 'The character record is damaged or missing. Confirm to replace the character while keeping world history.'}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={onRetryLoad}
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-[3px] border border-[#241911]/25 bg-[#f8f0dc] px-3 py-1 font-ledger text-[11px] font-semibold text-[#241911] hover:bg-[#ebdec0]"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>{lang === 'zh' ? '重试读取存档' : 'Retry Load'}</span>
-            </button>
+        )}
 
-            {recoverable && (
+        {hasStorageIssue && (
+          <div className="flex flex-col gap-2.5 rounded-[2px] border border-[#b4433a]/55 bg-[#261614] p-4 text-xs text-[#f2cbc7]">
+            <div className="flex items-center gap-1.5 font-display text-sm font-bold text-[#f7d8d5]">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-[#d46960]" />
+              <span>
+                {lang === 'zh'
+                  ? `存档异常 (${snapshot.status}${snapshot.integrityIssue ? ` · ${snapshot.integrityIssue}` : ''})`
+                  : `Storage Anomaly (${snapshot.status})`}
+              </span>
+            </div>
+            <p className="leading-relaxed text-[#e6c3bf]">
+              {snapshot.status === 'STORAGE_UNAVAILABLE'
+                ? lang === 'zh'
+                  ? '当前浏览器环境拒绝访问本地存储，进度无法持久化。请开启存储权限后重试，或谨慎进入离线试玩。'
+                  : 'Browser storage is unavailable; progress cannot be persisted.'
+                : snapshot.status === 'READ_FAILED'
+                  ? lang === 'zh'
+                    ? '读取本地存档失败。为保护已有世界历史不被覆盖，请重试读取。'
+                    : 'Failed to read saved data. Retry before starting a new run.'
+                  : !recoverable
+                    ? lang === 'zh'
+                      ? '无法核实世界与角色的代际或存档完整性，不能安全恢复。已保留原始数据，请重试读取或先备份存档。清空重建会删除全部世界历史。'
+                      : 'The world and character cannot be safely reconciled. Original data retained. Retry or back up first. Rebuilding deletes all history.'
+                    : snapshot.recovery === 'CLOSED_GENERATION'
+                      ? lang === 'zh'
+                        ? '旧角色所属世代已经结束。确认后将保留世界历史，替换旧角色并创建本代新旅人。'
+                        : 'This old run has ended. Confirm to replace it with a new traveler and keep world history.'
+                      : lang === 'zh'
+                        ? `${snapshot.isLegacyV1 ? '旧版角色存档损坏' : '角色存档缺失'}。确认后将保留第 ${world.generation} 代世界历史并重建角色，原角色进度无法延续。`
+                        : 'The character record is damaged or missing. Confirm to replace the character while keeping world history.'}
+            </p>
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 disabled={isBusy}
-                onClick={handleRecoverClick}
-                className="inline-flex min-h-[34px] items-center gap-1 rounded-[3px] bg-[#a85412] px-3 py-1 font-ledger text-[11px] font-semibold text-[#fdf8ec] hover:bg-[#89420c]"
+                onClick={onRetryLoad}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-[2px] border border-[#c9a66b]/35 bg-[#1e1b17] px-3 py-1 font-ledger text-[11px] font-semibold text-[#f3ece0] hover:border-[#c9a66b]/65"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>
-                  {confirmRecoverRun
-                    ? lang === 'zh'
-                      ? `确认保留第${world.generation}代世界并重建角色？`
-                      : 'Confirm recover run?'
-                    : lang === 'zh'
-                      ? '保留世界历史·重建角色'
-                      : 'Keep World & New Run'}
-                </span>
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>{lang === 'zh' ? '重试读取存档' : 'Retry Load'}</span>
               </button>
-            )}
 
-            {canRebuild && <button
+              {recoverable && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={handleRecoverClick}
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-[2px] border border-[#c9a66b]/60 bg-[#c9a66b] px-3 py-1 font-ledger text-[11px] font-semibold text-[#171410] hover:bg-[#d8b87d]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>
+                    {confirmRecoverRun
+                      ? lang === 'zh'
+                        ? `确认保留第${world.generation}代世界并重建角色？`
+                        : 'Confirm recover run?'
+                      : lang === 'zh'
+                        ? '保留世界历史·重建角色'
+                        : 'Keep World & New Run'}
+                  </span>
+                </button>
+              )}
+
+              {canRebuild && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={handleRebuildClick}
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-[2px] border border-[#b4433a]/60 bg-[#8f2924] px-3 py-1 font-ledger text-[11px] font-semibold text-[#fdf8ec] hover:bg-[#77211d]"
+                >
+                  <span>
+                    {confirmForceRebuild
+                      ? lang === 'zh'
+                        ? '再次点击确认清空重建世界'
+                        : 'Click again to rebuild world'
+                      : lang === 'zh'
+                        ? '确认清空并重建世界'
+                        : 'Confirm Rebuild World'}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* 跨周目世界历史概览 */}
+        <div className="grid grid-cols-3 divide-x divide-[#c9a66b]/18 rounded-[2px] border border-[#c9a66b]/20 bg-[#1c1a16]/90 py-3 text-center">
+          <div className="px-2">
+            <div className="flex items-center justify-center gap-1 font-ledger text-[11px] text-[#9d9689]">
+              <Compass className="h-3.5 w-3.5 text-[#c9a66b]" />
+              <span>{lang === 'zh' ? '已测绘节点' : 'Charted'}</span>
+            </div>
+            <div className="mt-1 font-ledger text-base font-bold text-[#f3ece0]">
+              {chartedCount}/14
+            </div>
+          </div>
+          <div className="px-2">
+            <div className="flex items-center justify-center gap-1 font-ledger text-[11px] text-[#9d9689]">
+              <Skull className="h-3.5 w-3.5 text-[#c96f65]" />
+              <span>{lang === 'zh' ? '未知遗体' : 'Corpses'}</span>
+            </div>
+            <div className="mt-1 font-ledger text-base font-bold text-[#f3ece0]">
+              {activeCorpses}
+            </div>
+          </div>
+          <div className="px-2">
+            <div className="flex items-center justify-center gap-1 font-ledger text-[11px] text-[#9d9689]">
+              <History className="h-3.5 w-3.5 text-[#9d9689]" />
+              <span>{lang === 'zh' ? '永久陨落NPC' : 'Slain Unique'}</span>
+            </div>
+            <div className="mt-1 font-ledger text-base font-bold text-[#f3ece0]">
+              {world.slainUniqueNpcIds.length}
+            </div>
+          </div>
+        </div>
+
+        {/* 角色出身创建卡 */}
+        <section className="rounded-[2px] border border-[#c9a66b]/28 bg-[#1c1915] p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <span className="font-ledger text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#c9a66b]">
+                {lang === 'zh' ? '新旅人出身' : 'Next Traveler Identity'}
+              </span>
+              <h2 className="mt-0.5 font-display text-xl font-bold text-[#f6f1e6]">
+                {previewOrigin.name[lang]}
+                <span className="ml-2 text-sm font-normal text-[#b8b0a2]">
+                  · {previewOrigin.title[lang]}
+                </span>
+              </h2>
+            </div>
+
+            <button
               type="button"
               disabled={isBusy}
-              onClick={handleRebuildClick}
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-[3px] border border-[#8f2424]/45 bg-[#8f2424] px-3 py-1 font-ledger text-[11px] font-semibold text-[#fdf8ec] hover:bg-[#731c1c]"
+              onClick={onRerollOrigin}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[2px] border border-[#c9a66b]/35 bg-[#24201a] px-3 py-1 font-ledger text-xs font-medium text-[#e7dfd1] transition-colors hover:border-[#c9a66b]/70 hover:bg-[#2c271f] disabled:opacity-50"
             >
+              <Shuffle className="h-3.5 w-3.5 text-[#c9a66b]" />
+              <span>{copy.rerollOrigin}</span>
+            </button>
+          </div>
+
+          <p className="mt-2.5 text-[13.5px] leading-relaxed text-[#cfc8bb]">
+            {previewOrigin.description[lang]}
+          </p>
+
+          <InkDivider className="my-3.5" />
+
+          <div className="flex flex-wrap gap-2 font-ledger text-xs text-[#e7dfd1]">
+            <span className="rounded-[2px] border border-[#c9a66b]/22 bg-[#161411] px-2.5 py-1">
+              {copy.hp} <strong className="text-[#e2857b]">{previewOrigin.maxHp}</strong>
+            </span>
+            <span className="rounded-[2px] border border-[#c9a66b]/22 bg-[#161411] px-2.5 py-1">
+              {copy.stamina} <strong className="text-[#c5c08f]">{previewOrigin.maxStamina}</strong>
+            </span>
+            <span className="rounded-[2px] border border-[#c9a66b]/22 bg-[#161411] px-2.5 py-1">
+              {copy.sanity}{' '}
+              <strong className="text-[#9cb9c9]">
+                {previewOrigin.initialSanity}/{previewOrigin.maxSanity}
+              </strong>
+            </span>
+            <span className="rounded-[2px] border border-[#c9a66b]/22 bg-[#161411] px-2.5 py-1">
+              {copy.mana} <strong className="text-[#b69cc9]">{previewOrigin.maxMana}</strong>
+            </span>
+            <span className="rounded-[2px] border border-[#c9a66b]/22 bg-[#161411] px-2.5 py-1">
+              {copy.baseCombat} <strong className="text-[#e0c389]">{previewOrigin.baseCombat}</strong>
+            </span>
+          </div>
+        </section>
+
+        {/* 主操作区 */}
+        <div className="flex flex-col gap-2.5">
+          {hasSavedRun && (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={onResume}
+              className="ink-choice-row ink-choice-row-featured group flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[2px] px-5 py-3 font-display text-base font-bold transition-opacity hover:opacity-95 disabled:opacity-50"
+            >
+              <span>{copy.resumeExpedition}</span>
+              {savedOriginName && savedTurn !== null && (
+                <span className="font-ledger text-xs font-semibold text-[#3a2d1b]">
+                  ({savedOriginName} · T{savedTurn})
+                </span>
+              )}
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </button>
+          )}
+
+          {!hasStorageIssue && (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={onStartNew}
+              className={`group flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[2px] px-5 py-3 font-display text-base font-semibold transition-colors disabled:opacity-50 ${
+                hasSavedRun
+                  ? 'border border-[#c9a66b]/35 bg-[#1f1c18] text-[#f3ece0] hover:border-[#c9a66b]/65 hover:bg-[#28241d]'
+                  : 'ink-choice-row ink-choice-row-featured font-bold hover:opacity-95'
+              }`}
+            >
+              {hasSavedRun && <RotateCcw className="h-4 w-4 text-[#c9a66b]" />}
               <span>
-                {confirmForceRebuild
+                {hasSavedRun
                   ? lang === 'zh'
-                    ? '再次点击确认清空重建世界'
-                    : 'Click again to rebuild world'
-                  : lang === 'zh'
-                    ? '确认清空并重建世界'
-                    : 'Confirm Rebuild World'}
+                    ? '放弃当前进度·换身份重开（保留世界历史）'
+                    : 'Restart with New Identity (Keep World)'
+                  : copy.beginExpedition}
               </span>
-            </button>}
-          </div>
-        </div>
-      )}
+              {!hasSavedRun && (
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              )}
+            </button>
+          )}
 
-      <SceneArtwork artKey="clear" compact />
-
-      <div className="flex flex-col items-center text-center">
-        <h1 className="font-display text-3xl font-bold tracking-tight text-[#241911]">
-          {copy.title}
-        </h1>
-        <p className="mt-2 max-w-[46ch] text-[14px] leading-relaxed text-[#4b392a]">
-          {copy.subtitle}
-        </p>
-      </div>
-
-      {/* 跨周目世界历史概览 */}
-      <div className="grid grid-cols-3 gap-2 rounded-[4px] border border-[#241911]/15 bg-[#ebe0c5]/70 p-3 text-center">
-        <div>
-          <div className="flex items-center justify-center gap-1 font-ledger text-[10px] text-[#65503e]">
-            <Compass className="h-3 w-3 text-[#a85412]" />
-            <span>{lang === 'zh' ? '已测绘节点' : 'Charted'}</span>
-          </div>
-          <div className="mt-0.5 font-ledger text-sm font-bold text-[#241911]">
-            {chartedCount}/14
-          </div>
-        </div>
-        <div>
-          <div className="flex items-center justify-center gap-1 font-ledger text-[10px] text-[#65503e]">
-            <Skull className="h-3 w-3 text-[#8f2424]" />
-            <span>{lang === 'zh' ? '未知遗体' : 'Corpses'}</span>
-          </div>
-          <div className="mt-0.5 font-ledger text-sm font-bold text-[#241911]">
-            {activeCorpses}
-          </div>
-        </div>
-        <div>
-          <div className="flex items-center justify-center gap-1 font-ledger text-[10px] text-[#65503e]">
-            <History className="h-3 w-3 text-[#65503e]" />
-            <span>{lang === 'zh' ? '永久陨落NPC' : 'Slain Unique'}</span>
-          </div>
-          <div className="mt-0.5 font-ledger text-sm font-bold text-[#241911]">
-            {world.slainUniqueNpcIds.length}
-          </div>
-        </div>
-      </div>
-
-      {/* 即将扮演的新角色身份预览 */}
-      <div className="rounded-[4px] border border-[#241911]/18 bg-[#f7efdc] p-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <span className="font-ledger text-[10px] font-semibold uppercase tracking-wide text-[#a85412]">
-              {lang === 'zh' ? '新角色身份' : 'Next Traveler Identity'}
-            </span>
-            <h2 className="font-display text-lg font-bold text-[#241911]">
-              {previewOrigin.name[lang]} ·{' '}
-              <span className="text-sm font-normal text-[#65503e]">
-                {previewOrigin.title[lang]}
-              </span>
-            </h2>
-          </div>
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={onRerollOrigin}
-            className="inline-flex min-h-[32px] items-center gap-1 rounded-[3px] border border-[#241911]/20 bg-[#efe4ca] px-2.5 py-1 font-ledger text-[11px] font-semibold text-[#241911] hover:bg-[#e4d3ae]"
-          >
-            <Shuffle className="h-3 w-3" />
-            <span>{copy.rerollOrigin}</span>
-          </button>
-        </div>
-        <p className="mt-1.5 text-xs leading-relaxed text-[#4b392a]">
-          {previewOrigin.description[lang]}
-        </p>
-        <div className="mt-2.5 flex flex-wrap gap-2 font-ledger text-[11px] text-[#241911]">
-          <span className="rounded-[2px] border border-[#241911]/15 bg-[#efe4ca] px-1.5 py-0.5">
-            {copy.hp}: {previewOrigin.maxHp}
-          </span>
-          <span className="rounded-[2px] border border-[#241911]/15 bg-[#efe4ca] px-1.5 py-0.5">
-            {copy.stamina}: {previewOrigin.maxStamina}
-          </span>
-          <span className="rounded-[2px] border border-[#241911]/15 bg-[#efe4ca] px-1.5 py-0.5">
-            {copy.sanity}: {previewOrigin.initialSanity}/{previewOrigin.maxSanity}
-          </span>
-          <span className="rounded-[2px] border border-[#241911]/15 bg-[#efe4ca] px-1.5 py-0.5">
-            {copy.mana}: {previewOrigin.maxMana}
-          </span>
-          <span className="rounded-[2px] border border-[#241911]/15 bg-[#efe4ca] px-1.5 py-0.5">
-            {copy.baseCombat}: {previewOrigin.baseCombat}
-          </span>
-        </div>
-      </div>
-
-      {/* 主操作按钮 */}
-      <div className="flex flex-col gap-2.5">
-        {hasSavedRun && (
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={onResume}
-            className="group flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[4px] bg-[#241911] px-5 py-3 font-display text-base font-semibold text-[#f4ead2] transition-colors hover:bg-[#342419] disabled:opacity-60"
-          >
-            <span>{copy.resumeExpedition}</span>
-            {savedOriginName && savedTurn !== null && (
-              <span className="font-ledger text-xs text-[#e8b47d]">
-                ({savedOriginName} · T{savedTurn})
-              </span>
-            )}
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-          </button>
-        )}
-
-        {!hasStorageIssue && (
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={onStartNew}
-            className={`group flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[4px] px-5 py-3 font-display text-base font-semibold transition-colors disabled:opacity-60 ${
-              hasSavedRun
-                ? 'border border-[#241911]/25 bg-[#ece0c2] text-[#241911] hover:bg-[#e1d0a8]'
-                : 'bg-[#a85412] text-[#fdf8ec] shadow-sm hover:bg-[#8f450d]'
-            }`}
-          >
-            {hasSavedRun && <RotateCcw className="h-4 w-4 text-[#65503e]" />}
-            <span>
-              {hasSavedRun
+          {(world.generation > 1 || hasSavedRun) && !hasStorageIssue && (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={handleResetClick}
+              className={`mt-1 self-center font-ledger text-xs underline underline-offset-4 transition-colors ${
+                confirmReset
+                  ? 'font-semibold text-[#e2857b]'
+                  : 'text-[#9d9689] decoration-[#9d9689]/40 hover:text-[#e2857b]'
+              }`}
+            >
+              {confirmReset
                 ? lang === 'zh'
-                  ? '放弃当前进度·换身份重开（保留世界历史）'
-                  : 'Restart with New Identity (Keep World)'
-                : copy.beginExpedition}
-            </span>
-            {!hasSavedRun && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />}
-          </button>
-        )}
+                  ? '再次点击确认彻底清空跨周目历史'
+                  : 'Click again to confirm full reset'
+                : copy.resetWorld}
+            </button>
+          )}
+        </div>
 
-        {(world.generation > 1 || hasSavedRun) && !hasStorageIssue && (
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={handleResetClick}
-            className={`self-center font-ledger text-[11px] underline ${
-              confirmReset
-                ? 'font-semibold text-[#8f2424]'
-                : 'text-[#65503e] decoration-[#65503e]/40 hover:text-[#8f2424]'
-            }`}
-          >
-            {confirmReset
-              ? lang === 'zh'
-                ? '再次点击确认彻底清空跨周目历史'
-                : 'Click again to confirm full reset'
-              : copy.resetWorld}
-          </button>
-        )}
+        <p className="text-center font-ledger text-[11px] text-[#8d8679]">{copy.controlHint}</p>
       </div>
-
-      <p className="text-center font-ledger text-[11px] text-[#65503e]">
-        {copy.controlHint}
-      </p>
     </div>
   );
 }
