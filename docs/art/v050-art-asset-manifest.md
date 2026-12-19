@@ -79,9 +79,22 @@ src/assets/art/
 | 武器 | `icon_weapon_spear` | `src/assets/art/items/icon_weapon_spear.webp` | 256×256 | WebP | 5,904 B (5.8 KB) | 99.2% | 猎骨长矛、骨刺、鹿角战刃、荆鞭、噬魂鞭笞者 |
 | 武器 | `icon_weapon_axe` | `src/assets/art/items/icon_weapon_axe.webp` | 256×256 | WebP | 5,594 B (5.5 KB) | 99.2% | 霜铁战斧、朽木棍、骇人骨棒、黑檀木棒、雪王肾结石 |
 
-> **总资源体积**：第一批 8 张地图/场景 WebP（**1.63 MB**）+ 5 个 UI SVG（**3.9 KB**）+ 第二批 12 枚物品图标 WebP（**119.0 KB**），全部 25 件资产合计仅 **1.75 MB**。
+## 四、第三批资产明细（补齐花卉/法卷/工具图标 + 2 幅统一风格 NPC 肖像）
 
-## 四、14 节点与 7 张区域插画映射关系
+完成第三批后，游戏内全部物品分类（武器、食物、材料、药剂、花卉、法术卷轴、工具、遗物）与全部 NPC 肖像均已 100% 切换至统一的**古老暗黑奇幻冒险手记** WebP 资产，不再依赖旧版图片：
+
+| 分类 | 资产 ID | 路径 | 尺寸 | 格式 | 体积 | 压缩率 | 用途与复用范围 |
+| :--- | :--- | :--- | :--- | :--- | ---: | ---: | :--- |
+| 花卉 | `icon_flower_wild` | `src/assets/art/items/icon_flower_wild.webp` | 256×256 | WebP | 10,026 B (9.8 KB) | 98.7% | 普通荒野花卉与花语植物 |
+| 事件花卉 | `icon_flower_dark` | `src/assets/art/items/icon_flower_dark.webp` | 256×256 | WebP | 15,668 B (15.3 KB) | 98.3% | 事件花卉与暗裔遗种（`darkkin_relic_flower`） |
+| 法术卷轴 | `icon_spell_tome` | `src/assets/art/items/icon_spell_tome.webp` | 256×256 | WebP | 11,692 B (11.4 KB) | 98.6% | 全套 20 余种法术书、探索法卷与禁忌秘卷 |
+| 工具 | `icon_tool_lantern` | `src/assets/art/items/icon_tool_lantern.webp` | 256×256 | WebP | 10,566 B (10.3 KB) | 98.7% | 松脂火把、裂纹罗盘等探索工具 |
+| NPC 肖像 | `npc_erin` | `src/assets/art/npcs/npc_erin.webp` | 512×512 | WebP | 64,380 B (62.9 KB) | 93.4% | 迷失制图师·艾琳（`SceneArtwork.tsx`） |
+| NPC 肖像 | `npc_marrow` | `src/assets/art/npcs/npc_marrow.webp` | 512×512 | WebP | 64,774 B (63.3 KB) | 93.2% | 荒野行商·马罗（`SceneArtwork.tsx`） |
+
+> **全量资产总体积**：第一批 8 张地图/场景（1.63 MB）+ 5 个 UI SVG（3.9 KB）+ 第二批 12 枚物品图标（119.0 KB）+ 第三批 4 枚补全图标与 2 幅 NPC 肖像（173.0 KB），全部 **31 件原创资产合计仅 1.92 MB**。
+
+## 五、14 节点与 7 张区域插画映射关系
 
 现有 `src/game/data/map.ts` 的 14 个节点坐标（`xPercent`, `yPercent`）与全部连接关系保持 100% 不变：
 

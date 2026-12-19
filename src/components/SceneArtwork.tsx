@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Compass, Flame, CloudFog, Snowflake, User } from 'lucide-react';
 import {
+  NPC_PORTRAIT_ART,
   REGION_ENVIRONMENT_ART,
   resolveRegionArtKeyForNode,
   type RegionArtKey,
@@ -20,8 +21,8 @@ export const SCENE_ART_URLS: Record<SceneArtKey, string> = {
   clear: REGION_ENVIRONMENT_ART.pine_forest.url,
   fog: REGION_ENVIRONMENT_ART.whispering_cliff.url,
   blizzard: REGION_ENVIRONMENT_ART.snow_ridge.url,
-  erin: '/src/assets/images/npc_erin_cartographer_1797077358466.jpg',
-  marrow: '/src/assets/images/npc_marrow_peddler_1797077359151.jpg',
+  erin: NPC_PORTRAIT_ART.erin.url,
+  marrow: NPC_PORTRAIT_ART.marrow.url,
   beacon: REGION_ENVIRONMENT_ART.wilds_core.url,
   pine_forest: REGION_ENVIRONMENT_ART.pine_forest.url,
   whispering_cliff: REGION_ENVIRONMENT_ART.whispering_cliff.url,
@@ -36,14 +37,8 @@ const SCENE_ALT: Record<SceneArtKey, { zh: string; en: string }> = {
   clear: REGION_ENVIRONMENT_ART.pine_forest.alt,
   fog: REGION_ENVIRONMENT_ART.whispering_cliff.alt,
   blizzard: REGION_ENVIRONMENT_ART.snow_ridge.alt,
-  erin: {
-    zh: '手持地图卷轴与黄铜罗盘的迷失制图师艾琳肖像',
-    en: 'Field-journal portrait of Erin the Lost Cartographer holding a rolled map and brass compass',
-  },
-  marrow: {
-    zh: '提着黄铜油灯的行商马罗肖像',
-    en: 'Field-journal portrait of Marrow the Peddler holding a brass oil lantern',
-  },
+  erin: NPC_PORTRAIT_ART.erin.alt,
+  marrow: NPC_PORTRAIT_ART.marrow.alt,
   beacon: REGION_ENVIRONMENT_ART.wilds_core.alt,
   pine_forest: REGION_ENVIRONMENT_ART.pine_forest.alt,
   whispering_cliff: REGION_ENVIRONMENT_ART.whispering_cliff.alt,

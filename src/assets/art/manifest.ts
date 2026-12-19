@@ -21,11 +21,17 @@ export type ItemIconKey =
   | 'potion_bandage'
   | 'weapon_dagger'
   | 'weapon_spear'
-  | 'weapon_axe';
+  | 'weapon_axe'
+  | 'flower_wild'
+  | 'flower_dark'
+  | 'spell_tome'
+  | 'tool_lantern';
+
+export type NpcPortraitKey = 'erin' | 'marrow';
 
 export interface ArtAssetEntry {
   id: string;
-  category: 'map' | 'environment' | 'ui' | 'item';
+  category: 'map' | 'environment' | 'ui' | 'item' | 'npc';
   url: string;
   width: number;
   height: number;
@@ -305,6 +311,87 @@ export const ITEM_ICON_ASSETS: Record<ItemIconKey, ArtAssetEntry> = {
     usage: '战斧与重型钝器武器图标（霜铁战斧、朽木棍、骇人骨棒、黑檀木棒、雪王肾结石）',
     alt: { zh: '霜铁战斧与重型战器图标', en: 'Heavy frostiron battle axe icon' },
   },
+  flower_wild: {
+    id: 'icon_flower_wild',
+    category: 'item',
+    url: '/src/assets/art/items/icon_flower_wild.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 10026,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '普通荒野花卉与花语植物图标',
+    alt: { zh: '压制在灰黑石片上的苍白荒野野花图标', en: 'Pressed pale wildflower botanical icon' },
+  },
+  flower_dark: {
+    id: 'icon_flower_dark',
+    category: 'item',
+    url: '/src/assets/art/items/icon_flower_dark.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 15668,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '事件花卉与暗裔遗种专属图标',
+    alt: { zh: '暗红与苍灰花瓣、花蕊泛暖金微光的秘境奇花图标', en: 'Rare dark-crimson and pale-ash event blossom icon' },
+  },
+  spell_tome: {
+    id: 'icon_spell_tome',
+    category: 'item',
+    url: '/src/assets/art/items/icon_spell_tome.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 11692,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '全套法术书、探索法卷与禁忌秘卷图标（20余种法卷复用）',
+    alt: { zh: '暗红火漆封口的旧羊皮纸法卷与皮革秘本图标', en: 'Wax-sealed parchment spell scroll and leather grimoire icon' },
+  },
+  tool_lantern: {
+    id: 'icon_tool_lantern',
+    category: 'item',
+    url: '/src/assets/art/items/icon_tool_lantern.webp',
+    width: 256,
+    height: 256,
+    format: 'webp',
+    bytes: 10566,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '探索工具图标（松脂火把、裂纹罗盘等）',
+    alt: { zh: '裂纹旧铜罗盘与燃有余烬的松脂火把图标', en: 'Cracked brass compass and pinewood torch icon' },
+  },
+};
+
+export const NPC_PORTRAIT_ART: Record<NpcPortraitKey, ArtAssetEntry> = {
+  erin: {
+    id: 'npc_erin',
+    category: 'npc',
+    url: '/src/assets/art/npcs/npc_erin.webp',
+    width: 512,
+    height: 512,
+    format: 'webp',
+    bytes: 64380,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '迷失制图师·艾琳 NPC 对话与事件肖像（替换旧版素材）',
+    alt: {
+      zh: '暗黑奇幻手记风格的迷失制图师艾琳肖像，手持旧羊皮纸地图卷轴与黄铜罗盘',
+      en: 'Dark-fantasy field-journal portrait of Erin the Lost Cartographer holding a rolled parchment map and brass compass',
+    },
+  },
+  marrow: {
+    id: 'npc_marrow',
+    category: 'npc',
+    url: '/src/assets/art/npcs/npc_marrow.webp',
+    width: 512,
+    height: 512,
+    format: 'webp',
+    bytes: 64774,
+    license: 'Original (Whispering Wilds Project)',
+    usage: '荒野行商·马罗 NPC 对话与交易肖像（替换旧版素材）',
+    alt: {
+      zh: '暗黑奇幻手记风格的荒野行商马罗肖像，身披风雪旧大衣、高举暖黄黄铜油灯',
+      en: 'Dark-fantasy field-journal portrait of Marrow the Peddler holding a warm-amber brass oil lantern in swirling mist',
+    },
+  },
 };
 
 const EXACT_ITEM_ICON_MAP: Record<string, ItemIconKey> = {
@@ -338,8 +425,9 @@ const EXACT_ITEM_ICON_MAP: Record<string, ItemIconKey> = {
   scrap_metal: 'mat_metal',
   whetstone: 'mat_metal',
   enhance_stone: 'mat_metal',
-  pine_torch: 'mat_metal',
-  cracked_compass: 'mat_metal',
+  pine_torch: 'tool_lantern',
+  cracked_compass: 'tool_lantern',
+  darkkin_relic_flower: 'flower_dark',
   bone_material: 'mat_bone',
   shadow_shard: 'mat_bone',
   ward_charm: 'mat_bone',
@@ -390,8 +478,10 @@ export function resolveItemIconKey(
     return 'potion_tonic';
   }
   if (category === 'material') return 'mat_bone';
-  if (category === 'tool') return 'mat_metal';
+  if (category === 'tool') return 'tool_lantern';
   if (category === 'relic') return 'mat_bone';
+  if (category === 'flower') return itemId.includes('relic') || itemId.includes('dark') ? 'flower_dark' : 'flower_wild';
+  if (category === 'spell_tome') return 'spell_tome';
   return undefined;
 }
 
