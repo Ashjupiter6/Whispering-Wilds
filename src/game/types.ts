@@ -849,6 +849,12 @@ export interface GameState {
   combat: CombatState | null;
   /** 移动、关闭和成交后递增，防止返回原节点或挂回旧报价。 */
   tradeRevision?: number;
+  /** 当前遭遇（按 activeEventSeq + npcId 隔离）已购计数，防止同遭遇关闭重开刷新限购库存 */
+  encounterTradePurchases?: {
+    eventSeq: number;
+    npcId: string;
+    purchased: Partial<Record<ItemId, number>>;
+  };
   trade: TradeSession | null;
 
   /** 叙事记忆与结算 */

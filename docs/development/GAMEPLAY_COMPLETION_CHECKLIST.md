@@ -89,8 +89,8 @@
 
 | 功能项 | 状态 | 代码位置 | 依赖关系 | 测试文件 | 剩余问题 |
 | --- | --- | --- | --- | --- | --- |
-| 商人基础/高级材料与药水库存、派系特产与 `wildsCall >= 30/35` 门控、堆叠物限购 2 件 | NOT STARTED | `src/game/data/npcs.ts` | Batch 1–3，确保 3 种生肉绝不入库 | `tests/v040-batch4-trade-merchants.test.ts`（待建） | 校验通缉 2× 与首件 85 折叠加规则 |
-| 修复/防堵同一次遭遇关闭后重复开启交易刷新限购库存漏洞 | NOT STARTED | `src/game/engine.ts`, `src/game/types.ts`, `src/game/data/npcs.ts` | 与 `TradeSession` / `activeEventSeq` 对齐 | `tests/v040-batch4-trade-merchants.test.ts`（待建） | 核对 G-01，兼容已有测试 |
+| 商人基础/高级材料与药水库存、派系特产与 `wildsCall >= 30/35` 门控、堆叠物限购 2 件 | VERIFIED | `src/game/data/npcs.ts` | Batch 1–3，确保 3 种生肉绝不入库 | `tests/v040-batch4-trade-merchants.test.ts`, `tests/v040-batch2-crafting.test.ts` | 无 |
+| 修复/防堵同一次遭遇关闭后重复开启交易刷新限购库存漏洞 | VERIFIED | `src/game/engine.ts`, `src/game/types.ts`, `src/game/data/npcs.ts`, `src/game/eventProgress.ts` | `encounterTradePurchases` 按 `activeEventSeq + npcId` 隔离 | `tests/v040-batch4-trade-merchants.test.ts` | Batch 6 补齐存读归一化与防回退 |
 
 ### Batch 5：跨周目事件与世界关系
 

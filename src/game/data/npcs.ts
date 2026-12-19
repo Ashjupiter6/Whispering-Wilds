@@ -72,7 +72,18 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
       zh: '【医师】同行时使用「烟草」不会获得烟瘾；可提供医疗物资交易。',
       en: '[Physician] Prevents Nicotine Addiction when using Wild Tobacco; sells medical gear.',
     },
-    baseStockIds: ['field_bandage', 'antidote', 'stamina_tonic', 'milk_mushroom'],
+    baseStockIds: [
+      'field_bandage',
+      'antidote',
+      'stamina_tonic',
+      'milk_mushroom',
+      'minor_health_potion',
+      'calming_potion',
+      'pine_resin',
+      'tough_vine',
+      'greater_health_potion',
+      'purifying_draught',
+    ],
     combatEnemyId: 'enemy_npc_lin',
   },
   kael: {
@@ -123,6 +134,15 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
       'tome_ember_bolt',
       'tome_lucid_ward',
       'tobacco',
+      'pine_resin',
+      'charcoal',
+      'bone_material',
+      'minor_health_potion',
+      'calming_potion',
+      'greater_health_potion',
+      'purifying_draught',
+      'ironskin_tonic',
+      'reinforced_coating',
     ],
     combatEnemyId: 'enemy_npc_marrow',
   },
@@ -145,7 +165,16 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
       zh: '【异常同行者】理智低于 35 时调查节点免受低语理智损耗并获得额外暗影发现；解锁部分深渊事件与终局契约选项。',
       en: '[Anomaly Companion] When Sanity < 35, node investigation avoids Sanity loss and yields bonus finds; unlocks certain abyssal & covenant choices.',
     },
-    baseStockIds: ['tome_abyssal_gaze', 'mana_elixir', 'demon_flower', 'darkkin_relic_flower', 'enhance_stone'],
+    baseStockIds: [
+      'tome_abyssal_gaze',
+      'mana_elixir',
+      'demon_flower',
+      'darkkin_relic_flower',
+      'enhance_stone',
+      'shadow_shard',
+      'greater_mana_elixir',
+      'moon_dew',
+    ],
     combatEnemyId: 'enemy_npc_nyx',
   },
   talking_mushroom: {
@@ -193,7 +222,25 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
       zh: '背着破旧行囊在边缘小径谋生的散商，补给有限但随路况变化。',
       en: 'Drifting trail tinker trading basic tools and medicine.',
     },
-    baseStockIds: ['field_bandage', 'antidote', 'pine_torch', 'whetstone', 'tome_whisper_mend', 'yellow_berry'],
+    baseStockIds: [
+      'field_bandage',
+      'antidote',
+      'pine_torch',
+      'whetstone',
+      'tome_whisper_mend',
+      'yellow_berry',
+      'pine_resin',
+      'charcoal',
+      'tough_vine',
+      'boar_hide',
+      'bone_material',
+      'minor_health_potion',
+      'calming_potion',
+      'greater_health_potion',
+      'purifying_draught',
+      'ironskin_tonic',
+      'reinforced_coating',
+    ],
     combatEnemyId: 'enemy_npc_wanderer',
   },
   frost_scout: {
@@ -209,7 +256,16 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
       zh: '身披冰晶骨甲的霜裔游骑兵，对染血之人极度警惕，若交好则愿出售霜铁重器。',
       en: 'Frostborn patrol trading frost axes and spells to respected travelers.',
     },
-    baseStockIds: ['frost_axe', 'tome_frost_needle', 'enhance_stone', 'stamina_tonic', 'edelweiss'],
+    baseStockIds: [
+      'frost_axe',
+      'tome_frost_needle',
+      'enhance_stone',
+      'stamina_tonic',
+      'edelweiss',
+      'bone_material',
+      'frost_core',
+      'frostmarrow_elixir',
+    ],
     combatEnemyId: 'enemy_frost_scout',
   },
   fungoid_forager: {
@@ -225,7 +281,17 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
       zh: '浑身覆满湿润苔藓与菌褶的温和采摘者，对菌落声誉良好者敞开交易。',
       en: 'Moss-cloaked fungoid trading antidotes, mushrooms, and botanical oddities.',
     },
-    baseStockIds: ['antidote', 'milk_mushroom', 'chlorophyll_essence', 'mana_elixir', 'violet'],
+    baseStockIds: [
+      'antidote',
+      'milk_mushroom',
+      'chlorophyll_essence',
+      'mana_elixir',
+      'violet',
+      'tough_vine',
+      'life_essence',
+      'purifying_draught',
+      'quietwood_dew',
+    ],
     combatEnemyId: 'enemy_fungoid_forager',
   },
   darkkin_drifter: {
@@ -241,7 +307,16 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
       zh: '面覆黑纱的暗裔流浪者，偏爱交易禁忌法卷与奇异花卉。',
       en: 'Veiled Darkkin trading forbidden scrolls and strange blooms.',
     },
-    baseStockIds: ['tome_abyssal_gaze', 'mana_elixir', 'altar_relic', 'fake_flower', 'enhance_stone'],
+    baseStockIds: [
+      'tome_abyssal_gaze',
+      'mana_elixir',
+      'altar_relic',
+      'fake_flower',
+      'enhance_stone',
+      'shadow_shard',
+      'greater_mana_elixir',
+      'moon_dew',
+    ],
     combatEnemyId: 'enemy_darkkin_drifter',
   },
 };
@@ -597,6 +672,28 @@ export function buildNpcTradeSession(
 
   const baseList = npc.baseStockIds ?? ['field_bandage', 'antidote', 'whetstone'];
   const offers: TradeItemOffer[] = [];
+  const call30Items = new Set<ItemId>([
+    'greater_health_potion',
+    'greater_calming_potion',
+    'greater_mana_elixir',
+    'purifying_draught',
+    'ironskin_tonic',
+    'reinforced_coating',
+    'frost_core',
+    'life_essence',
+    'shadow_shard',
+  ]);
+  const call35Items = new Set<ItemId>([
+    'frostmarrow_elixir',
+    'quietwood_dew',
+    'moon_dew',
+  ]);
+  const sameEncounterPurchases =
+    state.encounterTradePurchases &&
+    state.encounterTradePurchases.eventSeq === (state.activeEventSeq ?? 0) &&
+    state.encounterTradePurchases.npcId === npcId
+      ? state.encounterTradePurchases.purchased
+      : undefined;
 
   for (const itemId of baseList) {
     const def = ITEMS_CATALOG[itemId];
@@ -608,6 +705,12 @@ export function buildNpcTradeSession(
     ) {
       continue;
     }
+    if (call30Items.has(itemId) && state.wildsCall < WILDS_CALL_CONFIG.highTierCallThreshold) {
+      continue;
+    }
+    if (call35Items.has(itemId) && state.wildsCall < 35) {
+      continue;
+    }
     if (itemId === 'tome_abyssal_gaze' && state.sanity >= 60 && npc.race !== 'darkkin') {
       continue;
     }
@@ -616,11 +719,14 @@ export function buildNpcTradeSession(
       firstItemDiscountActive || caravanWantedSurcharge
         ? Math.max(2, Math.round(def.basePrice * basePriceFactor))
         : undefined;
+    const baseStock = def.stackable ? 2 : 1;
+    const boughtInEncounter = sameEncounterPurchases?.[itemId] ?? 0;
+    const remainingStock = Math.max(0, baseStock - boughtInEncounter);
     offers.push({
       itemId,
       price,
       ...(originalPrice !== undefined ? { originalPrice } : {}),
-      stock: def.stackable ? 2 : 1,
+      stock: remainingStock,
     });
   }
 

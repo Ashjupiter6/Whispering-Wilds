@@ -193,6 +193,7 @@ export function enterEvent(
     eventCompletionCounts: { ...(state.eventCompletionCounts ?? {}) },
     eventLastCompletedTurn: { ...(state.eventLastCompletedTurn ?? {}) },
     activeEventSeq: nextSeq,
+    encounterTradePurchases: undefined,
     ephemeralNpcNames: nextEphemeralNames,
   };
   return {

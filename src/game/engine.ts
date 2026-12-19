@@ -3050,11 +3050,28 @@ export function buyFromTradeSessionWithWorld(
     };
   }
 
+  const eventSeq = state.activeEventSeq ?? 0;
+  const prevPurchased =
+    state.encounterTradePurchases &&
+    state.encounterTradePurchases.eventSeq === eventSeq &&
+    state.encounterTradePurchases.npcId === npcId
+      ? state.encounterTradePurchases.purchased
+      : {};
+  const nextEncounterTradePurchases = {
+    eventSeq,
+    npcId,
+    purchased: {
+      ...prevPurchased,
+      [itemId]: (prevPurchased[itemId] ?? 0) + 1,
+    },
+  };
+
   next = {
     ...next,
     npcRelations: { ...next.npcRelations, [npcId]: (next.npcRelations[npcId] ?? 0) + relBonus },
     factionReputations: { ...next.factionReputations, [fac]: (next.factionReputations[fac] ?? 0) + 1 },
     tradeRevision: state.trade.revision + 1,
+    encounterTradePurchases: nextEncounterTradePurchases,
     trade: { ...updatedTrade, revision: state.trade.revision + 1 },
     lastOutcome: {
       narrative: {
