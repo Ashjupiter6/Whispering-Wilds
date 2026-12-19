@@ -73,7 +73,50 @@ export type SupplyItemId =
   | 'tome_frost_needle'
   | 'tome_whisper_mend'
   | 'tome_lucid_ward'
-  | 'tome_abyssal_gaze';
+  | 'tome_abyssal_gaze'
+  // V0.4.0 新增 10 种材料（含强化涂层）
+  | 'pine_resin'
+  | 'tough_vine'
+  | 'charcoal'
+  | 'boar_hide'
+  | 'bone_material'
+  | 'shadow_shard'
+  | 'life_essence'
+  | 'frost_core'
+  | 'giant_elk_antler'
+  | 'reinforced_coating'
+  // V0.4.0 新增 11 种药水
+  | 'minor_health_potion'
+  | 'calming_potion'
+  | 'greater_health_potion'
+  | 'greater_calming_potion'
+  | 'greater_mana_elixir'
+  | 'purifying_draught'
+  | 'ironskin_tonic'
+  | 'moon_dew'
+  | 'quietwood_dew'
+  | 'bloodhound_serum'
+  | 'frostmarrow_elixir';
+
+export type DurationUnit = 'exploration_action' | 'combat_round' | 'combat_encounter';
+
+export type CraftStation = 'cooking' | 'forging' | 'alchemy';
+
+export interface CraftRecipe {
+  id: string;
+  station: CraftStation;
+  name: LocalizedText;
+  description?: LocalizedText;
+  ingredients: Array<{ itemId: ItemId; quantity: number }>;
+  result: ItemId;
+  resultQuantity?: number;
+  staminaCost?: number;
+  /** 营地或废弃猎屋（camp_edge / hunter_cabin）免体力消耗 */
+  freeStaminaAtCampOrCabin?: boolean;
+  fireDurabilityCost?: number;
+  /** 烹饪类：允许用高额体力替代火源耐久 */
+  allowStaminaFallback?: boolean;
+}
 
 export type ItemId = FoodId | FlowerId | WeaponId | SupplyItemId;
 
@@ -100,13 +143,24 @@ export interface ItemDefinition {
   hpRestore?: number;
   staminaRestore?: number;
   manaRestore?: number;
+  sanityRestore?: number;
+  wildsCallDelta?: number;
+  hpCost?: number;
   curesPoison?: boolean;
   curesBleeding?: boolean;
+  curesNausea?: boolean;
+  curesRandomCurseCount?: number;
+  /** 写入既有 statuses.invigoratedSanityGuardActions（如强效宁神药水），不创建 TimedModifier */
+  grantSanityGuardActions?: number;
+  /** 施加带独立计时域的药水持续增益 */
+  grantModifier?: { id: string; duration: number; durationUnit: DurationUnit };
+  /** 武器涂层参数（如 reinforced_coating） */
+  weaponCoating?: { repairDurability: number; atkBonus: number; combats: number };
   grantsSpell?: SpellId;
 }
 
 /**
- * 背包中实际持有的物品实例（支持耐久、使用次数、强化、甘蔗剩余长度等）
+ * 背包中实际持有的物品实例（支持耐久、使用次数、强化、涂层、甘蔗剩余长度等）
  */
 export interface InventoryItem {
   instanceId: string;
@@ -116,6 +170,9 @@ export interface InventoryItem {
   maxDurability?: number;
   uses?: number;
   enhanceLevel?: number;
+  /** V0.4.0 武器强化涂层附加攻击与剩余战斗场次 */
+  coatingAtkBonus?: number;
+  coatingCombatsLeft?: number;
   /** 甘蔗剩余可用次数与初始总长度 */
   charges?: number;
   maxCharges?: number;
@@ -143,8 +200,10 @@ export interface ActiveStatuses {
 
 export interface TimedModifier {
   id: string;
-  kind: 'blessing' | 'curse';
+  kind: 'blessing' | 'curse' | 'potion';
   remainingActions: number;
+  /** 缺省视为 'exploration_action'（兼容旧档） */
+  durationUnit?: DurationUnit;
 }
 
 export type FlowerLanguageId =
@@ -278,6 +337,14 @@ export interface CombatState {
   /** 本场已有成功施法（含付费）。旧档可能仅记录了下方的免蓝标记。 */
   hasCastSpell?: boolean;
   shadowMeldFreeSpellUsed?: boolean;
+  /** V0.4.0 本战斗回合是否已使用过药水（每回合限 1 瓶） */
+  medicineUsedThisRound?: boolean;
+  /** V0.4.0 本战斗回合是否已触发过血犬血清吸血（每回合上限 1 次） */
+  bloodhoundHealTriggeredThisRound?: boolean;
+  /** V0.4.0 兼容摘要：恒等于 coatedWeaponInstanceIdsThisCombat 非空 */
+  usedCoatedWeaponThisCombat?: boolean;
+  /** V0.4.0 本场战斗实际用于普攻的涂层武器实例 ID 列表（去重） */
+  coatedWeaponInstanceIdsThisCombat?: string[];
   /** 标记本场战斗由玩家主动袭杀/劫掠 NPC 发起（用于区分主动袭杀与自卫反击） */
   initiatedByPlayerAssault?: boolean;
   logs: LocalizedText[];

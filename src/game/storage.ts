@@ -16,7 +16,7 @@ import {
   validateWorldRelations,
 } from './events/worldRelations.ts';
 import { canAct, isCaravanAssaultTarget } from './actionRules.ts';
-import { STATUS_CONFIG } from './config.ts';
+import { POTION_BUFF_CATALOG, STATUS_CONFIG } from './config.ts';
 import { buildNpcTradeSession, currentEncounterShop, initialTradeStock, NPCS_CATALOG, tradeBelongsToRun } from './data/npcs.ts';
 import { getChoiceById } from './events/registry.ts';
 
@@ -279,6 +279,8 @@ function validRelics(items: unknown): boolean {
     if (!def.stackable && item.quantity !== 1) return false;
     if (def.maxDurability !== undefined && (!isFiniteNumber(item.durability) || !isFiniteNumber(item.maxDurability))) return false;
     if (def.category === 'weapon' && (!isFiniteNumber(item.enhanceLevel) || !isFiniteNumber(item.uses))) return false;
+    if (item.coatingAtkBonus !== undefined && (!isFiniteNumber(item.coatingAtkBonus) || item.coatingAtkBonus < 0)) return false;
+    if (item.coatingCombatsLeft !== undefined && (!isFiniteNumber(item.coatingCombatsLeft) || !Number.isInteger(item.coatingCombatsLeft) || item.coatingCombatsLeft < 0)) return false;
     if (item.itemId === 'sugarcane' && (!isFiniteNumber(item.charges) || !isFiniteNumber(item.maxCharges))) return false;
   }
   return true;
@@ -779,6 +781,32 @@ function restoreGrowth(state: GameState, world: WorldHistory): GameState {
   };
 }
 
+/** a89a75e 记录已购数，QA 记录余量。只在读取时换算一次，已有余量和报价取较小值。 */
+function migratePurchasedStock(state: GameState, world: WorldHistory) {
+  const legacy = (state as GameState & { encounterTradePurchases?: unknown }).encounterTradePurchases;
+  if (legacy === undefined) return;
+  Reflect.deleteProperty(state, 'encounterTradePurchases');
+  if (!isPlainRecord(legacy) || legacy.eventSeq !== state.activeEventSeq ||
+      typeof legacy.npcId !== 'string' || !Object.hasOwn(NPCS_CATALOG, legacy.npcId) ||
+      !isPlainRecord(legacy.purchased) || !state.runId || state.combat) return;
+  const npcId = legacy.npcId;
+  const shop = currentEncounterShop(state) ?? recoverOpenShop({
+    ...state, trade: buildNpcTradeSession(npcId, state, world),
+  });
+  if (!shop || shop.npcId !== npcId) return;
+  const remaining = { ...shop.remaining };
+  for (const [key, count] of Object.entries(legacy.purchased)) {
+    if (!Object.hasOwn(ITEMS_CATALOG, key) || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1) continue;
+    const id = key as keyof typeof ITEMS_CATALOG;
+    const limit = initialTradeStock(npcId, id);
+    if (limit) remaining[id] = Math.min(remaining[id] ?? limit, Math.max(0, limit - count));
+  }
+  state.encounterShop = { ...shop, remaining };
+  if (state.trade) {
+    state.trade = { ...state.trade, offers: state.trade.offers.map(o => ({ ...o, stock: remaining[o.itemId] ?? o.stock })) };
+  }
+}
+
 /** 老版本将 AI 回声与正式记忆混存。只有本局规则记录支持的标记才能恢复。 */
 function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
   const run = restoreGrowth(restoreEventProgress(saved), world);
@@ -793,7 +821,67 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
   });
   const lastHighlightedFlag = worldMemory.some(entry => entry.flag === state.lastHighlightedFlag)
     ? state.lastHighlightedFlag : null;
-  const restored = { ...state, worldMemory, lastHighlightedFlag };
+
+  // V0.4.0 TimedModifier 计时域归一化（旧档缺省一律视为 'exploration_action'）
+  const rawModifiers = Array.isArray(state.modifiers) ? state.modifiers : [];
+  const normalizedModifiers = rawModifiers
+    .filter((m) => m && typeof m.id === 'string' && isFiniteNumber(m.remainingActions) && m.remainingActions > 0)
+    .map((m) => {
+      const validUnit =
+        m.durationUnit === 'exploration_action' ||
+        m.durationUnit === 'combat_round' ||
+        m.durationUnit === 'combat_encounter';
+      const defaultUnit = POTION_BUFF_CATALOG[m.id]?.durationUnit ?? 'exploration_action';
+      return {
+        ...m,
+        durationUnit: validUnit ? m.durationUnit : defaultUnit,
+      };
+    });
+
+  // V0.4.0 武器涂层字段归一化（缺失按无涂层处理，归 0 时清空涂层加成）
+  const normalizedInventory = state.inventory.map((it) => {
+    if (it.coatingCombatsLeft === undefined && it.coatingAtkBonus === undefined) return it;
+    const left =
+      typeof it.coatingCombatsLeft === 'number' && Number.isInteger(it.coatingCombatsLeft) && it.coatingCombatsLeft > 0
+        ? it.coatingCombatsLeft
+        : 0;
+    const bonus =
+      left > 0 && typeof it.coatingAtkBonus === 'number' && Number.isFinite(it.coatingAtkBonus) && it.coatingAtkBonus > 0
+        ? it.coatingAtkBonus
+        : 0;
+    return { ...it, coatingCombatsLeft: left, coatingAtkBonus: bonus };
+  });
+
+  // V0.4.0 战斗回合瞬态字段旧档初始化与数组去重（非战斗态不注入任何战斗字段）
+  let normalizedCombat = state.combat;
+  if (normalizedCombat) {
+    const rawIds = Array.isArray(normalizedCombat.coatedWeaponInstanceIdsThisCombat)
+      ? normalizedCombat.coatedWeaponInstanceIdsThisCombat
+      : [];
+    const coatedIds = Array.from(new Set(rawIds.filter((id): id is string => typeof id === 'string' && id.length > 0)));
+    normalizedCombat = {
+      ...normalizedCombat,
+      medicineUsedThisRound:
+        typeof normalizedCombat.medicineUsedThisRound === 'boolean'
+          ? normalizedCombat.medicineUsedThisRound
+          : false,
+      bloodhoundHealTriggeredThisRound:
+        typeof normalizedCombat.bloodhoundHealTriggeredThisRound === 'boolean'
+          ? normalizedCombat.bloodhoundHealTriggeredThisRound
+          : false,
+      coatedWeaponInstanceIdsThisCombat: coatedIds,
+      usedCoatedWeaponThisCombat: coatedIds.length > 0,
+    };
+  }
+
+  const restored: GameState = {
+    ...state,
+    inventory: normalizedInventory,
+    modifiers: normalizedModifiers,
+    combat: normalizedCombat,
+    worldMemory,
+    lastHighlightedFlag,
+  };
   if (restored.lastOutcome?.worldRemembered &&
       !worldMemory.some(entry => entry.turn === restored.lastOutcome?.turnStamp)) {
     restored.lastOutcome = { ...restored.lastOutcome, worldRemembered: false };
@@ -807,6 +895,7 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
     restored.trade = buildNpcTradeSession(restored.trade.npcId, restored, world);
   }
   if (restored.trade && !restored.encounterShop) restored.encounterShop = recoverOpenShop(restored);
+  migratePurchasedStock(restored, world);
   return restored;
 }
 
@@ -1250,6 +1339,16 @@ function hasSemanticRegression(
         if (!newEncounter && ((prior.initiatedByPlayerAssault === true) !== (current.initiatedByPlayerAssault === true) ||
             (prior.hasCastSpell && !current.hasCastSpell) ||
             (prior.shadowMeldFreeSpellUsed && !current.shadowMeldFreeSpellUsed))) return true;
+        if (!newEncounter && current.round === prior.round &&
+            ((prior.medicineUsedThisRound && !current.medicineUsedThisRound) ||
+             (prior.bloodhoundHealTriggeredThisRound && !current.bloodhoundHealTriggeredThisRound))) {
+          return true;
+        }
+        if (!newEncounter) {
+          const priorCoated = prior.coatedWeaponInstanceIdsThisCombat ?? [];
+          const currentCoated = current.coatedWeaponInstanceIdsThisCombat ?? [];
+          if (priorCoated.some((id) => !currentCoated.includes(id))) return true;
+        }
       }
       if (previous.seenUniqueEvents.some(id => !candidateState.seenUniqueEvents?.includes(id)) ||
           previous.completedUniqueEvents.some(id => !candidateState.completedUniqueEvents?.includes(id)) ||

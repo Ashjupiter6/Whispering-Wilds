@@ -4,6 +4,10 @@ import {
   COMBAT_CONFIG,
   COMPANION_CONFIG,
   CORPSE_CONFIG,
+  EARLY_INVESTIGATION_NODE_IDS,
+  MID_INVESTIGATION_NODE_IDS,
+  NODE_INVESTIGATION_MATERIAL_POOLS,
+  POTION_RULES,
   REPUTATION_CONFIG,
   RESOURCE_CONFIG,
   STATUS_CONFIG,
@@ -23,12 +27,14 @@ import {
   getEquippedWeapon,
   hasActiveToxicSpore,
   isUsableWeapon,
+  settleCombatExitModifiers,
   type CombatTurnCallbacks,
 } from './combat.ts';
+export { settleCombatExitModifiers } from './combat.ts';
 import { GAME_EVENTS_MAP } from './data/events.ts';
 import { enterEvent, recordEventResolution, recoverOpenShop } from './eventProgress.ts';
 import { evaluateChoiceAvailability, evaluateEventChoice } from './events/conditions.ts';
-import { resolveChoiceEffect } from './events/resolver.ts';
+import { normalizeUnitRoll, resolveChoiceEffect } from './events/resolver.ts';
 import { selectNextEvent } from './events/selector.ts';
 import {
   applyCaravanRelationAction,
@@ -41,6 +47,7 @@ import { FLOWERS_CATALOG, RAFFLESIA_GRANTED_LANGUAGES } from './data/flowers.ts'
 import {
   BASIC_RANDOM_FOODS,
   COOKING_RECIPES,
+  CRAFT_RECIPES,
   FIELD_CRAFT_RECIPES,
   FOOD_EFFECTS,
   getFieldCraftIngredients,
@@ -74,6 +81,7 @@ import {
   type PersistResult,
 } from './storage.ts';
 import type {
+  CraftRecipe,
   DeltaBadge,
   EndingType,
   EventResolution,
@@ -495,22 +503,49 @@ export function supplyUseError(state: GameState, itemId: ItemId): LocalizedText 
     return undefined;
   }
   if (def.category === 'medicine') {
+    if (state.combat?.medicineUsedThisRound) {
+      return {
+        zh: '本战斗回合已使用过药剂，下一回合方可再次饮用。',
+        en: 'Already used a potion/medicine this combat round; wait until next round.',
+      };
+    }
+    if (def.hpCost && state.hp <= def.hpCost) {
+      return {
+        zh: `生命值过低（需高于 ${def.hpCost} 生命）才能饮用该药剂。`,
+        en: `HP too low (need > ${def.hpCost} HP) to drink this potion.`,
+      };
+    }
+    const nodeFloor = MAP_NODES[state.currentNodeId]?.depthWildsCall ?? 0;
+    const modSpec = def.grantModifier;
+    const existingMod = modSpec ? state.modifiers.find((m) => m.id === modSpec.id) : undefined;
+    const hasModifierBenefit = Boolean(
+      modSpec && (!existingMod || existingMod.remainingActions < modSpec.duration)
+    );
     const hasBenefit =
       Boolean(def.hpRestore && state.hp < state.maxHp) ||
       Boolean(def.staminaRestore && state.stamina < state.maxStamina) ||
       Boolean(def.manaRestore && state.mana < state.maxMana) ||
+      Boolean(def.sanityRestore && state.sanity < state.maxSanity) ||
       Boolean(def.curesPoison && state.statuses.poisoned) ||
-      Boolean(def.curesBleeding && state.statuses.bleeding);
+      Boolean(def.curesBleeding && state.statuses.bleeding) ||
+      Boolean(def.curesNausea && state.statuses.nauseaActions > 0) ||
+      Boolean(def.curesRandomCurseCount && state.modifiers.some((m) => m.kind === 'curse')) ||
+      Boolean(
+        def.grantSanityGuardActions &&
+          state.statuses.invigoratedSanityGuardActions < def.grantSanityGuardActions
+      ) ||
+      Boolean(def.wildsCallDelta && def.wildsCallDelta < 0 && state.wildsCall > nodeFloor) ||
+      hasModifierBenefit;
     if (!hasBenefit) {
-      if (def.curesPoison && !def.hpRestore && !def.staminaRestore && !def.manaRestore) {
+      if (def.curesPoison && !def.hpRestore && !def.staminaRestore && !def.manaRestore && !def.curesBleeding && !def.curesNausea && !def.curesRandomCurseCount) {
         return {
           zh: '当前未处于中毒状态，无需使用解毒剂。',
           en: 'You are not poisoned; no need to use an Antidote.',
         };
       }
       return {
-        zh: '当前对应状态已满且无对症异常，无需使用该药剂。',
-        en: 'Target resource is already full and no matching ailment is active.',
+        zh: '当前对应状态已满或增益仍为满时长且无对症异常，无需使用该药剂。',
+        en: 'Target resource or buff duration is already full with no matching ailment.',
       };
     }
   }
@@ -556,7 +591,17 @@ function canRecoverInField(state: GameState, world?: WorldHistory): boolean {
     if (item.quantity <= 0) continue;
     const def = ITEMS_CATALOG[item.itemId];
     if (def?.category === 'medicine') {
+      if (def.hpCost && prepared.hp <= def.hpCost) continue;
       if (def.staminaRestore && def.staminaRestore > 0 && prepared.stamina < prepared.maxStamina) return true;
+      if (def.sanityRestore && def.sanityRestore > 0 && prepared.sanity < prepared.maxSanity) {
+        const gained = applySanityDelta(prepared, def.sanityRestore).sanity;
+        if (gained >= RESOURCE_CONFIG.lowSanityThreshold) return true;
+        prepared = {
+          ...consumeItemFromState(prepared, item.itemId, item.quantity),
+          sanity: Math.min(prepared.maxSanity, prepared.sanity + (gained - prepared.sanity) * item.quantity),
+        };
+        if (prepared.sanity >= RESOURCE_CONFIG.lowSanityThreshold) return true;
+      }
       if (def.hpRestore && prepared.hp < prepared.maxHp) {
         prepared = applyHpDelta(consumeItemFromState(prepared, item.itemId, item.quantity), def.hpRestore * item.quantity);
       }
@@ -648,7 +693,13 @@ export function hasAnyStaminaRecoveryOption(state: GameState, world?: WorldHisto
   for (const item of state.inventory) {
     if (item.quantity <= 0) continue;
     const def = ITEMS_CATALOG[item.itemId];
-    if (def?.category === 'medicine' && (def.staminaRestore ?? 0) > 0 && state.stamina < state.maxStamina) return true;
+    if (
+      def?.category === 'medicine' &&
+      !state.combat.medicineUsedThisRound &&
+      (!def.hpCost || state.hp > def.hpCost) &&
+      (def.staminaRestore ?? 0) > 0 &&
+      state.stamina < state.maxStamina
+    ) return true;
     if (def?.category === 'food') {
       const id = item.itemId as FoodId;
       const fx = FOOD_EFFECTS[id];
@@ -670,19 +721,23 @@ function canPrepareCombatAction(state: GameState): boolean {
   // 角色页允许解散同行者，解散前仍须按原价攻击。
   if (state.companion && state.flowerLanguage.permanent.includes('shadow_meld')) return true;
 
-  let mana = state.mana;
+  let maxSingleMedicineMana = 0;
   const knownSpells = [...state.knownSpells];
+  const canUseMedicineThisRound = !state.combat?.medicineUsedThisRound;
   for (const item of items) {
     if (item.itemId === 'cursed_blade' && (item.durability === undefined || item.durability > 0 ||
-        has('whetstone') || (has('enhance_stone') && (item.enhanceLevel ?? 0) < COMBAT_CONFIG.enhanceMaxLevel))) {
+        has('whetstone') ||
+        (has('enhance_stone') && (item.enhanceLevel ?? 0) < COMBAT_CONFIG.enhanceMaxLevel) ||
+        (has('reinforced_coating') && (item.coatingCombatsLeft ?? 0) <= 0))) {
       return true;
     }
     const def = ITEMS_CATALOG[item.itemId];
     if (def?.category === 'spell_tome' && def.grantsSpell) knownSpells.push(def.grantsSpell);
-    if (def?.category === 'medicine' && def.manaRestore) {
-      mana = Math.min(state.maxMana, mana + def.manaRestore * item.quantity);
+    if (canUseMedicineThisRound && def?.category === 'medicine' && def.manaRestore && (!def.hpCost || state.hp > def.hpCost)) {
+      maxSingleMedicineMana = Math.max(maxSingleMedicineMana, def.manaRestore);
     }
   }
+  const mana = Math.min(state.maxMana, state.mana + maxSingleMedicineMana);
   const prepared = { ...state, mana, knownSpells };
   return knownSpells.some(id => combatSpellAvailability(prepared, id).canCast);
 }
@@ -1527,6 +1582,12 @@ export function useSupplyItem(
   if (medErr) return { state, world, error: medErr };
 
   nextState = consumeItemFromState(nextState, item.itemId, 1);
+  if (def.hpCost) {
+    nextState = {
+      ...nextState,
+      hp: Math.max(1, nextState.hp - def.hpCost),
+    };
+  }
   if (def.hpRestore) nextState = applyHpDelta(nextState, def.hpRestore);
   if (def.staminaRestore) {
     nextState = {
@@ -1540,11 +1601,73 @@ export function useSupplyItem(
       mana: clamp(nextState.mana + def.manaRestore, 0, nextState.maxMana),
     };
   }
+  if (def.sanityRestore) {
+    nextState = applySanityDelta(nextState, def.sanityRestore);
+  }
+  if (def.wildsCallDelta) {
+    const nodeFloor = MAP_NODES[nextState.currentNodeId]?.depthWildsCall ?? 0;
+    const minCall = def.wildsCallDelta < 0 ? Math.min(nextState.wildsCall, nodeFloor) : 0;
+    nextState = {
+      ...nextState,
+      wildsCall: clamp(nextState.wildsCall + def.wildsCallDelta, minCall, WILDS_CALL_CONFIG.maxWildsCall),
+    };
+  }
   if (def.curesPoison) {
     nextState = { ...nextState, statuses: { ...nextState.statuses, poisoned: false } };
   }
   if (def.curesBleeding) {
     nextState = { ...nextState, statuses: { ...nextState.statuses, bleeding: false } };
+  }
+  if (def.curesNausea) {
+    nextState = { ...nextState, statuses: { ...nextState.statuses, nauseaActions: 0 } };
+  }
+  if (def.curesRandomCurseCount && def.curesRandomCurseCount > 0) {
+    let remainingToRemove = def.curesRandomCurseCount;
+    let nextMods = [...nextState.modifiers];
+    while (remainingToRemove > 0) {
+      const curseIndices = nextMods
+        .map((m, idx) => (m.kind === 'curse' ? idx : -1))
+        .filter((idx) => idx >= 0);
+      if (curseIndices.length === 0) break;
+      const pick = curseIndices[Math.floor(normalizeUnitRoll(rng) * curseIndices.length)];
+      nextMods = nextMods.filter((_, idx) => idx !== pick);
+      remainingToRemove -= 1;
+    }
+    nextState = { ...nextState, modifiers: nextMods };
+  }
+  if (def.grantSanityGuardActions && def.grantSanityGuardActions > 0) {
+    nextState = {
+      ...nextState,
+      statuses: {
+        ...nextState.statuses,
+        invigoratedSanityGuardActions: Math.max(
+          nextState.statuses.invigoratedSanityGuardActions,
+          def.grantSanityGuardActions
+        ),
+      },
+    };
+  }
+  if (def.grantModifier) {
+    const { id, duration, durationUnit } = def.grantModifier;
+    const exists = nextState.modifiers.some((m) => m.id === id);
+    const nextMods = exists
+      ? nextState.modifiers.map((m) =>
+          m.id === id ? { ...m, kind: 'potion' as const, remainingActions: duration, durationUnit } : m
+        )
+      : [
+          ...nextState.modifiers,
+          { id, kind: 'potion' as const, remainingActions: duration, durationUnit },
+        ];
+    nextState = { ...nextState, modifiers: nextMods };
+  }
+  if (nextState.combat) {
+    nextState = {
+      ...nextState,
+      combat: {
+        ...nextState.combat,
+        medicineUsedThisRound: true,
+      },
+    };
   }
 
   nextState = {
@@ -1556,7 +1679,7 @@ export function useSupplyItem(
       },
       badges: [{ kind: 'status', label: def.name, tone: 'positive' }],
       worldRemembered: false,
-      wasDamage: false,
+      wasDamage: Boolean(def.hpCost && !def.hpRestore),
       turnStamp: nextState.turn + 1,
     },
   };
@@ -1647,6 +1770,67 @@ export function enhanceWeaponWithStone(
         en: `Reinforced [[${ITEMS_CATALOG[target.itemId].name.en}]] (+${COMBAT_CONFIG.enhanceAtkBonusPerLevel} ATK)!`,
       },
       badges: [{ kind: 'status', label: { zh: '武器强化', en: 'Enhanced' }, tone: 'amber' }],
+      worldRemembered: false,
+      wasDamage: false,
+      turnStamp: next.turn + 1,
+    },
+  };
+  return { state: next };
+}
+
+/**
+ * V0.4.0 强化涂层涂抹：
+ * - 已有生效涂层（coatingCombatsLeft > 0）时禁止重复涂抹；
+ * - 原位保留武器实例 ID、itemId、maxDurability、uses、enhanceLevel、装备绑定与 legacyRecreated。
+ */
+export function applyCoatingToWeapon(
+  state: GameState,
+  weaponInstanceId: string
+): { state: GameState; error?: LocalizedText } {
+  if (!canAct(state)) return { state };
+  const hasCoating = state.inventory.some((it) => it.itemId === 'reinforced_coating' && it.quantity > 0);
+  if (!hasCoating) {
+    return { state, error: { zh: '需要强化涂层', en: 'Need Reinforced Coating' } };
+  }
+  const target = state.inventory.find((it) => it.instanceId === weaponInstanceId && it.quantity > 0);
+  if (!target || ITEMS_CATALOG[target.itemId].category !== 'weapon') {
+    return { state, error: { zh: '未找到可涂抹的目标武器', en: 'Target weapon not found' } };
+  }
+  if ((target.coatingCombatsLeft ?? 0) > 0) {
+    return {
+      state,
+      error: {
+        zh: '该武器已有生效中的强化涂层，无法重复涂抹',
+        en: 'Weapon already has an active coating and cannot be re-coated',
+      },
+    };
+  }
+
+  const coatingSpec = ITEMS_CATALOG.reinforced_coating.weaponCoating ?? {
+    repairDurability: POTION_RULES.coatingRepairDurability,
+    atkBonus: POTION_RULES.coatingAtkBonus,
+    combats: POTION_RULES.coatingCombats,
+  };
+
+  let next = consumeItemFromState(state, 'reinforced_coating', 1);
+  next = {
+    ...next,
+    inventory: next.inventory.map((it) => {
+      if (it.instanceId !== weaponInstanceId) return it;
+      const maxD = it.maxDurability ?? ITEMS_CATALOG[it.itemId].maxDurability ?? 12;
+      return {
+        ...it,
+        durability: Math.min(maxD, (it.durability ?? 0) + coatingSpec.repairDurability),
+        coatingAtkBonus: coatingSpec.atkBonus,
+        coatingCombatsLeft: coatingSpec.combats,
+      };
+    }),
+    lastOutcome: {
+      narrative: {
+        zh: `你为[[${ITEMS_CATALOG[target.itemId].name.zh}]]覆上了强化涂层（耐久 +${coatingSpec.repairDurability}，接下来 ${coatingSpec.combats} 场普攻战斗 +${coatingSpec.atkBonus} 攻）。`,
+        en: `Applied Reinforced Coating to [[${ITEMS_CATALOG[target.itemId].name.en}]] (+${coatingSpec.repairDurability} Dur, +${coatingSpec.atkBonus} ATK for ${coatingSpec.combats} combats).`,
+      },
+      badges: [{ kind: 'status', label: { zh: '强化涂层', en: 'Coated' }, tone: 'amber' }],
       worldRemembered: false,
       wasDamage: false,
       turnStamp: next.turn + 1,
@@ -1823,9 +2007,11 @@ export function attemptCraftFieldRecipe(
   rng: () => number = Math.random
 ): { state: GameState; error?: LocalizedText } {
   if (!canAct(state)) return { state };
-  const recipe = FIELD_CRAFT_RECIPES.find((r) => r.id === recipeId);
-  if (!recipe) return { state };
-  return attemptCraftFieldRecipeDefinition(state, recipe, rng);
+  const legacy = FIELD_CRAFT_RECIPES.find((r) => r.id === recipeId);
+  if (legacy) return attemptCraftFieldRecipeDefinition(state, legacy, rng);
+  const unified = CRAFT_RECIPES.find((r) => r.id === recipeId && r.station !== 'cooking');
+  if (!unified) return { state };
+  return attemptCraftUnifiedNonCooking(state, unified, rng);
 }
 
 export function craftFieldRecipe(
@@ -1834,6 +2020,219 @@ export function craftFieldRecipe(
   rng: () => number = Math.random
 ): GameState {
   return attemptCraftFieldRecipe(state, recipeId, rng).state;
+}
+
+/** 营地与废弃猎屋炼金免体力节点列表 */
+export const FREE_ALCHEMY_NODE_IDS: ReadonlySet<string> = new Set(['camp_edge', 'hunter_cabin']);
+
+export function getEffectiveCraftStaminaCost(
+  state: GameState,
+  recipe: CraftRecipe,
+  cookMethod: 'torch' | 'stamina' = 'torch'
+): { rawCost: number; effectiveCost: number; freeByShelter: boolean } {
+  if (recipe.station === 'cooking') {
+    const raw = cookMethod === 'stamina' ? STATUS_CONFIG.cookStaminaCost : 0;
+    return {
+      rawCost: raw,
+      effectiveCost: computeEffectiveStaminaCost(state, raw),
+      freeByShelter: false,
+    };
+  }
+  const freeByShelter = Boolean(recipe.freeStaminaAtCampOrCabin && FREE_ALCHEMY_NODE_IDS.has(state.currentNodeId));
+  const raw = freeByShelter ? 0 : (recipe.staminaCost ?? 0);
+  return {
+    rawCost: raw,
+    effectiveCost: computeEffectiveStaminaCost(state, raw),
+    freeByShelter,
+  };
+}
+
+/**
+ * V0.4.0 统一制作预检（纯计算，零副作用，不抽随机数）
+ */
+export function previewCraftRecipe(
+  state: GameState,
+  recipe: CraftRecipe,
+  options?: { cookMethod?: 'torch' | 'stamina' }
+): {
+  state: GameState;
+  ingredients: Array<{ itemId: ItemId; quantity: number; hasEnough: boolean }>;
+  rawStaminaCost: number;
+  effectiveStaminaCost: number;
+  freeByShelter: boolean;
+  fireCost: number;
+  error?: LocalizedText;
+} {
+  const cookMethod = options?.cookMethod ?? 'torch';
+  const { rawCost: rawStaminaCost, effectiveCost: effectiveStaminaCost, freeByShelter } =
+    getEffectiveCraftStaminaCost(state, recipe, cookMethod);
+  const fireCost =
+    recipe.station === 'cooking' && cookMethod === 'stamina'
+      ? 0
+      : (recipe.fireDurabilityCost ?? 0);
+
+  const merged = new Map<ItemId, number>();
+  for (const ing of recipe.ingredients) {
+    merged.set(ing.itemId, (merged.get(ing.itemId) ?? 0) + ing.quantity);
+  }
+  const ingredients = Array.from(merged.entries()).map(([itemId, quantity]) => ({
+    itemId,
+    quantity,
+    hasEnough: countInventoryQuantity(state, itemId) >= quantity,
+  }));
+
+  const fail = (error: LocalizedText) => ({
+    state,
+    ingredients,
+    rawStaminaCost,
+    effectiveStaminaCost,
+    freeByShelter,
+    fireCost,
+    error,
+  });
+
+  if (!canAct(state)) return fail({ zh: '当前无法行动', en: 'Cannot act now' });
+  if (state.combat) {
+    const labelZh = recipe.station === 'cooking' ? '烹饪' : recipe.station === 'alchemy' ? '炼金' : '锻造';
+    const labelEn = recipe.station === 'cooking' ? 'cook' : recipe.station === 'alchemy' ? 'brew' : 'forge';
+    return fail({ zh: `战斗中无法进行${labelZh}`, en: `Cannot ${labelEn} during combat` });
+  }
+  if (
+    !ingredients.length ||
+    recipe.ingredients.some((i) => !Number.isSafeInteger(i.quantity) || i.quantity < 1) ||
+    !Number.isSafeInteger(fireCost) ||
+    fireCost < 0 ||
+    !Number.isSafeInteger(rawStaminaCost) ||
+    rawStaminaCost < 0
+  ) {
+    return fail({ zh: '配方材料数量或消耗无效', en: 'Invalid ingredient quantity or crafting cost' });
+  }
+
+  const missing = ingredients.find((ing) => !ing.hasEnough);
+  if (missing) {
+    const { name } = ITEMS_CATALOG[missing.itemId];
+    return fail({
+      zh: `材料不足：需要 ${missing.quantity} 份 ${name.zh}`,
+      en: `Missing material: need ${missing.quantity}× ${name.en}`,
+    });
+  }
+
+  const staminaError = actionStaminaError(state, rawStaminaCost);
+  if (staminaError) return fail(staminaError);
+
+  let next = state;
+  for (const { itemId: ingId, quantity: needed } of ingredients) {
+    next = consumeBestCandidateInstance(next, ingId, needed);
+  }
+
+  if (fireCost > 0) {
+    const fireItem = pickFireSourceInstance(
+      next.inventory,
+      fireCost,
+      next.equippedWeaponInstanceId
+    );
+    if (!fireItem) {
+      return fail({
+        zh: `没有耐久足够的火源（需要 ${fireCost} 点火源耐久）`,
+        en: `No fire source with enough durability (need ${fireCost})`,
+      });
+    }
+    const nextFireDur = Math.max(0, (fireItem.durability ?? 1) - fireCost);
+    next = {
+      ...next,
+      inventory: next.inventory
+        .map((it) =>
+          it.instanceId === fireItem.instanceId ? { ...it, durability: nextFireDur } : it
+        )
+        .filter((it) => !(it.itemId === 'pine_torch' && (it.durability ?? 0) <= 0)),
+      equippedWeaponInstanceId:
+        nextFireDur <= 0 && next.equippedWeaponInstanceId === fireItem.instanceId
+          ? null
+          : next.equippedWeaponInstanceId,
+    };
+  }
+
+  if (rawStaminaCost > 0) {
+    next = applyStaminaSpend(next, rawStaminaCost);
+  }
+
+  return {
+    state: next,
+    ingredients,
+    rawStaminaCost,
+    effectiveStaminaCost,
+    freeByShelter,
+    fireCost,
+    error: undefined,
+  };
+}
+
+function attemptCraftUnifiedNonCooking(
+  state: GameState,
+  recipe: CraftRecipe,
+  rng: () => number
+): { state: GameState; error?: LocalizedText } {
+  const plan = previewCraftRecipe(state, recipe);
+  if (plan.error) return { state, error: plan.error };
+
+  const qty = recipe.resultQuantity ?? 1;
+  // rng 仅用于产物实例初始化（Rev 2.1 D8），不参与成功判定、扣料与产量
+  const granted = grantItemToState(plan.state, recipe.result, qty, rng);
+  const next = granted.state;
+  const outDef = ITEMS_CATALOG[granted.grantedIds[0]];
+  const verbZh = recipe.station === 'alchemy' ? '你调和材料，炼成了' : '你将材料整备锻合，制成了';
+  const verbEn = recipe.station === 'alchemy' ? 'Brewed' : 'Crafted';
+
+  return {
+    state: {
+      ...next,
+      lastOutcome: {
+        narrative: {
+          zh: `${verbZh}[[${outDef.name.zh}]]${qty > 1 ? ` ×${qty}` : ''}。`,
+          en: `${verbEn} [[${outDef.name.en}]]${qty > 1 ? ` ×${qty}` : ''}.`,
+        },
+        badges: [{ kind: 'item', label: { zh: `+${outDef.name.zh}`, en: `+${outDef.name.en}` }, tone: 'positive' }],
+        worldRemembered: false,
+        wasDamage: false,
+        turnStamp: next.turn + 1,
+      },
+    },
+  };
+}
+
+/**
+ * V0.4.0 统一制作入口（支持烹饪 3 + 锻造整备 8 + 炼金 14 = 25 个配方，确定性成功，失败零副作用）
+ */
+export function attemptCraftRecipe(
+  state: GameState,
+  world: WorldHistory,
+  recipeId: string,
+  rng: () => number = Math.random,
+  options?: { cookMethod?: 'torch' | 'stamina' }
+): { state: GameState; world: WorldHistory; error?: LocalizedText } {
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
+
+  const recipe = CRAFT_RECIPES.find((r) => r.id === recipeId);
+  if (!recipe) {
+    const legacy = FIELD_CRAFT_RECIPES.find((r) => r.id === recipeId);
+    if (legacy) {
+      const legacyRes = attemptCraftFieldRecipeDefinition(state, legacy, rng);
+      return { state: legacyRes.state, world, error: legacyRes.error };
+    }
+    return {
+      state,
+      world,
+      error: { zh: `未知配方：${recipeId}`, en: `Unknown recipe: ${recipeId}` },
+    };
+  }
+
+  if (recipe.station === 'cooking') {
+    return cookFoodWithMethod(state, world, recipe.id, options?.cookMethod ?? 'torch', rng);
+  }
+
+  const res = attemptCraftUnifiedNonCooking(state, recipe, rng);
+  return { state: res.state, world, error: res.error };
 }
 
 /**
@@ -1966,7 +2365,11 @@ function applyActionTick(
       poisonImmuneActions: Math.max(0, next.statuses.poisonImmuneActions - 1),
     },
     modifiers: next.modifiers
-      .map((m) => ({ ...m, remainingActions: m.remainingActions - 1 }))
+      .map((m) =>
+        (m.durationUnit ?? 'exploration_action') === 'exploration_action'
+          ? { ...m, remainingActions: m.remainingActions - 1 }
+          : m
+      )
       .filter((m) => m.remainingActions > 0),
     delayedEvents: next.delayedEvents.map((d) => ({
       ...d,
@@ -1974,10 +2377,10 @@ function applyActionTick(
     })),
   };
 
-  // 9. 荒野呼唤达到门槛时概率触发祝福或诅咒
+  // 9. 荒野呼唤达到门槛时概率触发祝福或诅咒（仅计祝诅数，不含药水增益）
   if (
     next.wildsCall >= WILDS_CALL_CONFIG.blessingCurseTriggerCallThreshold &&
-    next.modifiers.length < 3
+    next.modifiers.filter((m) => m.kind !== 'potion').length < 3
   ) {
     const above = next.wildsCall - WILDS_CALL_CONFIG.blessingCurseTriggerCallThreshold;
     const chance =
@@ -2337,16 +2740,24 @@ export function investigateCurrentNode(
   };
 
   // 高理智更容易发现真实物品和测绘，低理智易有幻觉损耗但可能捡到奇特物
+  const matPool: readonly ItemId[] = EARLY_INVESTIGATION_NODE_IDS.has(next.currentNodeId)
+    ? NODE_INVESTIGATION_MATERIAL_POOLS.early
+    : MID_INVESTIGATION_NODE_IDS.has(next.currentNodeId)
+      ? NODE_INVESTIGATION_MATERIAL_POOLS.mid
+      : NODE_INVESTIGATION_MATERIAL_POOLS.deep;
   let gainMsgZh = '';
   let gainMsgEn = '';
   let nextWorld = world;
   if (next.sanity >= RESOURCE_CONFIG.highSanityThreshold) {
     const findPool: ItemId[] = ['red_berry', 'whetstone', 'field_bandage', 'blue_berry'];
-    const found = findPool[Math.floor(rng() * findPool.length)];
+    const found = findPool[Math.floor(normalizeUnitRoll(rng) * findPool.length)];
+    const foundMat = matPool[Math.floor(normalizeUnitRoll(rng) * matPool.length)];
     next = grantItemToState(next, found, 1, rng).state;
+    next = grantItemToState(next, foundMat, 1, rng).state;
     const def = ITEMS_CATALOG[found];
-    gainMsgZh = `凭借清醒洞察，你发现了隐藏的[[${def.name.zh}]]与 6 枚金币。`;
-    gainMsgEn = `Clear senses reveal a hidden [[${def.name.en}]] and 6 Gold.`;
+    const matDef = ITEMS_CATALOG[foundMat];
+    gainMsgZh = `凭借清醒洞察，你发现了隐藏的[[${def.name.zh}]]、[[${matDef.name.zh}]]与 6 枚金币。`;
+    gainMsgEn = `Clear senses reveal a hidden [[${def.name.en}]], [[${matDef.name.en}]], and 6 Gold.`;
     next = { ...next, gold: next.gold + 6 };
     if (!nextWorld.chartedNodes[next.currentNodeId]) {
       nextWorld = {
@@ -2369,7 +2780,7 @@ export function investigateCurrentNode(
 
     if (hasValidNyxCompanion) {
       const nyxBonusPool: ItemId[] = ['blue_berry', 'field_bandage', 'whetstone', 'mana_elixir'];
-      const bonusItem = nyxBonusPool[Math.floor(rng() * nyxBonusPool.length)];
+      const bonusItem = nyxBonusPool[Math.floor(normalizeUnitRoll(rng) * nyxBonusPool.length)];
       next = grantItemToState(next, 'unknown_tuber', 1, rng).state;
       const bonusGrant = grantItemToState(next, bonusItem, 1, rng);
       next = { ...bonusGrant.state, gold: bonusGrant.state.gold + 5 };
@@ -2383,9 +2794,12 @@ export function investigateCurrentNode(
       gainMsgEn = 'Whispers blur your sight; you unearth an [[Unknown Tuber]] without charting.';
     }
   } else {
+    const foundMat = matPool[Math.floor(normalizeUnitRoll(rng) * matPool.length)];
+    next = grantItemToState(next, foundMat, 1, rng).state;
+    const matDef = ITEMS_CATALOG[foundMat];
     next = { ...next, gold: next.gold + 5 };
-    gainMsgZh = '你在雪砾下翻出 5 枚旧金币。';
-    gainMsgEn = 'You uncover 5 old coins beneath the frost.';
+    gainMsgZh = `你在雪砾下翻出 5 枚旧金币，并顺手采集到[[${matDef.name.zh}]]。`;
+    gainMsgEn = `You uncover 5 old coins beneath the frost and gather [[${matDef.name.en}]].`;
   }
 
   const ticked = applyActionTick(next, rng);
@@ -3321,6 +3735,7 @@ export function attemptCombatRetreat(
 
   let next = applyStaminaSpend(state, COMBAT_CONFIG.retreatStaminaCost);
   const enemyName = state.combat.enemyName;
+  next = settleCombatExitModifiers(next);
   next = { ...next, combat: null, turn: next.turn + 1 };
   const ticked = applyActionTick(next, rng);
   next = ticked.state;

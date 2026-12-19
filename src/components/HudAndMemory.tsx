@@ -15,7 +15,7 @@ import {
   Bookmark,
   AlertTriangle,
 } from 'lucide-react';
-import { BLESSING_CURSE_CATALOG, RESOURCE_CONFIG } from '../game/config.ts';
+import { getModifierDefinition, RESOURCE_CONFIG } from '../game/config.ts';
 import { FLOWER_LANGUAGES_META } from '../game/data/flowers.ts';
 import { MAP_NODES } from '../game/data/map.ts';
 import { getUiCopy } from '../game/i18n.ts';
@@ -96,12 +96,12 @@ export function HudAndMemory({
   }
 
   for (const mod of state.modifiers) {
-    const def = BLESSING_CURSE_CATALOG[mod.id];
+    const def = getModifierDefinition(mod.id);
     if (def) {
       statusChips.push({
         key: `mod_${mod.id}`,
         label: `${lang === 'zh' ? def.nameZh : def.nameEn}(${mod.remainingActions})`,
-        tone: mod.kind === 'blessing' ? 'good' : 'bad',
+        tone: mod.kind === 'curse' ? 'bad' : 'good',
       });
     }
   }

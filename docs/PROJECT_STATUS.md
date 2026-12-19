@@ -1,8 +1,20 @@
 # 项目交接与工程状态
 
-## V0.3.2 发布前 QA · 独立分支
+## V0.4.0 生存与制作系统开发分支（`feat/v040-gameplay-completion`）· 2026-12-19
 
-`fix/v032-browser-qa` 基于本地 `main` 的 `6ea17b0`，待集成。下方保留主线验收记录。
+**Phase 1 全部 6 批次已落地并通过验证（尚未合入 `main`、尚未发布）。** 从 `main` `6ea17b0` 切出独立开发分支，完整实现已批准的 [V0.4.0 生存物资与制作系统规格（Rev 2.1）](design/v040-survival-crafting-spec.md)，开发完成度清单见 [GAMEPLAY_COMPLETION_CHECKLIST.md](development/GAMEPLAY_COMPLETION_CHECKLIST.md)。
+
+| 核对项 | 结果 |
+| --- | --- |
+| 分支与提交 | `feat/v040-gameplay-completion`（自 `6ea17b0` 切出，分批提交：基线清单 + Batch 1–6）；未改动 `fix/v032-browser-qa` 等并行 worktree，保留 `docs/design/` 原稿未暂存 |
+| 验证 | 32 个测试文件，**331 项通过，0 失败，0 跳过**（较 V0.3.2 新增 6 份 V0.4.0 回归共 24 项）；`tsc --noEmit` 与 `vite build` 退出码均为 0 |
+| 目录增量 | 物品 **49 → 70**（+10 材料含强化涂层、+11 药水，合计 15 件 `medicine`）；统一制作配方 **25 个**（烹饪 3 + 锻造整备 8 + 炼金 14，保留旧导出兼容）；事件 **152**、选项 **442**、隔离项 **27** 不变，`validateEventRegistry()` 返回 `[]` |
+| 关键机制 | 三计时域（`exploration_action`/`combat_round`/`combat_encounter`）与 `settleCombatExitModifiers` 出口收敛、战斗每回合限饮 1 瓶、50% 减伤硬上限、血犬单回合限 1 次吸血、强化涂层原位保留与换装实例追踪、巨鹿方案 A 首次保底掉 `giant_elk_antler`、分层节点调查采集、商人呼唤门控（30/35）与同遭遇重开不刷新限购库存、V0.1/V2 零破坏读档归一化 |
+| 暂停边界 | 第一阶段全部已批准项均为 `VERIFIED`；第二阶段未注册敌怪/武器/法术/终局内容均受 `BLOCKER A/D` 与待定数值冻结，已标为 `BLOCKED` 等待负责人裁定放行 |
+
+## V0.3.2 发布前 QA · 已快进至本地 main
+
+`fix/v032-browser-qa` 基于本地 `main` 的 `6ea17b0`，已快进至 `9c7bce5`。下方保留主线验收记录。
 
 - **交易**　16 个交易入口在同次遭遇重开时保留余量，不推进回合、不重发奖励。旧档仍有有效报价时按实存余量恢复。旧版已关店且未保存余量时，无法还原此前的购买次数。新遭遇重新生成库存。
 - **事件**　白毛风有有效艾琳时走引路路线，否则需裂纹罗盘。黑冰罡风优先护林骨符，无骨符时施放已掌握的清明结界并支付 9 法力。两项均保留原 ID，只结算一条路线。
@@ -228,3 +240,4 @@ git --no-optional-locks ls-files --others --exclude-standard
 | `01ebbea` 上的 V0.3.0 工作区 | Codex，首轮文档与只读审计 | 六份中文文档，类型检查及 145 项通过 | 已由后续提交合并 |
 | `a80d6c5` 上的 V0.3.1 工作区 | Antigravity，V0.3.1 Batch 1–4 核心玩法完善（A1/B1/C1） | 18 份测试 214/214 通过、`vite build` 通过、4 份维护文档更新 | 当时的 Batch 3 草稿已接入并修正 |
 | `5ebaf88` 上的 V0.3.2 本地版本 | Codex，快进合入 Batch 4、复核原 Batch 5、同步版本与维护文档 | 26 份测试 307/307 通过，类型检查和生产构建通过 | 保留 Rev 2.1 草稿，后续实测浏览器多标签页与连续游玩 |
+| `6ea17b0` 上的 `feat/v040-gameplay-completion` | Antigravity，基线清单与 V0.4.0 Phase 1（Batch 1–6）生存、药水、制作、掉落、交易与存档兼容 | 32 份测试 331/331 通过，类型检查、事件校验与生产构建通过 | 等待负责人裁定第二阶段冻结敌怪/武器/法术与 Batch 2 待定数值，及审阅合入分支 |

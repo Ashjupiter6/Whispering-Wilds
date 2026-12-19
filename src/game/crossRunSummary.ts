@@ -40,6 +40,7 @@ const WORLD_FLAG_LABELS: Record<string, LocalizedText> = {
   v3_arc_hungergod_denied: { zh: '连续剧情【饥饿的神明】抗拒枯槁终局', en: 'Story Arc [Hungry God] Denied Hunger' },
   v3_vr_first_cartographer_met: { zh: '极稀有 · 见证初代测绘师虚影', en: 'Very Rare · First Cartographer Ghost' },
   v3_vr_black_ice_library_claimed: { zh: '极稀有 · 启封黑冰沉书室', en: 'Very Rare · Black Ice Library Claimed' },
+  boss_giant_elk_first_antler_claimed: { zh: '荒野巨鹿 · 首战巨鹿角已落袋', en: 'Giant Elk · First Antler Claimed' },
 };
 
 export function getWorldFlagLabel(flag: string): LocalizedText | undefined {

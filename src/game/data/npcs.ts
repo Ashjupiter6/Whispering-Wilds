@@ -73,7 +73,18 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
       zh: '【医师】同行时使用「烟草」不会获得烟瘾；可提供医疗物资交易。',
       en: '[Physician] Prevents Nicotine Addiction when using Wild Tobacco; sells medical gear.',
     },
-    baseStockIds: ['field_bandage', 'antidote', 'stamina_tonic', 'milk_mushroom'],
+    baseStockIds: [
+      'field_bandage',
+      'antidote',
+      'stamina_tonic',
+      'milk_mushroom',
+      'minor_health_potion',
+      'calming_potion',
+      'pine_resin',
+      'tough_vine',
+      'greater_health_potion',
+      'purifying_draught',
+    ],
     combatEnemyId: 'enemy_npc_lin',
   },
   kael: {
@@ -124,6 +135,15 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
       'tome_ember_bolt',
       'tome_lucid_ward',
       'tobacco',
+      'pine_resin',
+      'charcoal',
+      'bone_material',
+      'minor_health_potion',
+      'calming_potion',
+      'greater_health_potion',
+      'purifying_draught',
+      'ironskin_tonic',
+      'reinforced_coating',
     ],
     combatEnemyId: 'enemy_npc_marrow',
   },
@@ -146,7 +166,16 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
       zh: '【异常同行者】理智低于 35 时调查节点免受低语理智损耗并获得额外暗影发现；解锁部分深渊事件与终局契约选项。',
       en: '[Anomaly Companion] When Sanity < 35, node investigation avoids Sanity loss and yields bonus finds; unlocks certain abyssal & covenant choices.',
     },
-    baseStockIds: ['tome_abyssal_gaze', 'mana_elixir', 'demon_flower', 'darkkin_relic_flower', 'enhance_stone'],
+    baseStockIds: [
+      'tome_abyssal_gaze',
+      'mana_elixir',
+      'demon_flower',
+      'darkkin_relic_flower',
+      'enhance_stone',
+      'shadow_shard',
+      'greater_mana_elixir',
+      'moon_dew',
+    ],
     combatEnemyId: 'enemy_npc_nyx',
   },
   talking_mushroom: {
@@ -194,7 +223,25 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
       zh: '背着破旧行囊在边缘小径谋生的散商，补给有限但随路况变化。',
       en: 'Drifting trail tinker trading basic tools and medicine.',
     },
-    baseStockIds: ['field_bandage', 'antidote', 'pine_torch', 'whetstone', 'tome_whisper_mend', 'yellow_berry'],
+    baseStockIds: [
+      'field_bandage',
+      'antidote',
+      'pine_torch',
+      'whetstone',
+      'tome_whisper_mend',
+      'yellow_berry',
+      'pine_resin',
+      'charcoal',
+      'tough_vine',
+      'boar_hide',
+      'bone_material',
+      'minor_health_potion',
+      'calming_potion',
+      'greater_health_potion',
+      'purifying_draught',
+      'ironskin_tonic',
+      'reinforced_coating',
+    ],
     combatEnemyId: 'enemy_npc_wanderer',
   },
   frost_scout: {
@@ -210,7 +257,16 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
       zh: '身披冰晶骨甲的霜裔游骑兵，对染血之人极度警惕，若交好则愿出售霜铁重器。',
       en: 'Frostborn patrol trading frost axes and spells to respected travelers.',
     },
-    baseStockIds: ['frost_axe', 'tome_frost_needle', 'enhance_stone', 'stamina_tonic', 'edelweiss'],
+    baseStockIds: [
+      'frost_axe',
+      'tome_frost_needle',
+      'enhance_stone',
+      'stamina_tonic',
+      'edelweiss',
+      'bone_material',
+      'frost_core',
+      'frostmarrow_elixir',
+    ],
     combatEnemyId: 'enemy_frost_scout',
   },
   fungoid_forager: {
@@ -226,7 +282,17 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
       zh: '浑身覆满湿润苔藓与菌褶的温和采摘者，对菌落声誉良好者敞开交易。',
       en: 'Moss-cloaked fungoid trading antidotes, mushrooms, and botanical oddities.',
     },
-    baseStockIds: ['antidote', 'milk_mushroom', 'chlorophyll_essence', 'mana_elixir', 'violet'],
+    baseStockIds: [
+      'antidote',
+      'milk_mushroom',
+      'chlorophyll_essence',
+      'mana_elixir',
+      'violet',
+      'tough_vine',
+      'life_essence',
+      'purifying_draught',
+      'quietwood_dew',
+    ],
     combatEnemyId: 'enemy_fungoid_forager',
   },
   darkkin_drifter: {
@@ -242,7 +308,16 @@ export const NPCS_CATALOG: Record<string, NpcDefinition> = {
       zh: '面覆黑纱的暗裔流浪者，偏爱交易禁忌法卷与奇异花卉。',
       en: 'Veiled Darkkin trading forbidden scrolls and strange blooms.',
     },
-    baseStockIds: ['tome_abyssal_gaze', 'mana_elixir', 'altar_relic', 'fake_flower', 'enhance_stone'],
+    baseStockIds: [
+      'tome_abyssal_gaze',
+      'mana_elixir',
+      'altar_relic',
+      'fake_flower',
+      'enhance_stone',
+      'shadow_shard',
+      'greater_mana_elixir',
+      'moon_dew',
+    ],
     combatEnemyId: 'enemy_darkkin_drifter',
   },
 };
@@ -310,7 +385,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseHp: 18,
     baseAtk: 4,
     goldReward: 8,
-    lootItems: ['raw_meat'],
+    lootItems: ['raw_meat', 'bone_material'],
     escapeAllowed: true,
   },
   wild_boar: {
@@ -324,6 +399,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseAtk: 5,
     goldReward: 10,
     guaranteedDrop: 'boar_meat',
+    lootItems: ['boar_hide'],
     escapeAllowed: true,
   },
   hunting_yeti: {
@@ -337,7 +413,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseAtk: 7,
     goldReward: 18,
     guaranteedDrop: 'yeti_meat',
-    lootItems: ['enhance_stone'],
+    lootItems: ['enhance_stone', 'frost_core', 'bone_material'],
     escapeAllowed: true,
   },
   boss_giant_elk: {
@@ -369,7 +445,8 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseHp: 28,
     baseAtk: 6,
     goldReward: 16,
-    lootItems: ['whetstone', 'frost_axe'],
+    // V0.4.0：霜核与霜髓药剂（低权，1/6）加入随机池
+    lootItems: ['whetstone', 'frost_axe', 'frost_core', 'whetstone', 'frost_core', 'frostmarrow_elixir'],
     escapeAllowed: true,
   },
   enemy_fungoid_forager: {
@@ -384,7 +461,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseHp: 24,
     baseAtk: 5,
     goldReward: 14,
-    lootItems: ['milk_mushroom', 'antidote'],
+    lootItems: ['milk_mushroom', 'antidote', 'life_essence', 'tough_vine'],
     escapeAllowed: true,
   },
   enemy_darkkin_drifter: {
@@ -399,7 +476,8 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseHp: 30,
     baseAtk: 7,
     goldReward: 20,
-    lootItems: ['tome_abyssal_gaze', 'mana_elixir'],
+    // V0.4.0：暗影碎片与月露（低权，1/6）加入随机池
+    lootItems: ['tome_abyssal_gaze', 'mana_elixir', 'shadow_shard', 'mana_elixir', 'shadow_shard', 'moon_dew'],
     escapeAllowed: true,
   },
   enemy_npc_erin: {
@@ -430,7 +508,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseAtk: 5,
     goldReward: 22,
     guaranteedDrop: 'antidote',
-    lootItems: ['field_bandage'],
+    lootItems: ['field_bandage', 'purifying_draught'],
     escapeAllowed: true,
   },
   enemy_npc_kael: {
@@ -461,7 +539,7 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     baseAtk: 6,
     goldReward: 42,
     guaranteedDrop: 'enhance_stone',
-    lootItems: ['whetstone', 'field_bandage'],
+    lootItems: ['whetstone', 'field_bandage', 'reinforced_coating'],
     escapeAllowed: true,
   },
   enemy_npc_nyx: {
@@ -619,6 +697,22 @@ export function buildNpcTradeSession(
   const baseList = tradeStockIds(npcId);
   const shop = currentEncounterShop(state);
   const offers: TradeItemOffer[] = [];
+  const call30Items = new Set<ItemId>([
+    'greater_health_potion',
+    'greater_calming_potion',
+    'greater_mana_elixir',
+    'purifying_draught',
+    'ironskin_tonic',
+    'reinforced_coating',
+    'frost_core',
+    'life_essence',
+    'shadow_shard',
+  ]);
+  const call35Items = new Set<ItemId>([
+    'frostmarrow_elixir',
+    'quietwood_dew',
+    'moon_dew',
+  ]);
 
   for (const itemId of baseList) {
     const def = ITEMS_CATALOG[itemId];
@@ -628,6 +722,12 @@ export function buildNpcTradeSession(
       state.wildsCall < WILDS_CALL_CONFIG.highTierCallThreshold &&
       npcId !== 'frost_scout'
     ) {
+      continue;
+    }
+    if (call30Items.has(itemId) && state.wildsCall < WILDS_CALL_CONFIG.highTierCallThreshold) {
+      continue;
+    }
+    if (call35Items.has(itemId) && state.wildsCall < 35) {
       continue;
     }
     if (itemId === 'tome_abyssal_gaze' && state.sanity >= 60 && npc.race !== 'darkkin') {
