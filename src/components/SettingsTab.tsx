@@ -153,16 +153,31 @@ export function SettingsTab({
       </section>
 
       {/* Session & World Management */}
-      <section className="flex flex-col gap-2.5 border-t border-[#c9a66b]/18 pt-4">
-        <h3 className="font-display text-sm font-semibold text-[#e0c389]">
-          {copy.sessionActionsLabel}
-        </h3>
+      <section
+        aria-busy={isBusy}
+        className="flex flex-col gap-2.5 border-t border-[#c9a66b]/18 pt-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-sm font-semibold text-[#e0c389]">
+            {copy.sessionActionsLabel}
+          </h3>
+          {isBusy && (
+            <span
+              id="settings-busy-reason"
+              role="status"
+              className="font-ledger text-[11px] text-[#e0c389]"
+            >
+              {lang === 'zh' ? '正在处理当前行动，请稍候…' : 'Processing current action…'}
+            </span>
+          )}
+        </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <button
             type="button"
             disabled={isBusy}
+            aria-describedby={isBusy ? 'settings-busy-reason' : undefined}
             onClick={onReturnToTitle}
-            className="flex min-h-[40px] items-center justify-center gap-2 rounded-[2px] border border-[#f3ede0]/18 bg-[#23201b] px-3 py-2 font-ledger text-xs font-medium text-[#f3ede0] hover:border-[#c9a66b]/45 cursor-pointer disabled:opacity-45"
+            className="flex min-h-[40px] items-center justify-center gap-2 rounded-[2px] border border-[#f3ede0]/18 bg-[#23201b] px-3 py-2 font-ledger text-xs font-medium text-[#f3ede0] hover:border-[#c9a66b]/45 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Home className="h-3.5 w-3.5 text-[#c9a66b]" />
             <span>{copy.returnToTitle}</span>
@@ -171,8 +186,9 @@ export function SettingsTab({
           <button
             type="button"
             disabled={isBusy}
+            aria-describedby={isBusy ? 'settings-busy-reason' : undefined}
             onClick={handleRestartClick}
-            className={`flex min-h-[40px] items-center justify-center gap-2 rounded-[2px] border px-3 py-2 font-ledger text-xs font-semibold cursor-pointer transition-colors disabled:opacity-45 ${
+            className={`flex min-h-[40px] items-center justify-center gap-2 rounded-[2px] border px-3 py-2 font-ledger text-xs font-semibold cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
               confirmRestart
                 ? 'border-[#b54a3d] bg-[#9a342a] text-[#fdf8ec]'
                 : 'border-[#c9a66b]/35 bg-[#25211b] text-[#e0c389] hover:bg-[#312b22]'
@@ -194,8 +210,9 @@ export function SettingsTab({
         <button
           type="button"
           disabled={isBusy}
+          aria-describedby={isBusy ? 'settings-busy-reason' : undefined}
           onClick={handleResetClick}
-          className={`flex min-h-[38px] items-center justify-center gap-2 rounded-[2px] border px-3 py-2 font-ledger text-xs font-medium cursor-pointer transition-colors disabled:opacity-45 ${
+          className={`flex min-h-[38px] items-center justify-center gap-2 rounded-[2px] border px-3 py-2 font-ledger text-xs font-medium cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
             confirmReset
               ? 'border-[#b54a3d] bg-[#9a342a] text-[#fdf8ec]'
               : 'border-[#b54a3d]/35 bg-[#1d1716] text-[#e8a39a] hover:border-[#b54a3d]/60'

@@ -281,38 +281,50 @@ export function CombatPanel({
               const { cost, description } = combatSpellText(state, spell, lang);
               const disabled = isBusy || !canCast;
               return (
-                <button
-                  key={spellId}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => onCastSpell(spellId)}
-                  className={`flex flex-col items-start rounded-[2px] border px-2.5 py-2 text-left transition-colors ${
-                    disabled
-                      ? 'cursor-not-allowed border-[#f3ede0]/10 bg-[#191714] opacity-55'
-                      : 'cursor-pointer border-[#9b82b8]/40 bg-[#221e28] hover:border-[#c5addf]/65 hover:bg-[#2a2433]'
-                  }`}
-                >
-                  <div className="flex w-full flex-wrap items-center justify-between gap-1 font-ledger text-xs font-semibold text-[#e6daf2]">
-                    <span>{spell.name[lang]}</span>
-                    <span className="text-[#c9a66b]">{cost}</span>
-                  </div>
-                  <span className="mt-0.5 text-[11px] text-[#b4ada0]">
-                    {disabledReason ? disabledReason[lang] : description}
-                  </span>
-                </button>
-              );
-            })}
+                  <button
+                    key={spellId}
+                    type="button"
+                    disabled={disabled}
+                    title={disabledReason?.[lang]}
+                    onClick={() => onCastSpell(spellId)}
+                    className={`flex flex-col items-start rounded-[2px] border px-2.5 py-2 text-left transition-colors ${
+                      disabled
+                        ? 'cursor-not-allowed border-[#f3ede0]/10 bg-[#191714] opacity-55'
+                        : 'cursor-pointer border-[#9b82b8]/40 bg-[#221e28] hover:border-[#c5addf]/65 hover:bg-[#2a2433]'
+                    }`}
+                  >
+                    <div className="flex w-full flex-wrap items-center justify-between gap-1 font-ledger text-xs font-semibold text-[#e6daf2]">
+                      <span>{spell.name[lang]}</span>
+                      <span className="text-[#c9a66b]">{cost}</span>
+                    </div>
+                    <span className="mt-0.5 text-[11px] text-[#b4ada0]">
+                      {disabledReason ? disabledReason[lang] : description}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
       {/* Retreat */}
       {combat.escapeAllowed && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!retreat.canRetreat && retreat.disabledReason && (
+            <span
+              id="combat-retreat-reason"
+              className="font-ledger text-[11px] text-[#e5877b]"
+            >
+              {retreat.disabledReason[lang]}
+            </span>
+          )}
           <button
             type="button"
             disabled={isBusy || !retreat.canRetreat}
             title={retreat.disabledReason?.[lang]}
+            aria-describedby={
+              !retreat.canRetreat && retreat.disabledReason ? 'combat-retreat-reason' : undefined
+            }
             onClick={onRetreat}
             className="inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-[2px] border border-[#f3ede0]/18 bg-[#24201b] px-3 py-1 font-ledger text-xs text-[#d6d0c4] hover:border-[#c9a66b]/45 hover:text-[#f6f1e6] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
           >

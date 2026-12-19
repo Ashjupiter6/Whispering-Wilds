@@ -55,15 +55,15 @@ function VitalCell({
 }: VitalItemProps) {
   const pct = max > 0 ? Math.max(0, Math.min(100, Math.round((current / max) * 100))) : 0;
   return (
-    <div className="flex min-w-0 items-center gap-2 px-2 py-1.5 sm:px-3">
+    <div className="flex min-w-0 items-center gap-2 bg-[#141311] px-2.5 py-1.5 sm:px-3">
       <div className="shrink-0 opacity-90">{icon}</div>
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-1.5 leading-none">
-          <span className="font-display text-[11px] sm:text-xs text-[#d6d0c4] whitespace-nowrap">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5 leading-tight">
+          <span className="font-display text-[11px] sm:text-xs text-[#d6d0c4]">
             {label}
           </span>
           <span
-            className={`font-ledger text-[11px] sm:text-xs font-semibold whitespace-nowrap ${
+            className={`font-ledger text-[11px] sm:text-xs font-semibold tabular-nums whitespace-nowrap ${
               pulse
                 ? 'animate-sanity-whisper text-[#c5addf]'
                 : danger
@@ -213,7 +213,7 @@ export function HudAndMemory({
         </div>
 
         {/* 5 Core Vitals with Bars */}
-        <div className="grid flex-1 grid-cols-2 sm:grid-cols-3 md:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#f3ede0]/10">
+        <div className="grid flex-1 grid-cols-2 gap-px bg-[#f3ede0]/10 min-[420px]:grid-cols-3 md:grid-cols-5">
           <VitalCell
             icon={<Heart className="h-3.5 w-3.5 text-[#c75c4f]" />}
             label={copy.hp}

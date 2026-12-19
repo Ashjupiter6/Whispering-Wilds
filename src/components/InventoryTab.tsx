@@ -32,6 +32,7 @@ interface InventoryTabProps {
   onDiscardItem: (instanceId: string) => void;
   onCook?: (recipeId: string, method: 'torch' | 'stamina') => void;
   onCraft?: (recipeId: string) => void;
+  onReturnToCombat?: () => void;
   showEmbeddedCrafting?: boolean;
 }
 
@@ -46,6 +47,7 @@ export function InventoryTab({
   onDiscardItem,
   onCook,
   onCraft,
+  onReturnToCombat,
   showEmbeddedCrafting = true,
 }: InventoryTabProps) {
   const copy = getUiCopy(lang);
@@ -78,6 +80,28 @@ export function InventoryTab({
 
   return (
     <div className="animate-ink-reveal flex flex-col gap-5 p-4 sm:p-5 text-[#f3ede0]">
+      {state.combat && onReturnToCombat && (
+        <div
+          role="region"
+          aria-label={lang === 'zh' ? '战斗中快捷返回' : 'Return to Combat'}
+          className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#b54a3d]/55 bg-[#261916]/98 px-3.5 py-2.5 shadow-md"
+        >
+          <span className="font-ledger text-xs text-[#f0b4ac]">
+            {lang === 'zh'
+              ? `正在与「${state.combat.enemyName.zh}」交战 · 使用补给或花卉后可随时返回`
+              : `In combat with ${state.combat.enemyName.en} · Return after using items`}
+          </span>
+          <button
+            type="button"
+            onClick={onReturnToCombat}
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[2px] border border-[#e0c389]/60 bg-[#c9a66b] px-3 py-1 font-display text-xs font-semibold text-[#1c1812] hover:bg-[#dfc389] cursor-pointer transition-colors"
+          >
+            <Sword className="h-3.5 w-3.5" />
+            <span>{lang === 'zh' ? '返回战斗' : 'Return to Combat'}</span>
+          </button>
+        </div>
+      )}
+
       <InkSectionHeader
         title={lang === 'zh' ? '旅人行囊' : 'Traveler Satchel'}
         subtitle={
@@ -146,6 +170,57 @@ export function InventoryTab({
               const canCoat = Boolean(
                 onCoatWeapon && item.quantity > 0 && hasCoating && !hasActiveCoating
               );
+              const repairReason = !canRepair
+                ? item.quantity <= 0
+                  ? lang === 'zh'
+                    ? '无可用数量'
+                    : 'None available'
+                  : (item.durability ?? 0) >= (item.maxDurability ?? 1)
+                    ? lang === 'zh'
+                      ? '耐久已满'
+                      : 'Full durability'
+                    : lang === 'zh'
+                      ? '缺少磨刀石'
+                      : 'Needs Whetstone'
+                : undefined;
+              const enhanceReason = !canEnhance
+                ? item.quantity <= 0
+                  ? lang === 'zh'
+                    ? '无可用数量'
+                    : 'None available'
+                  : (item.enhanceLevel ?? 0) >= COMBAT_CONFIG.enhanceMaxLevel
+                    ? lang === 'zh'
+                      ? '已达强化上限'
+                      : 'Max enhancement'
+                    : lang === 'zh'
+                      ? '缺少强化石'
+                      : 'Needs Enhance Stone'
+                : undefined;
+              const coatReason =
+                onCoatWeapon && !canCoat
+                  ? hasActiveCoating
+                    ? lang === 'zh'
+                      ? '已有生效涂层'
+                      : 'Already coated'
+                    : !hasCoating
+                      ? lang === 'zh'
+                        ? '缺少强化涂层'
+                        : 'Needs Coating'
+                      : lang === 'zh'
+                        ? '无可用数量'
+                        : 'None available'
+                  : undefined;
+              const weaponHints: string[] = [];
+              if (repairReason) {
+                weaponHints.push(lang === 'zh' ? `修复：${repairReason}` : `Repair: ${repairReason}`);
+              }
+              if (enhanceReason) {
+                weaponHints.push(lang === 'zh' ? `强化：${enhanceReason}` : `Enhance: ${enhanceReason}`);
+              }
+              if (coatReason) {
+                weaponHints.push(lang === 'zh' ? `涂抹：${coatReason}` : `Coat: ${coatReason}`);
+              }
+              const weaponHintId = `weapon-disabled-${item.instanceId}`;
 
               return (
                 <div
@@ -193,6 +268,11 @@ export function InventoryTab({
                       <p className="mt-1.5 font-prose text-xs leading-relaxed text-[#b4ada0]">
                         {def.description[lang]}
                       </p>
+                      {weaponHints.length > 0 && (
+                        <p id={weaponHintId} className="mt-1 font-ledger text-[10.5px] text-[#8c857b]">
+                          {weaponHints.join(' · ')}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -220,6 +300,8 @@ export function InventoryTab({
                       <button
                         type="button"
                         disabled={!canRepair}
+                        title={repairReason}
+                        aria-describedby={repairReason ? weaponHintId : undefined}
                         onClick={() => onRepairWeapon(item.instanceId)}
                         className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 font-ledger text-[11px] font-medium ${
                           canRepair
@@ -234,6 +316,8 @@ export function InventoryTab({
                       <button
                         type="button"
                         disabled={!canEnhance}
+                        title={enhanceReason}
+                        aria-describedby={enhanceReason ? weaponHintId : undefined}
                         onClick={() => onEnhanceWeapon(item.instanceId)}
                         className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 font-ledger text-[11px] font-medium ${
                           canEnhance
@@ -249,13 +333,8 @@ export function InventoryTab({
                         <button
                           type="button"
                           disabled={!canCoat}
-                          title={
-                            hasActiveCoating
-                              ? lang === 'zh'
-                                ? '已有生效涂层，不可重复涂抹'
-                                : 'Already coated'
-                              : undefined
-                          }
+                          title={coatReason}
+                          aria-describedby={coatReason ? weaponHintId : undefined}
                           onClick={() => onCoatWeapon(item.instanceId)}
                           className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 font-ledger text-[11px] font-medium ${
                             canCoat
@@ -490,6 +569,14 @@ export function InventoryTab({
                       )}
                     </div>
                     <p className="mt-1 font-prose text-xs text-[#b4ada0]">{def.description[lang]}</p>
+                    {useErr && (
+                      <p
+                        id={`supply-disabled-${item.instanceId}`}
+                        className="mt-1 font-ledger text-[10.5px] text-[#e5877b]"
+                      >
+                        {useErr[lang]}
+                      </p>
+                    )}
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
                     {canUse && (
@@ -497,6 +584,7 @@ export function InventoryTab({
                         type="button"
                         disabled={useBlocked}
                         title={useErr?.[lang]}
+                        aria-describedby={useErr ? `supply-disabled-${item.instanceId}` : undefined}
                         onClick={() => onUseItem(item.instanceId)}
                         className={`min-h-[32px] shrink-0 rounded-[2px] px-3 py-1 font-ledger text-xs font-semibold ${
                           useBlocked

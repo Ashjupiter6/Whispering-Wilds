@@ -47,9 +47,9 @@ export function BottomNav({
   return (
     <nav
       aria-label={lang === 'zh' ? '主导航' : 'Primary Navigation'}
-      className="border-t border-[#c9a66b]/26 bg-[#141311] px-1 sm:px-2"
+      className="sticky bottom-0 z-30 border-t border-[#c9a66b]/26 bg-[#141311]/98 px-1 shadow-[0_-4px_16px_rgba(0,0,0,0.45)] sm:px-2"
     >
-      <div className="grid grid-cols-6 divide-x divide-[#c9a66b]/18">
+      <div className="grid grid-cols-3 gap-px bg-[#c9a66b]/18 sm:grid-cols-6">
         {items.map((item) => {
           const active = activeTab === item.id;
           return (
@@ -58,10 +58,10 @@ export function BottomNav({
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex min-h-[48px] sm:min-h-[54px] flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-1 py-2 transition-colors cursor-pointer ${
+              className={`relative flex min-h-[46px] sm:min-h-[54px] flex-col md:flex-row items-center justify-center gap-0.5 sm:gap-1 md:gap-2 px-1.5 py-2 text-center transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[#c9a66b]/14 text-[#e6ca91]'
-                  : 'text-[#c2bbb0] hover:bg-[#f3ede0]/5 hover:text-[#f6f1e6]'
+                  ? 'bg-[#252018] text-[#e6ca91]'
+                  : 'bg-[#141311] text-[#c2bbb0] hover:bg-[#1e1b17] hover:text-[#f6f1e6]'
               }`}
             >
               {active && (
@@ -73,7 +73,7 @@ export function BottomNav({
               <span className={active ? 'text-[#e6ca91]' : 'text-[#9d9689]'}>
                 {item.icon}
               </span>
-              <span className="font-display text-[11px] sm:text-sm font-medium tracking-wide whitespace-nowrap">
+              <span className="font-display text-[11px] sm:text-xs md:text-sm font-medium leading-tight tracking-wide break-words">
                 {item.label}
               </span>
               {item.badge !== undefined && (

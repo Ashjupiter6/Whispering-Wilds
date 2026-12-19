@@ -120,28 +120,45 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
             <div className="flex flex-col gap-1.5">
               {trade.offers.map((offer) => {
                 const def = ITEMS_CATALOG[offer.itemId];
-                const canAfford = state.gold >= offer.price && offer.stock > 0;
+                const isSoldOut = offer.stock <= 0;
+                const goldShortfall = Math.max(0, offer.price - state.gold);
+                const canAfford = !isSoldOut && goldShortfall === 0;
+                const disabledReason = isSoldOut
+                  ? lang === 'zh'
+                    ? '已售罄'
+                    : 'Sold out'
+                  : goldShortfall > 0
+                    ? lang === 'zh'
+                      ? `金币不足（还差 ${goldShortfall} 金币）`
+                      : `Insufficient gold (need ${goldShortfall} more)`
+                    : undefined;
+                const reasonId = `trade-buy-reason-${offer.itemId}`;
                 const hasPriceDiff =
                   offer.originalPrice !== undefined && offer.originalPrice !== offer.price;
                 return (
                   <div
                     key={offer.itemId}
-                    className="flex items-center justify-between gap-2 rounded-[2px] border border-[#f3ede0]/12 bg-[#161411] px-3 py-2"
+                    className="flex flex-col gap-2 rounded-[2px] border border-[#f3ede0]/12 bg-[#161411] px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-2">
-                        <span className="font-display text-sm font-medium text-[#f6f1e6]">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <span className="font-display text-sm font-medium text-[#f6f1e6] break-words">
                           {def.name[lang]}
                         </span>
                         <span className="font-ledger text-[10.5px] text-[#9d9689]">
                           ×{offer.stock}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#9d9689]">{def.badge[lang]}</p>
+                      <p className="text-[11px] text-[#9d9689] break-words">{def.badge[lang]}</p>
+                      {disabledReason && (
+                        <p id={reasonId} className="mt-0.5 font-ledger text-[10.5px] text-[#e5877b]">
+                          {disabledReason}
+                        </p>
+                      )}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2 sm:shrink-0">
                       {hasPriceDiff && (
-                        <span className="font-ledger text-[11px] text-[#847d72] line-through">
+                        <span className="font-ledger text-[11px] text-[#847d72] line-through whitespace-nowrap">
                           {lang === 'zh'
                             ? `原价 ${offer.originalPrice} 金币`
                             : `Orig ${offer.originalPrice}G`}
@@ -150,6 +167,8 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
                       <button
                         type="button"
                         disabled={!canAfford}
+                        title={disabledReason}
+                        aria-describedby={disabledReason ? reasonId : undefined}
                         onClick={() => onBuy(offer.itemId)}
                         className={`min-h-[32px] shrink-0 rounded-[2px] px-2.5 py-1 font-ledger text-xs font-semibold transition-colors ${
                           canAfford
@@ -180,10 +199,10 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
                   return (
                     <div
                       key={it.instanceId}
-                      className="flex items-center justify-between gap-2 rounded-[2px] border border-[#f3ede0]/10 bg-[#181613] px-2.5 py-1.5 text-xs"
+                      className="flex flex-col gap-1.5 rounded-[2px] border border-[#f3ede0]/10 bg-[#181613] px-2.5 py-1.5 text-xs sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0 text-[#e8e1d5]">
-                        <div className="truncate font-medium">
+                        <div className="break-words font-medium">
                           {def.name[lang]}
                           {it.quantity > 1 ? ` ×${it.quantity}` : ''}
                         </div>
@@ -201,7 +220,7 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
                       <button
                         type="button"
                         onClick={() => onSell(it.instanceId)}
-                        className="shrink-0 rounded-[2px] border border-[#c9a66b]/35 bg-[#25211b] px-2.5 py-1 font-ledger text-[11px] font-medium text-[#e0c389] hover:bg-[#c9a66b] hover:text-[#1c1812] cursor-pointer transition-colors"
+                        className="self-end shrink-0 rounded-[2px] border border-[#c9a66b]/35 bg-[#25211b] px-2.5 py-1 font-ledger text-[11px] font-medium text-[#e0c389] hover:bg-[#c9a66b] hover:text-[#1c1812] cursor-pointer transition-colors sm:self-auto"
                       >
                         +{sellPrice} {lang === 'zh' ? '金币出售' : 'Gold'}
                       </button>

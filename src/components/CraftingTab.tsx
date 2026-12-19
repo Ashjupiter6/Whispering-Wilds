@@ -113,6 +113,31 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
               const outDef = ITEMS_CATALOG[recipe.outputFood];
               const canStaminaCook = canCook && hasRaw && !staminaCookError;
               const canTorchCook = canCook && hasRaw && Boolean(fireSource);
+              const baseCookReason = !canCook
+                ? inCombat
+                  ? lang === 'zh'
+                    ? '战斗中暂不可烹饪'
+                    : 'Locked in combat'
+                  : lang === 'zh'
+                    ? '当前无法行动'
+                    : 'Cannot act right now'
+                : !hasRaw
+                  ? lang === 'zh'
+                    ? `缺少 ${inDef.name.zh}`
+                    : `Missing ${inDef.name.en}`
+                  : undefined;
+              const torchReason =
+                baseCookReason ??
+                (!fireSource
+                  ? lang === 'zh'
+                    ? '缺少可用火源'
+                    : 'No usable fire source'
+                  : undefined);
+              const staminaReason = baseCookReason ?? staminaCookError?.[lang];
+              const cookReasonLines = Array.from(
+                new Set([torchReason, staminaReason].filter((v): v is string => Boolean(v)))
+              );
+              const cookReasonId = `cook-disabled-${recipe.id}`;
 
               return (
                 <div
@@ -128,11 +153,18 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
                       <span>{outDef.name[lang]}</span>
                     </div>
                     <p className="mt-0.5 font-prose text-xs text-[#9d9689]">{recipe.note[lang]}</p>
+                    {cookReasonLines.length > 0 && (
+                      <p id={cookReasonId} className="mt-1 font-ledger text-[10.5px] text-[#e5877b]">
+                        {cookReasonLines.join(' · ')}
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
                       disabled={!canTorchCook}
+                      title={torchReason}
+                      aria-describedby={torchReason ? cookReasonId : undefined}
                       onClick={() => onCook(recipe.id, 'torch')}
                       className={`rounded-[2px] px-2.5 py-1.5 font-ledger text-[11px] font-semibold transition-colors ${
                         canTorchCook
@@ -149,6 +181,8 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
                     <button
                       type="button"
                       disabled={!canStaminaCook}
+                      title={staminaReason}
+                      aria-describedby={staminaReason ? cookReasonId : undefined}
                       onClick={() => onCook(recipe.id, 'stamina')}
                       className={`rounded-[2px] border px-2.5 py-1.5 font-ledger text-[11px] font-semibold transition-colors ${
                         canStaminaCook
@@ -220,11 +254,20 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
                         {recipe.description[lang]}
                       </p>
                     )}
+                    {error && (
+                      <p
+                        id={`craft-disabled-${recipe.id}`}
+                        className="mt-1 font-ledger text-[10.5px] text-[#e5877b]"
+                      >
+                        {error[lang]}
+                      </p>
+                    )}
                   </div>
                   <button
                     type="button"
                     disabled={!canCraft}
                     title={error?.[lang]}
+                    aria-describedby={error ? `craft-disabled-${recipe.id}` : undefined}
                     onClick={() => onCraft(recipe.id)}
                     className={`rounded-[2px] px-3 py-1.5 font-ledger text-xs font-semibold transition-colors ${
                       canCraft
@@ -267,11 +310,20 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
                       </strong>
                     </div>
                     <p className="mt-1 font-prose text-xs text-[#9d9689]">{recipe.note[lang]}</p>
+                    {error && (
+                      <p
+                        id={`legacy-craft-disabled-${recipe.id}`}
+                        className="mt-1 font-ledger text-[10.5px] text-[#e5877b]"
+                      >
+                        {error[lang]}
+                      </p>
+                    )}
                   </div>
                   <button
                     type="button"
                     disabled={!canCraft}
                     title={error?.[lang]}
+                    aria-describedby={error ? `legacy-craft-disabled-${recipe.id}` : undefined}
                     onClick={() => onCraft(recipe.id)}
                     className={`rounded-[2px] px-3 py-1.5 font-ledger text-xs font-semibold transition-colors ${
                       canCraft
@@ -345,11 +397,20 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
                         {recipe.description[lang]}
                       </p>
                     )}
+                    {error && (
+                      <p
+                        id={`alchemy-disabled-${recipe.id}`}
+                        className="mt-1 font-ledger text-[10.5px] text-[#e5877b]"
+                      >
+                        {error[lang]}
+                      </p>
+                    )}
                   </div>
                   <button
                     type="button"
                     disabled={!canBrew}
                     title={error?.[lang]}
+                    aria-describedby={error ? `alchemy-disabled-${recipe.id}` : undefined}
                     onClick={() => onCraft(recipe.id)}
                     className={`rounded-[2px] border px-3 py-1.5 font-ledger text-xs font-semibold transition-colors ${
                       canBrew
