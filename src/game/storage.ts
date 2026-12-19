@@ -1455,6 +1455,12 @@ function hasSemanticRegression(
           // 战斗回合推进必然伴随游戏回合推进。单改 round 不能刷新用药或吸血次数。
           if (!Number.isSafeInteger(current.round) || current.round < 1 || current.round < prior.round ||
               current.round - prior.round > candidateState.turn - previous.turn) return true;
+          // 唯一合法的同场原地切怪仅限【荒野之心】一形态击破转二形态（且必须伴随回合推进）；禁止逆向回退或任意换怪。
+          const isWildsHeartPhaseShift =
+            prior.enemyId === 'boss_wilds_heart_form1' &&
+            current.enemyId === 'boss_wilds_heart_form2' &&
+            current.round > prior.round;
+          if (prior.enemyId !== current.enemyId && !isWildsHeartPhaseShift) return true;
           if (current.round === prior.round &&
               ((prior.medicineUsedThisRound && current.medicineUsedThisRound !== true) ||
                (prior.bloodhoundHealTriggeredThisRound && current.bloodhoundHealTriggeredThisRound !== true))) return true;
@@ -1462,10 +1468,11 @@ function hasSemanticRegression(
           const currentCoated = current.coatedWeaponInstanceIdsThisCombat ?? [];
           if (!Array.isArray(currentCoated) || priorCoated.some((id) => !currentCoated.includes(id))) return true;
           if (
-            (prior.enemyFirstPhysicalGuardUsed && !current.enemyFirstPhysicalGuardUsed) ||
-            (prior.enemySpecialTriggered && !current.enemySpecialTriggered) ||
+            (!isWildsHeartPhaseShift &&
+              ((prior.enemyFirstPhysicalGuardUsed && !current.enemyFirstPhysicalGuardUsed) ||
+                (prior.enemySpecialTriggered && !current.enemySpecialTriggered) ||
+                (current.enemyCounterCount ?? 0) < (prior.enemyCounterCount ?? 0))) ||
             (prior.boarKingEnrageTriggered && !current.boarKingEnrageTriggered) ||
-            (current.enemyCounterCount ?? 0) < (prior.enemyCounterCount ?? 0) ||
             (current.monkeyStolenGold ?? 0) < (prior.monkeyStolenGold ?? 0)
           ) {
             return true;

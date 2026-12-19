@@ -1,5 +1,18 @@
 # 项目交接与工程状态
 
+## V0.4.0 P0 缺陷修复分支（`fix/v040-def001-boss-phase-transition`）· 2026-12-19
+
+**针对真实浏览器最终验收发现的 P0 阻塞缺陷 `DEF-001`（双形态最终 BOSS 转阶段触发 `VERSION_CONFLICT` 软锁 4/6 结局），已在独立 worktree（`D:\whispering-wilds-qa-v040`）基于 `integration/v040-full`（`68fd110`）创建修复分支 `fix/v040-def001-boss-phase-transition` 完成修复、永久回归补齐与真实浏览器 6/6 结局复测（未合入 `integration/v040-full`/`main`、未推送 GitHub、未混入版本号或 P3 改动）。**
+
+| 核对项 | 结果 |
+| --- | --- |
+| 分支与隔离基线 | `fix/v040-def001-boss-phase-transition`（基于 `68fd110`）；主仓库 `D:\whispering-wilds`（`integration/v040-full`）及 `docs/design/` 两份 Rev 2.1 设计原稿均原封未动 |
+| 根因与修复 | `src/game/combat.ts:656-691`（`transitionWildsHeartToPhase2`）在同场原地切入 `boss_wilds_heart_form2` 时重置阶段内计数器 `enemyCounterCount = 0`、`enemySpecialTriggered = false`，被 `src/game/storage.ts:1454-1478`（`hasSemanticRegression`）误判为同场语义回退并回滚。修复仅放行 `prior.enemyId === 'boss_wilds_heart_form1' && current.enemyId === 'boss_wilds_heart_form2' && current.round > prior.round` 的阶段内计数器重置，同时新增显式拦截拒绝 `form2 → form1` 逆向回退及同场任意换怪；跨阶段单调字段、跨标签页冲突保护与死亡不可复活机制全部原样保留 |
+| 永久回归测试 | 新增 [tests/v040-def001-boss-phase-storage.test.ts](../tests/v040-def001-boss-phase-storage.test.ts)（3 组双信封持久化测试）：覆盖一形态转二形态、转阶段后刷新/读档、二形态续战击杀、全部 6 结局逐回合持久化达成（零跳过战斗），以及 6 类非法回退/逆向转阶段/跨标签页旧版写入/死亡复活拦截断言 |
+| 构建与自动化验证（`VERIFIED`） | `npm.cmd run lint`（`tsc --noEmit`）0 错误；`npm.cmd test` 全量测试（含新增 DEF-001 回归套件）0 失败 0 跳过；`npm.cmd run build`（Vite 生产构建，301ms）通过 |
+| 真实浏览器复测（`VERIFIED`） | 隔离生产服务 `http://127.0.0.1:4179`（`NODE_ENV=production` + `server.ts`）+ `Chromium 161.0.8219.4` 重跑 `QA-03`：**6/6 结局全部 `VERIFIED`**（0 控制台/页面/请求错误；4 条 BOSS 路线全部真实完成 Form 1 → Form 2 → 龙吟四海 → 击杀 → 负向门槛拦截 → 第 2 代推进）；重跑 `QA-04`：刷新恢复、双标签同步、旧标签冲突拦截、死亡禁续关 4/4 `VERIFIED`（存档安全防线零退化） |
+| 延后处理项 | `DEF-002`（P2，`src/game/config.ts:6` 版本号仍为 `V0.3.2`）、`DEF-003`（P3，高频重开 `/api/stats` 429）、`DEF-004`（P3，结局后重开跳过标题页选出身）均未混入本次 P0 提交，留待后续独立处理 |
+
 ## V0.4.0 全面玩法完成集成基线（`integration/v040-full`）· 2026-12-19
 
 **Whispering Wilds V0.4.0 全面玩法完成工程已在唯一集成基线分支 `integration/v040-full` 完成落地并通过全量自动化验证（`tsc --noEmit`、全量测试套件与 `vite build` 全部通过；未合并 `main`、未推送 GitHub，等待下一阶段统一 UI 改造与真实浏览器端到端试玩验收）。**
