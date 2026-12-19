@@ -121,6 +121,18 @@ export const COMBAT_CONFIG = {
   /** 随机池触发率，独立于 guaranteedDrop。首领与唯一 NPC 的非空池必触发。 */
   normalEnemyLootDropChance: 0.70,
   eliteEnemyLootDropChance: 0.85,
+  /** V0.4.0 Phase 2 Batch 1 敌人/武器/法术提案数值常量 */
+  birdFlockFirstCounterSatietyLoss: 3,
+  skeletonFirstHitDamageReduction: 3,
+  thornBushMeleeThornsDamage: 1,
+  hunterBladeHeavyInterval: 3,
+  hunterBladeHeavyBonusDamage: 5,
+  hunterBladeHeavyExtraDurability: 1,
+  weakenCounterReduction: 3,
+  weakenCounterCount: 2,
+  empowerBonusDamage: 5,
+  empowerStrikeCount: 3,
+  barrierTotalAbsorb: 12,
 } as const;
 
 /**

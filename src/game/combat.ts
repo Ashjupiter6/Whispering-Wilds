@@ -101,6 +101,12 @@ export interface AttackDamagePreview {
   weaponAtk: number;
   buffMultiplier: number;
   satietyMultiplier: number;
+  empowerBonus: number;
+  hunterBladeHeavyBonus: number;
+  hunterBladeDurabilityFallback: boolean;
+  weaponDurabilityCost: number;
+  skeletonGuardReduction: number;
+  bypassesSkeletonGuard: boolean;
   finalDamage: number;
   sugarcaneExtraDamage: number;
   isArmed: boolean;
@@ -109,7 +115,7 @@ export interface AttackDamagePreview {
 
 /**
  * 物理战斗核心公式：
- * 结算伤害 =（初始战斗力 + 武器战斗力）× 增益倍率 × 饱食度倍率
+ * 结算伤害 =（初始战斗力 + 武器战斗力）× 增益倍率 × 饱食度倍率 + 强力/猎刃重斩加成 - 骷髅首击格挡
  * 甘蔗额外攻击基础伤害为 6，享受初始战斗力与所有适用倍率。
  */
 export function computePhysicalDamagePreview(state: GameState): AttackDamagePreview {
@@ -132,10 +138,50 @@ export function computePhysicalDamagePreview(state: GameState): AttackDamagePrev
   }
 
   const satietyMultiplier = getSatietyMultiplier(state.satiety).multiplier;
-  const finalDamage = Math.max(
+  const baseScaledDamage = Math.max(
     1,
     Math.round((state.baseCombat + weaponAtk) * buffMultiplier * satietyMultiplier)
   );
+
+  // 强力法术：本场接下来 3 次普攻各 +5（平加于普攻结算）
+  const empowerBonus =
+    (state.combat?.empowerStrikesLeft ?? 0) > 0 ? COMBAT_CONFIG.empowerBonusDamage : 0;
+
+  // 猎刃：按实例追踪本场命中次数，每第三击重斩 +5 且额外耗 1 耐久；耐久不足 2 时退回普通攻击
+  let hunterBladeHeavyBonus = 0;
+  let hunterBladeDurabilityFallback = false;
+  let weaponDurabilityCost = weapon ? 1 : 0;
+  if (weapon && weapon.itemId === 'hunter_blade' && state.combat) {
+    const prevHits = state.combat.weaponHitCountsByInstanceId?.[weapon.instanceId] ?? 0;
+    const nextHitIndex = prevHits + 1;
+    if (nextHitIndex % COMBAT_CONFIG.hunterBladeHeavyInterval === 0) {
+      const requiredDurability = 1 + COMBAT_CONFIG.hunterBladeHeavyExtraDurability;
+      if ((weapon.durability ?? 0) >= requiredDurability) {
+        hunterBladeHeavyBonus = COMBAT_CONFIG.hunterBladeHeavyBonusDamage;
+        weaponDurabilityCost = requiredDurability;
+      } else {
+        hunterBladeDurabilityFallback = true;
+      }
+    }
+  }
+
+  const preGuardDamage = baseScaledDamage + empowerBonus + hunterBladeHeavyBonus;
+
+  // 骷髅剑士：首个普攻伤害减 3，最低 1；骨刺无视骷髅首击减伤
+  let skeletonGuardReduction = 0;
+  let bypassesSkeletonGuard = false;
+  let finalDamage = preGuardDamage;
+  if (
+    state.combat?.enemyId === 'skeleton_swordsman' &&
+    !state.combat.enemyFirstPhysicalGuardUsed
+  ) {
+    if (weapon?.itemId === 'bone_spike') {
+      bypassesSkeletonGuard = true;
+    } else {
+      finalDamage = Math.max(1, preGuardDamage - COMBAT_CONFIG.skeletonFirstHitDamageReduction);
+      skeletonGuardReduction = preGuardDamage - finalDamage;
+    }
+  }
 
   const sugarcaneExtraDamage = hasActiveSugarcaneBonus(state)
     ? Math.max(
@@ -159,6 +205,12 @@ export function computePhysicalDamagePreview(state: GameState): AttackDamagePrev
     weaponAtk,
     buffMultiplier,
     satietyMultiplier,
+    empowerBonus,
+    hunterBladeHeavyBonus,
+    hunterBladeDurabilityFallback,
+    weaponDurabilityCost,
+    skeletonGuardReduction,
+    bypassesSkeletonGuard,
     finalDamage,
     sugarcaneExtraDamage,
     isArmed,
@@ -238,6 +290,29 @@ export function createCombatState(
     },
   ];
 
+  // 敌方特技战报预告（Phase 2 规则：每个敌方特技须提前在战报预告，致死后不行动）
+  if (enemy.id === 'bird_flock') {
+    logs.push({
+      zh: `【敌方特技预告】${enemy.name.zh}正盯紧你的干粮：首次反击将额外啄夺 ${COMBAT_CONFIG.birdFlockFirstCounterSatietyLoss} 点饱食！`,
+      en: `[Enemy Telegraph] ${enemy.name.en} eyes your pack: its first counterattack will snatch -${COMBAT_CONFIG.birdFlockFirstCounterSatietyLoss} Satiety!`,
+    });
+  } else if (enemy.id === 'skeleton_swordsman') {
+    logs.push({
+      zh: `【敌方特技预告】${enemy.name.zh}横盾戒备：首个普攻伤害 -${COMBAT_CONFIG.skeletonFirstHitDamageReduction}（最低 1，法术与骨刺可绕过）。`,
+      en: `[Enemy Telegraph] ${enemy.name.en} raises its shield: your first physical strike deals -${COMBAT_CONFIG.skeletonFirstHitDamageReduction} damage (min 1; spells & Bone Spike bypass).`,
+    });
+  } else if (enemy.id === 'bloodhound') {
+    logs.push({
+      zh: `【敌方特技预告】${enemy.name.zh}龇露血牙：第 2 次反击将撕裂伤口施加「流血」（每场至多触发 1 次）。`,
+      en: `[Enemy Telegraph] ${enemy.name.en} bares crimson fangs: its 2nd counterattack will inflict [Bleeding] (once per combat).`,
+    });
+  } else if (enemy.id === 'thorn_bush') {
+    logs.push({
+      zh: `【敌方特技预告】${enemy.name.zh}满布毒刺：近战每次命中将反伤 ${COMBAT_CONFIG.thornBushMeleeThornsDamage} 点生命（致死一击或装备荆鞭可免反伤）。`,
+      en: `[Enemy Telegraph] ${enemy.name.en} bristles with thorns: each non-lethal melee hit reflects ${COMBAT_CONFIG.thornBushMeleeThornsDamage} damage (prevented by lethal blow or Thorn Whip).`,
+    });
+  }
+
   if (immune) {
     logs.push({
       zh: '花语【鬼魅】生效：本场战斗免疫所有敌人伤害！',
@@ -276,6 +351,14 @@ export function createCombatState(
     bloodhoundHealTriggeredThisRound: false,
     usedCoatedWeaponThisCombat: false,
     coatedWeaponInstanceIdsThisCombat: [],
+    enemyCounterCount: 0,
+    enemySpecialTriggered: false,
+    enemyFirstPhysicalGuardUsed: false,
+    enemyWeakenedCountersLeft: 0,
+    empowerStrikesLeft: 0,
+    barrierRemaining: 0,
+    enemyBurnedThisRound: false,
+    weaponHitCountsByInstanceId: {},
     logs,
   };
 
@@ -333,6 +416,11 @@ export function computeIncomingEnemyDamage(
     (combat.enemyRace === 'frostborn' || state.weather === 'Blizzard')
   ) {
     dmg -= POTION_RULES.frostmarrowColdCounterReduction;
+  }
+
+  // 乏力法术：敌人接下来两次反击各减 3，最低 1 伤
+  if ((combat.enemyWeakenedCountersLeft ?? 0) > 0) {
+    dmg -= COMBAT_CONFIG.weakenCounterReduction;
   }
 
   return Math.max(POTION_RULES.minIncomingDamage, Math.round(dmg));
@@ -467,24 +555,106 @@ function resolveEnemyPhase(
       en: `${nextCombat.enemyName.en} is frozen and skips its attack.`,
     });
   } else {
-    const incoming = computeIncomingEnemyDamage(nextCombat.enemyAtk, nextState, nextCombat);
+    const weakenApplied = (nextCombat.enemyWeakenedCountersLeft ?? 0) > 0;
+    const preBarrierDamage = computeIncomingEnemyDamage(nextCombat.enemyAtk, nextState, nextCombat);
+    if (weakenApplied) {
+      nextCombat.enemyWeakenedCountersLeft = Math.max(0, (nextCombat.enemyWeakenedCountersLeft ?? 0) - 1);
+    }
+
+    let incoming = preBarrierDamage;
+    let barrierAbsorbed = 0;
+    // 屏障法术：累计抵挡 12 点反击伤害，按最低 1 伤规则先保留至少 1 点伤害
+    if (
+      !nextCombat.immuneAllDamageThisCombat &&
+      preBarrierDamage > POTION_RULES.minIncomingDamage &&
+      (nextCombat.barrierRemaining ?? 0) > 0
+    ) {
+      barrierAbsorbed = Math.min(
+        nextCombat.barrierRemaining!,
+        preBarrierDamage - POTION_RULES.minIncomingDamage
+      );
+      incoming = preBarrierDamage - barrierAbsorbed;
+      nextCombat.barrierRemaining = Math.max(0, nextCombat.barrierRemaining! - barrierAbsorbed);
+    }
+
     nextState = takeDamage(nextState, incoming);
+    nextCombat.enemyCounterCount = (nextCombat.enemyCounterCount ?? 0) + 1;
+
+    const weakenNoteZh = weakenApplied ? `（【乏力】减伤 -${COMBAT_CONFIG.weakenCounterReduction}）` : '';
+    const weakenNoteEn = weakenApplied ? ` ([Weaken] -${COMBAT_CONFIG.weakenCounterReduction})` : '';
+    const barrierNoteZh =
+      barrierAbsorbed > 0
+        ? `，【屏障】抵挡 ${barrierAbsorbed} 点（剩余 ${nextCombat.barrierRemaining}）`
+        : '';
+    const barrierNoteEn =
+      barrierAbsorbed > 0
+        ? `, [Barrier] absorbed ${barrierAbsorbed} (${nextCombat.barrierRemaining} left)`
+        : '';
+
     nextCombat.logs.push({
       zh:
         incoming === 0
           ? `${nextCombat.enemyName.zh} 扑向虚影，【鬼魅】令你未受任何伤害！`
-          : `${nextCombat.enemyName.zh} 发起反击，你受到 ${incoming} 点伤害！`,
+          : `${nextCombat.enemyName.zh} 发起反击${weakenNoteZh}${barrierNoteZh}，你受到 ${incoming} 点伤害！`,
       en:
         incoming === 0
           ? `${nextCombat.enemyName.en} strikes air—[Phantom] blocks all damage!`
-          : `${nextCombat.enemyName.en} retaliates for ${incoming} damage!`,
+          : `${nextCombat.enemyName.en} retaliates${weakenNoteEn}${barrierNoteEn} for ${incoming} damage!`,
     });
+
+    // 敌方反击附带特技（玩家未致死时结算；致死立即截断）
+    if (nextState.hp > 0) {
+      if (
+        nextCombat.enemyId === 'bird_flock' &&
+        nextCombat.enemyCounterCount === 1 &&
+        !nextCombat.enemySpecialTriggered
+      ) {
+        nextCombat.enemySpecialTriggered = true;
+        const loss = Math.min(nextState.satiety, COMBAT_CONFIG.birdFlockFirstCounterSatietyLoss);
+        nextState = { ...nextState, satiety: Math.max(0, nextState.satiety - COMBAT_CONFIG.birdFlockFirstCounterSatietyLoss) };
+        nextCombat.logs.push({
+          zh: `【鸟群掠食】首次反击啄夺你的行囊口粮，额外损失 ${loss} 点饱食！`,
+          en: `[Flock Plunder] First counterattack snatches rations: -${loss} Satiety!`,
+        });
+      } else if (
+        nextCombat.enemyId === 'bloodhound' &&
+        nextCombat.enemyCounterCount === 1 &&
+        !nextCombat.enemySpecialTriggered
+      ) {
+        nextCombat.logs.push({
+          zh: '【敌方特技预告】血犬压低前爪蓄力，下一次反击将撕裂伤口施加「流血」！',
+          en: '[Enemy Telegraph] Bloodhound crouches low—its next counterattack will inflict [Bleeding]!',
+        });
+      } else if (
+        nextCombat.enemyId === 'bloodhound' &&
+        nextCombat.enemyCounterCount === 2 &&
+        !nextCombat.enemySpecialTriggered
+      ) {
+        nextCombat.enemySpecialTriggered = true;
+        const alreadyBleeding = nextState.statuses.bleeding;
+        if (!alreadyBleeding) {
+          nextState = {
+            ...nextState,
+            statuses: { ...nextState.statuses, bleeding: true },
+          };
+        }
+        nextCombat.logs.push({
+          zh: alreadyBleeding
+            ? '【血犬撕咬】第二次反击咬开旧伤（流血不重复叠加，本场不再触发）。'
+            : '【血犬撕咬】第二次反击撕裂护具，你陷入「流血」状态（本场不再重复施加）！',
+          en: alreadyBleeding
+            ? '[Bloodhound Rend] 2nd counter reopens wounds (Bleeding already active; will not trigger again).'
+            : '[Bloodhound Rend] 2nd counter inflicts [Bleeding] (will not reapply this combat)!',
+        });
+      }
+    }
   }
 
   if (nextState.hp > 0) {
     nextState = tickCombatRoundModifiers(nextState);
     nextCombat.medicineUsedThisRound = false;
     nextCombat.bloodhoundHealTriggeredThisRound = false;
+    nextCombat.enemyBurnedThisRound = false;
     nextCombat.round += 1;
   }
   return { state: nextState, combat: nextCombat, enemyDefeatedByDot: false };
@@ -557,6 +727,14 @@ function finalizeCombatVictory(
     droppedNamesZh.push(def.name.zh);
     droppedNamesEn.push(def.name.en);
   }
+  // Phase 2 独立材料掉落判定（不干扰原有装备/补给随机池）
+  if (enemy?.bonusMaterialDrop && normalizeUnitRoll(rng) < enemy.bonusMaterialDrop.chance) {
+    const matId = enemy.bonusMaterialDrop.itemId;
+    nextState = callbacks.grantItem(nextState, matId);
+    const matDef = ITEMS_CATALOG[matId];
+    droppedNamesZh.push(matDef.name.zh);
+    droppedNamesEn.push(matDef.name.en);
+  }
 
   // 只奖励主攻击致死。此时武器可能已损坏，战利品也可能已自动装备。
   if (killingWeaponId === 'cursed_blade') {
@@ -618,6 +796,7 @@ export function executeCombatPhysicalAttack(
   const nextCombat: CombatState = {
     ...state.combat,
     coatedWeaponInstanceIdsThisCombat: [...(state.combat.coatedWeaponInstanceIdsThisCombat ?? [])],
+    weaponHitCountsByInstanceId: { ...(state.combat.weaponHitCountsByInstanceId ?? {}) },
     logs: [...state.combat.logs],
   };
   const weapon = getEquippedWeapon(nextState);
@@ -633,23 +812,112 @@ export function executeCombatPhysicalAttack(
     };
   }
 
-  // 2. 主武器攻击结算 + 记录涂层武器实例 + 消耗武器耐久与使用次数
-  if (weapon && (weapon.coatingCombatsLeft ?? 0) > 0) {
-    if (!nextCombat.coatedWeaponInstanceIdsThisCombat!.includes(weapon.instanceId)) {
-      nextCombat.coatedWeaponInstanceIdsThisCombat!.push(weapon.instanceId);
+  // 2. 主武器攻击结算 + 按实例递增命中计数 + 记录涂层武器实例 + 消耗强力/骷髅首击格挡 + 消耗武器耐久与使用次数
+  if (weapon) {
+    const prevHits = nextCombat.weaponHitCountsByInstanceId![weapon.instanceId] ?? 0;
+    nextCombat.weaponHitCountsByInstanceId![weapon.instanceId] = prevHits + 1;
+    if ((weapon.coatingCombatsLeft ?? 0) > 0) {
+      if (!nextCombat.coatedWeaponInstanceIdsThisCombat!.includes(weapon.instanceId)) {
+        nextCombat.coatedWeaponInstanceIdsThisCombat!.push(weapon.instanceId);
+      }
+      nextCombat.usedCoatedWeaponThisCombat = true;
     }
-    nextCombat.usedCoatedWeaponThisCombat = true;
   }
+  if (preview.empowerBonus > 0) {
+    nextCombat.empowerStrikesLeft = Math.max(0, (nextCombat.empowerStrikesLeft ?? 0) - 1);
+  }
+  if (
+    nextCombat.enemyId === 'skeleton_swordsman' &&
+    !nextCombat.enemyFirstPhysicalGuardUsed
+  ) {
+    nextCombat.enemyFirstPhysicalGuardUsed = true;
+  }
+
   nextCombat.enemyHp = Math.max(0, nextCombat.enemyHp - preview.finalDamage);
   const killingWeaponId = nextCombat.enemyHp === 0 ? weapon?.itemId : undefined;
+  const extraPartsZh: string[] = [];
+  const extraPartsEn: string[] = [];
+  if (preview.empowerBonus > 0) {
+    extraPartsZh.push(`强力+${preview.empowerBonus}`);
+    extraPartsEn.push(`Empower +${preview.empowerBonus}`);
+  }
+  if (preview.hunterBladeHeavyBonus > 0) {
+    extraPartsZh.push(`猎刃重斩+${preview.hunterBladeHeavyBonus}`);
+    extraPartsEn.push(`Heavy Slash +${preview.hunterBladeHeavyBonus}`);
+  }
+  if (preview.bypassesSkeletonGuard) {
+    extraPartsZh.push('骨刺无视首击减伤');
+    extraPartsEn.push('Bone Spike pierces guard');
+  } else if (preview.skeletonGuardReduction > 0) {
+    extraPartsZh.push(`残盾格挡-${preview.skeletonGuardReduction}`);
+    extraPartsEn.push(`Shield Guard -${preview.skeletonGuardReduction}`);
+  }
+  const suffixZh = extraPartsZh.length > 0 ? ` [${extraPartsZh.join(' / ')}]` : '';
+  const suffixEn = extraPartsEn.length > 0 ? ` [${extraPartsEn.join(' / ')}]` : '';
   nextCombat.logs.push({
     zh: weapon
-      ? `你以【${ITEMS_CATALOG[weapon.itemId].name.zh}】发动攻击（(${preview.baseCombat}+${preview.weaponAtk})×${preview.buffMultiplier.toFixed(2)}×${preview.satietyMultiplier.toFixed(2)}），造成 ${preview.finalDamage} 点伤害！`
-      : `你空手挥拳搏杀（${preview.baseCombat}×${preview.buffMultiplier.toFixed(2)}×${preview.satietyMultiplier.toFixed(2)}），造成 ${preview.finalDamage} 点伤害！`,
+      ? `你以【${ITEMS_CATALOG[weapon.itemId].name.zh}】发动攻击（(${preview.baseCombat}+${preview.weaponAtk})×${preview.buffMultiplier.toFixed(2)}×${preview.satietyMultiplier.toFixed(2)}）${suffixZh}，造成 ${preview.finalDamage} 点伤害！`
+      : `你空手挥拳搏杀（${preview.baseCombat}×${preview.buffMultiplier.toFixed(2)}×${preview.satietyMultiplier.toFixed(2)}）${suffixZh}，造成 ${preview.finalDamage} 点伤害！`,
     en: weapon
-      ? `You strike with [${ITEMS_CATALOG[weapon.itemId].name.en}] for ${preview.finalDamage} damage!`
-      : `You fight unarmed for ${preview.finalDamage} damage!`,
+      ? `You strike with [${ITEMS_CATALOG[weapon.itemId].name.en}]${suffixEn} for ${preview.finalDamage} damage!`
+      : `You fight unarmed${suffixEn} for ${preview.finalDamage} damage!`,
   });
+  if (preview.hunterBladeDurabilityFallback) {
+    nextCombat.logs.push({
+      zh: '【猎刃】仅剩 1 点耐久，不足以支付重斩额外损耗，已退回普通攻击。',
+      en: '[Hunter Blade] only 1 durability left—insufficient for heavy slash; reverted to normal strike.',
+    });
+  }
+
+  if (weapon) {
+    let brokeEquippedWeapon = false;
+    nextState = {
+      ...nextState,
+      inventory: nextState.inventory.map((item) => {
+        if (item.instanceId !== weapon.instanceId) return item;
+        const nextDur = Math.max(0, (item.durability ?? 1) - preview.weaponDurabilityCost);
+        const nextUses = (item.uses ?? 0) + 1;
+        if (nextDur <= 0 && nextState.equippedWeaponInstanceId === item.instanceId) {
+          brokeEquippedWeapon = true;
+        }
+        return { ...item, durability: nextDur, uses: nextUses };
+      }),
+    };
+    if (brokeEquippedWeapon) {
+      nextState = {
+        ...nextState,
+        equippedWeaponInstanceId: null,
+      };
+      nextCombat.logs.push({
+        zh: `【${ITEMS_CATALOG[weapon.itemId].name.zh}】耐久耗尽，已自动卸下（保留于行囊中，可用磨刀石修复）。`,
+        en: `[${ITEMS_CATALOG[weapon.itemId].name.en}] reached 0 durability and was unequipped (kept in inventory for repair).`,
+      });
+    }
+  }
+
+  // 2.5 荆棘丛近战反伤（致死一击免反伤，装备荆鞭免反伤，鬼魅免疫；若反伤致死立即截断后续吸血/追击）
+  if (nextCombat.enemyId === 'thorn_bush' && preview.finalDamage > 0) {
+    if (nextCombat.enemyHp <= 0) {
+      nextCombat.logs.push({
+        zh: '致死一击直接斩断荆棘主干，免除近战反伤！',
+        en: 'Lethal blow severs the bramble stem, avoiding thorns damage!',
+      });
+    } else if (weapon?.itemId === 'thorn_whip') {
+      nextCombat.logs.push({
+        zh: '【荆鞭】隔开倒刺抽击，免除荆棘丛反伤！',
+        en: '[Thorn Whip] strikes from reach, avoiding Thorn Bush reflection!',
+      });
+    } else if (!nextCombat.immuneAllDamageThisCombat) {
+      nextState = takeDamage(nextState, COMBAT_CONFIG.thornBushMeleeThornsDamage);
+      nextCombat.logs.push({
+        zh: `【荆棘反伤】尖刺划伤手臂，你受到 ${COMBAT_CONFIG.thornBushMeleeThornsDamage} 点反伤！`,
+        en: `[Thorn Reflection] Barbs slash back for ${COMBAT_CONFIG.thornBushMeleeThornsDamage} damage!`,
+      });
+      if (nextState.hp <= 0) {
+        return { state: nextState, world };
+      }
+    }
+  }
 
   // 血犬血清单回合首次物理命中吸血（每战斗回合上限 1 次，不因甘蔗追击或同行者辅助重复触发）
   if (
@@ -678,32 +946,6 @@ export function executeCombatPhysicalAttack(
     }
   }
 
-  if (weapon) {
-    let brokeEquippedWeapon = false;
-    nextState = {
-      ...nextState,
-      inventory: nextState.inventory.map((item) => {
-        if (item.instanceId !== weapon.instanceId) return item;
-        const nextDur = Math.max(0, (item.durability ?? 1) - 1);
-        const nextUses = (item.uses ?? 0) + 1;
-        if (nextDur <= 0 && nextState.equippedWeaponInstanceId === item.instanceId) {
-          brokeEquippedWeapon = true;
-        }
-        return { ...item, durability: nextDur, uses: nextUses };
-      }),
-    };
-    if (brokeEquippedWeapon) {
-      nextState = {
-        ...nextState,
-        equippedWeaponInstanceId: null,
-      };
-      nextCombat.logs.push({
-        zh: `【${ITEMS_CATALOG[weapon.itemId].name.zh}】耐久耗尽，已自动卸下（保留于行囊中，可用磨刀石修复）。`,
-        en: `[${ITEMS_CATALOG[weapon.itemId].name.en}] reached 0 durability and was unequipped (kept in inventory for repair).`,
-      });
-    }
-  }
-
   // 3. 甘蔗额外攻击（剩余长度 > 50%，不消耗长度）
   if (preview.sugarcaneExtraDamage > 0 && nextCombat.enemyHp > 0) {
     nextCombat.enemyHp = Math.max(0, nextCombat.enemyHp - preview.sugarcaneExtraDamage);
@@ -711,6 +953,21 @@ export function executeCombatPhysicalAttack(
       zh: `【甘蔗】挥出额外打击！造成 ${preview.sugarcaneExtraDamage} 点伤害（未缩短甘蔗长度）。`,
       en: `[Iron Sugarcane] delivers a bonus strike for ${preview.sugarcaneExtraDamage} damage (no length lost).`,
     });
+    if (
+      nextCombat.enemyId === 'thorn_bush' &&
+      nextCombat.enemyHp > 0 &&
+      weapon?.itemId !== 'thorn_whip' &&
+      !nextCombat.immuneAllDamageThisCombat
+    ) {
+      nextState = takeDamage(nextState, COMBAT_CONFIG.thornBushMeleeThornsDamage);
+      nextCombat.logs.push({
+        zh: `【荆棘反伤】甘蔗追击触发倒刺反伤 ${COMBAT_CONFIG.thornBushMeleeThornsDamage} 点！`,
+        en: `[Thorn Reflection] Sugarcane strike takes ${COMBAT_CONFIG.thornBushMeleeThornsDamage} thorns damage!`,
+      });
+      if (nextState.hp <= 0) {
+        return { state: nextState, world };
+      }
+    }
   }
 
   // 4. 剧毒孢子附毒
@@ -806,9 +1063,44 @@ export function executeCombatSpell(
 
   if (spell.baseDamage) {
     nextCombat.enemyHp = Math.max(0, nextCombat.enemyHp - spell.baseDamage);
+    if (spell.isFireDamage) {
+      nextCombat.enemyBurnedThisRound = true;
+    }
+    const sanityTagZh =
+      spell.sanityDeltaOnCast === 0
+        ? '无理智消耗'
+        : spell.sanityDeltaOnCast > 0
+          ? `理智+${spell.sanityDeltaOnCast}`
+          : `理智${effectiveSanityDelta}`;
+    const fireTagZh = spell.isFireDamage ? '火焰' : '';
+    const fireTagEn = spell.isFireDamage ? 'fire ' : '';
     nextCombat.logs.push({
-      zh: `你施放【${spell.name.zh}】，独立法术造成 ${spell.baseDamage} 点伤害（${spell.sanityDeltaOnCast >= 0 ? `理智+${spell.sanityDeltaOnCast}` : `理智${spell.sanityDeltaOnCast}`}）！`,
-      en: `Cast [${spell.name.en}] for ${spell.baseDamage} independent spell damage!`,
+      zh: `你施放【${spell.name.zh}】，独立${fireTagZh}法术造成 ${spell.baseDamage} 点伤害（${sanityTagZh}）！`,
+      en: `Cast [${spell.name.en}] for ${spell.baseDamage} independent ${fireTagEn}spell damage!`,
+    });
+  }
+  if (spell.weakenEnemyCounters) {
+    // 同名刷新不叠加，离场清除
+    nextCombat.enemyWeakenedCountersLeft = spell.weakenEnemyCounters.count;
+    nextCombat.logs.push({
+      zh: `【${spell.name.zh}】侵蚀敌势：${nextCombat.enemyName.zh} 接下来 ${spell.weakenEnemyCounters.count} 次反击各减 ${spell.weakenEnemyCounters.atkReduction} 伤（最低 1 伤）。`,
+      en: `[${spell.name.en}] saps foe's strength: next ${spell.weakenEnemyCounters.count} counters reduced by ${spell.weakenEnemyCounters.atkReduction} (min 1).`,
+    });
+  }
+  if (spell.empowerStrikes) {
+    // 同名刷新不叠加，离场清除
+    nextCombat.empowerStrikesLeft = spell.empowerStrikes.count;
+    nextCombat.logs.push({
+      zh: `你施放【${spell.name.zh}】，本场接下来 ${spell.empowerStrikes.count} 次普攻各 +${spell.empowerStrikes.bonusDamage} 伤害（刷新不叠加）！`,
+      en: `Cast [${spell.name.en}]: your next ${spell.empowerStrikes.count} physical strikes deal +${spell.empowerStrikes.bonusDamage} damage!`,
+    });
+  }
+  if (spell.barrierAbsorb) {
+    // 同名刷新不叠加，离场清除
+    nextCombat.barrierRemaining = spell.barrierAbsorb;
+    nextCombat.logs.push({
+      zh: `你施放【${spell.name.zh}】，展开累计抵挡 ${spell.barrierAbsorb} 点反击伤害的护障（保留最低 1 伤，不可叠加）！`,
+      en: `Cast [${spell.name.en}]: absorbing up to ${spell.barrierAbsorb} counter damage this combat (min 1 hit, non-stacking)!`,
     });
   }
 

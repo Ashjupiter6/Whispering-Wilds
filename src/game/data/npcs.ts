@@ -586,6 +586,66 @@ export const ENEMIES_CATALOG: Record<string, EnemyDefinition> = {
     guaranteedDrop: 'field_bandage',
     escapeAllowed: true,
   },
+  // ===== V0.4.0 Phase 2 Batch 1 新增 4 种原型敌人 =====
+  bird_flock: {
+    id: 'bird_flock',
+    tier: 'normal',
+    name: { zh: '鸟群', en: 'Wild Bird Flock' },
+    description: {
+      zh: '栖于霜松枯枝的饥饿寒鸦与林雀群，首次反击时会俯冲啄夺你的干粮。',
+      en: 'A hungry flock of frost-crows and finches; their first counterattack snatches rations (-3 Satiety).',
+    },
+    baseHp: 14,
+    baseAtk: 3,
+    goldReward: 7,
+    lootItems: ['red_berry', 'blue_berry'],
+    escapeAllowed: true,
+  },
+  skeleton_swordsman: {
+    id: 'skeleton_swordsman',
+    tier: 'normal',
+    name: { zh: '骷髅剑士', en: 'Skeleton Swordsman' },
+    description: {
+      zh: '游荡于白骨界碑与古祭坛的残甲骸骨，起手举盾招架首个普攻（伤害 -3，最低 1，法术与骨刺可绕过）。',
+      en: 'Ruin-bound skeletal fighter whose opening guard reduces your first physical hit by 3 (min 1; spells & Bone Spike bypass).',
+    },
+    baseHp: 22,
+    baseAtk: 5,
+    goldReward: 12,
+    lootItems: ['whetstone', 'rusty_dagger'],
+    bonusMaterialDrop: { itemId: 'bone_material', chance: 0.45 },
+    escapeAllowed: true,
+  },
+  bloodhound: {
+    id: 'bloodhound',
+    tier: 'elite',
+    name: { zh: '血犬', en: 'Bloodhound' },
+    description: {
+      zh: '潜伏于霜蚀裂谷的凶戾赤瞳猎犬，第二次反击将撕裂伤口施加「流血」（每场至多一次）。',
+      en: 'Ferocious crimson-eyed hound prowling the gorge; its second counterattack inflicts Bleeding (once per combat).',
+    },
+    baseHp: 32,
+    baseAtk: 6,
+    goldReward: 18,
+    lootItems: ['field_bandage', 'stamina_tonic'],
+    bonusMaterialDrop: { itemId: 'life_essence', chance: 0.20 },
+    escapeAllowed: true,
+  },
+  thorn_bush: {
+    id: 'thorn_bush',
+    tier: 'elite',
+    name: { zh: '荆棘丛', en: 'Thorn Bush' },
+    description: {
+      zh: '缠绕松径的活体毒刺丛，近战每次命中均反伤 1 点生命（致死一击或装备荆鞭可免除）。',
+      en: 'Living bramble thicket lining the pine trail; deals 1 melee thorns damage per non-lethal hit (prevented by Thorn Whip).',
+    },
+    baseHp: 23,
+    baseAtk: 2,
+    goldReward: 12,
+    lootItems: ['red_berry'],
+    bonusMaterialDrop: { itemId: 'tough_vine', chance: 0.60 },
+    escapeAllowed: true,
+  },
 };
 
 /** 唯一 NPC 的本局击杀和世界永久死亡均有效。普通行商可以由新个体接替。 */

@@ -812,6 +812,16 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
       ? normalizedCombat.coatedWeaponInstanceIdsThisCombat
       : [];
     const coatedIds = Array.from(new Set(rawIds.filter((id): id is string => typeof id === 'string' && id.length > 0)));
+    const cleanHitCounts: Record<string, number> = {};
+    if (isPlainRecord(normalizedCombat.weaponHitCountsByInstanceId)) {
+      for (const [instId, count] of Object.entries(normalizedCombat.weaponHitCountsByInstanceId)) {
+        if (typeof count === 'number' && Number.isInteger(count) && count >= 0) {
+          cleanHitCounts[instId] = count;
+        }
+      }
+    }
+    const safeNonNegInt = (val: unknown): number =>
+      typeof val === 'number' && Number.isInteger(val) && val >= 0 ? val : 0;
     normalizedCombat = {
       ...normalizedCombat,
       medicineUsedThisRound:
@@ -824,6 +834,23 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
           : false,
       coatedWeaponInstanceIdsThisCombat: coatedIds,
       usedCoatedWeaponThisCombat: coatedIds.length > 0,
+      enemyCounterCount: safeNonNegInt(normalizedCombat.enemyCounterCount),
+      enemySpecialTriggered:
+        typeof normalizedCombat.enemySpecialTriggered === 'boolean'
+          ? normalizedCombat.enemySpecialTriggered
+          : false,
+      enemyFirstPhysicalGuardUsed:
+        typeof normalizedCombat.enemyFirstPhysicalGuardUsed === 'boolean'
+          ? normalizedCombat.enemyFirstPhysicalGuardUsed
+          : false,
+      enemyWeakenedCountersLeft: safeNonNegInt(normalizedCombat.enemyWeakenedCountersLeft),
+      empowerStrikesLeft: safeNonNegInt(normalizedCombat.empowerStrikesLeft),
+      barrierRemaining: safeNonNegInt(normalizedCombat.barrierRemaining),
+      enemyBurnedThisRound:
+        typeof normalizedCombat.enemyBurnedThisRound === 'boolean'
+          ? normalizedCombat.enemyBurnedThisRound
+          : false,
+      weaponHitCountsByInstanceId: cleanHitCounts,
     };
   }
 
@@ -1313,6 +1340,20 @@ function hasSemanticRegression(
           const priorCoated = prior.coatedWeaponInstanceIdsThisCombat ?? [];
           const currentCoated = current.coatedWeaponInstanceIdsThisCombat ?? [];
           if (priorCoated.some((id) => !currentCoated.includes(id))) return true;
+          if (
+            (prior.enemyFirstPhysicalGuardUsed && !current.enemyFirstPhysicalGuardUsed) ||
+            (prior.enemySpecialTriggered && !current.enemySpecialTriggered) ||
+            (current.enemyCounterCount ?? 0) < (prior.enemyCounterCount ?? 0)
+          ) {
+            return true;
+          }
+          const priorHits = prior.weaponHitCountsByInstanceId ?? {};
+          const currentHits = current.weaponHitCountsByInstanceId ?? {};
+          for (const [instId, count] of Object.entries(priorHits)) {
+            if (typeof count === 'number' && (currentHits[instId] ?? 0) < count) {
+              return true;
+            }
+          }
         }
       }
       // 同遭遇已购限购计数单调不减，防止过期提交刷新库存

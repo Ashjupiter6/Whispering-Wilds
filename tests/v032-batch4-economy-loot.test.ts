@@ -10,8 +10,8 @@ import type { GameState, ItemId } from '../src/game/types.ts';
 import { deathCause, fixedRoll, newSession, type Session } from './v011-fixtures.ts';
 
 const tiers = {
-  normal: ['snow_wolf', 'wild_boar', 'enemy_npc_wanderer', 'enemy_fungoid_forager'],
-  elite: ['hunting_yeti', 'enemy_frost_scout', 'enemy_darkkin_drifter'],
+  normal: ['snow_wolf', 'wild_boar', 'enemy_npc_wanderer', 'enemy_fungoid_forager', 'bird_flock', 'skeleton_swordsman'],
+  elite: ['hunting_yeti', 'enemy_frost_scout', 'enemy_darkkin_drifter', 'bloodhound', 'thorn_bush'],
   boss: ['boss_giant_elk'],
   unique_npc: ['enemy_npc_erin', 'enemy_npc_lin', 'enemy_npc_kael', 'enemy_npc_marrow',
     'enemy_npc_nyx', 'enemy_npc_mushroom'],
@@ -126,9 +126,9 @@ test('B4-T6 巨鹿、马罗与林的必掉和随机池同时生效，极高掷�
   }
 });
 
-test('B4-T7 全部 14 种敌人显式分级，缺省分级仍识别首领与唯一 NPC', () => {
+test('B4-T7 全部 18 种敌人显式分级，缺省分级仍识别首领与唯一 NPC', () => {
   const ids = Object.values(tiers).flat();
-  assert.equal(ids.length, 14);
+  assert.equal(ids.length, 18);
   assert.deepEqual(Object.keys(ENEMIES_CATALOG).sort(), ids.sort());
   for (const [tier, members] of Object.entries(tiers)) {
     for (const id of members) {

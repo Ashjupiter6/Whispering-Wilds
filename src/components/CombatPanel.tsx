@@ -67,6 +67,26 @@ export function CombatPanel({
                 {lang === 'zh' ? `中毒(${combat.enemyPoisonTurns})` : `Poison(${combat.enemyPoisonTurns})`}
               </span>
             )}
+            {(combat.enemyWeakenedCountersLeft ?? 0) > 0 && (
+              <span className="rounded bg-[#7b4c2d]/15 px-1 text-[#633a1e]">
+                {lang === 'zh' ? `乏力(${combat.enemyWeakenedCountersLeft})` : `Weakened(${combat.enemyWeakenedCountersLeft})`}
+              </span>
+            )}
+            {(combat.empowerStrikesLeft ?? 0) > 0 && (
+              <span className="rounded bg-[#a85412]/15 px-1 text-[#8a420c]">
+                {lang === 'zh' ? `强力(${combat.empowerStrikesLeft})` : `Empowered(${combat.empowerStrikesLeft})`}
+              </span>
+            )}
+            {(combat.barrierRemaining ?? 0) > 0 && (
+              <span className="rounded bg-[#2d5a7b]/15 px-1 text-[#1c4b6e]">
+                {lang === 'zh' ? `屏障(${combat.barrierRemaining})` : `Barrier(${combat.barrierRemaining})`}
+              </span>
+            )}
+            {combat.enemyId === 'skeleton_swordsman' && !combat.enemyFirstPhysicalGuardUsed && (
+              <span className="rounded bg-[#4b392a]/15 px-1 text-[#35261a]">
+                {lang === 'zh' ? '残盾格挡(-3)' : 'First-Hit Guard (-3)'}
+              </span>
+            )}
           </div>
         </div>
 
@@ -106,6 +126,26 @@ export function CombatPanel({
           {lang === 'zh'
             ? `公式: (基础${preview.baseCombat} + 武器${preview.weaponAtk}) × 增益${preview.buffMultiplier.toFixed(2)} × 饱食${preview.satietyMultiplier.toFixed(2)}`
             : `Formula: (${preview.baseCombat} + ${preview.weaponAtk}) × ${preview.buffMultiplier.toFixed(2)} × ${preview.satietyMultiplier.toFixed(2)}`}
+          {preview.empowerBonus > 0 && (
+            <span className="ml-2 font-semibold text-[#a85412]">
+              + {lang === 'zh' ? `强力 ${preview.empowerBonus}` : `Empower +${preview.empowerBonus}`}
+            </span>
+          )}
+          {preview.hunterBladeHeavyBonus > 0 && (
+            <span className="ml-2 font-semibold text-[#8f2424]">
+              + {lang === 'zh' ? `猎刃重斩 ${preview.hunterBladeHeavyBonus} (耗2耐久)` : `Heavy Slash +${preview.hunterBladeHeavyBonus} (2 Dur)`}
+            </span>
+          )}
+          {preview.skeletonGuardReduction > 0 && (
+            <span className="ml-2 font-semibold text-[#4b392a]">
+              {lang === 'zh' ? `· 残盾减伤 -${preview.skeletonGuardReduction}` : `· Shield Guard -${preview.skeletonGuardReduction}`}
+            </span>
+          )}
+          {preview.bypassesSkeletonGuard && (
+            <span className="ml-2 font-semibold text-[#285935]">
+              {lang === 'zh' ? '· 骨刺破盾' : '· Pierces Guard'}
+            </span>
+          )}
           {preview.sugarcaneExtraDamage > 0 && (
             <span className="ml-2 font-semibold text-[#285935]">
               + {lang === 'zh' ? `甘蔗额外打击 ${preview.sugarcaneExtraDamage}` : `Sugarcane +${preview.sugarcaneExtraDamage}`}

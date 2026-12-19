@@ -11,6 +11,14 @@ export interface SpellDefinition {
   healHp?: number;
   healStamina?: number;
   freezeTurns?: number;
+  /** V0.4.0 Phase 2 削弱敌人后续反击（刷新不叠加，离场清除） */
+  weakenEnemyCounters?: { count: number; atkReduction: number };
+  /** V0.4.0 Phase 2 强化后续普攻伤害（刷新不叠加，离场清除） */
+  empowerStrikes?: { count: number; bonusDamage: number };
+  /** V0.4.0 Phase 2 本场累计抵挡反击伤害（刷新不叠加，离场清除，按最低 1 伤验证） */
+  barrierAbsorb?: number;
+  /** V0.4.0 Phase 2 是否造成火属性伤害（阻止树人当回合回血） */
+  isFireDamage?: boolean;
   usableInCombat: boolean;
   /** 是否可在非战斗探索事件或环境微操中调用（无独立野外自由施法面板） */
   usableOutOfCombat: boolean;
@@ -88,5 +96,59 @@ export const SPELLS_CATALOG: Record<SpellId, SpellDefinition> = {
     usableInCombat: true,
     usableOutOfCombat: false,
     maxSanityRequirement: 55,
+  },
+  weaken: {
+    id: 'weaken',
+    name: { zh: '乏力', en: 'Weaken' },
+    description: {
+      zh: '造成 6 点独立法术伤害，使敌人接下来 2 次反击各减 3 伤（最低 1 伤，刷新不叠加），消耗 6 法力。',
+      en: 'Deals 6 spell damage and reduces enemy next 2 counters by 3 (min 1, refreshes without stacking). Costs 6 Mana.',
+    },
+    manaCost: 6,
+    sanityDeltaOnCast: 0,
+    baseDamage: 6,
+    weakenEnemyCounters: { count: 2, atkReduction: 3 },
+    usableInCombat: true,
+    usableOutOfCombat: false,
+  },
+  empower: {
+    id: 'empower',
+    name: { zh: '强力', en: 'Empower' },
+    description: {
+      zh: '蓄积斗志：本场接下来 3 次普攻各 +5 伤害（刷新不叠加、离场清除），消耗 7 法力、1 理智。',
+      en: 'Empowers your next 3 physical strikes in this combat by +5 damage each (refreshes without stacking). Costs 7 Mana, -1 Sanity.',
+    },
+    manaCost: 7,
+    sanityDeltaOnCast: -1,
+    empowerStrikes: { count: 3, bonusDamage: 5 },
+    usableInCombat: true,
+    usableOutOfCombat: false,
+  },
+  barrier: {
+    id: 'barrier',
+    name: { zh: '屏障', en: 'Barrier' },
+    description: {
+      zh: '展开寒霜护障：本场累计抵挡 12 点反击伤害（保留最低 1 伤，耗尽消失、不可叠加），消耗 8 法力。',
+      en: 'Absorbs up to 12 cumulative counter damage this combat (min 1 hit damage, refreshes without stacking). Costs 8 Mana.',
+    },
+    manaCost: 8,
+    sanityDeltaOnCast: 0,
+    barrierAbsorb: 12,
+    usableInCombat: true,
+    usableOutOfCombat: false,
+  },
+  fireblast: {
+    id: 'fireblast',
+    name: { zh: '爆炎', en: 'Fireblast' },
+    description: {
+      zh: '轰出炽烈炎爆，造成 20 点独立火焰法术伤害（可阻止树人当回合回血），消耗 12 法力、3 理智。',
+      en: 'Deals 20 independent fire spell damage (blocks Treant healing this round). Costs 12 Mana, -3 Sanity.',
+    },
+    manaCost: 12,
+    sanityDeltaOnCast: -3,
+    baseDamage: 20,
+    isFireDamage: true,
+    usableInCombat: true,
+    usableOutOfCombat: false,
   },
 };

@@ -37,7 +37,7 @@ const UNINTEGRATED_SPELL_IDS = new Set([
   'abundance',
   'alchemy',
   'blade_dance',
-  'fireblast',
+  // fireblast 已在 V0.4.0 Phase 2 Batch 1 正式注册；E01 对应选项仍保持 pendingFeatureTag: 'spell:fireblast' 隔离
   'you_are_pig',
   'charm',
   'reverse_technique',

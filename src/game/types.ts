@@ -55,7 +55,12 @@ export type WeaponId =
   | 'hunter_spear'
   | 'ember_blade'
   | 'frost_axe'
-  | 'cursed_blade';
+  | 'cursed_blade'
+  // V0.4.0 Phase 2 Batch 1 新增 4 把武器
+  | 'rotten_club'
+  | 'bone_spike'
+  | 'hunter_blade'
+  | 'thorn_whip';
 
 export type SupplyItemId =
   | 'antidote'
@@ -74,6 +79,11 @@ export type SupplyItemId =
   | 'tome_whisper_mend'
   | 'tome_lucid_ward'
   | 'tome_abyssal_gaze'
+  // V0.4.0 Phase 2 Batch 1 新增 4 本法卷
+  | 'tome_weaken'
+  | 'tome_empower'
+  | 'tome_barrier'
+  | 'tome_fireblast'
   // V0.4.0 新增 10 种材料（含强化涂层）
   | 'pine_resin'
   | 'tough_vine'
@@ -125,7 +135,12 @@ export type SpellId =
   | 'frost_needle'
   | 'whisper_mend'
   | 'lucid_ward'
-  | 'abyssal_gaze';
+  | 'abyssal_gaze'
+  // V0.4.0 Phase 2 Batch 1 新增 4 个法术
+  | 'weaken'
+  | 'empower'
+  | 'barrier'
+  | 'fireblast';
 
 export interface ItemDefinition {
   id: ItemId;
@@ -314,6 +329,8 @@ export interface EnemyDefinition {
   goldReward: number;
   lootItems?: ItemId[];
   guaranteedDrop?: ItemId;
+  /** V0.4.0 Phase 2 独立材料掉落判定（不占用普通/精英装备补给槽随机数） */
+  bonusMaterialDrop?: { itemId: ItemId; chance: number };
   escapeAllowed: boolean;
 }
 
@@ -345,6 +362,22 @@ export interface CombatState {
   usedCoatedWeaponThisCombat?: boolean;
   /** V0.4.0 本场战斗实际用于普攻的涂层武器实例 ID 列表（去重） */
   coatedWeaponInstanceIdsThisCombat?: string[];
+  /** V0.4.0 Phase 2 本场敌人已实际执行反击次数（冻结跳过不计入） */
+  enemyCounterCount?: number;
+  /** V0.4.0 Phase 2 本场一次性敌方特技是否已触发（鸟群首击夺食 / 血犬二次流血） */
+  enemySpecialTriggered?: boolean;
+  /** V0.4.0 Phase 2 骷髅剑士首个普攻减伤格挡是否已消耗 */
+  enemyFirstPhysicalGuardUsed?: boolean;
+  /** V0.4.0 Phase 2 乏力法术剩余削弱敌人反击次数（离场清除、同名刷新不叠加） */
+  enemyWeakenedCountersLeft?: number;
+  /** V0.4.0 Phase 2 强力法术剩余普攻加伤次数（离场清除、同名刷新不叠加） */
+  empowerStrikesLeft?: number;
+  /** V0.4.0 Phase 2 屏障法术剩余累计吸收量（离场清除、同名刷新不叠加） */
+  barrierRemaining?: number;
+  /** V0.4.0 Phase 2 本回合敌人是否受到火伤（用于后续树人阻疗钩子，回合推进重置） */
+  enemyBurnedThisRound?: boolean;
+  /** V0.4.0 Phase 2 按武器实例追踪本场普攻计数（换装与读档不重置） */
+  weaponHitCountsByInstanceId?: Record<string, number>;
   /** 标记本场战斗由玩家主动袭杀/劫掠 NPC 发起（用于区分主动袭杀与自卫反击） */
   initiatedByPlayerAssault?: boolean;
   logs: LocalizedText[];
@@ -406,7 +439,8 @@ export type EventArcId =
   | 'shadowless_traveler'
   | 'second_camp'
   | 'buried_bell'
-  | 'hungry_god';
+  | 'hungry_god'
+  | 'phase2_proto';
 
 export type V3EventCategory =
   | 'exploration'
