@@ -209,6 +209,10 @@ export default function App() {
   }, [soundEnabled]);
 
   useEffect(() => {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  }, [lang]);
+
+  useEffect(() => {
     document.documentElement.dataset.reducedMotion = reducedMotion ? 'true' : 'false';
     try {
       window.localStorage.setItem(UI_REDUCED_MOTION_KEY, reducedMotion ? 'true' : 'false');
@@ -1119,7 +1123,7 @@ export default function App() {
                       <article className="animate-ink-reveal flex flex-col gap-4">
                         {npcMeta ? (
                           <div className="flex flex-col gap-3 rounded-[2px] border border-[#c9a66b]/24 bg-[#1c1915] p-4 sm:flex-row sm:items-start">
-                            <SceneArtwork artKey={npcMeta.artKey} portrait />
+                            <SceneArtwork artKey={npcMeta.artKey} lang={lang} portrait />
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2 font-ledger text-[11px]">
                                 <span className="rounded-[2px] border border-[#c9a66b]/35 bg-[#c9a66b]/10 px-1.5 py-0.5 text-[#e0c389]">
@@ -1150,7 +1154,7 @@ export default function App() {
                           </div>
                         ) : (
                           <div className="flex flex-col">
-                            <SceneArtwork artKey={currentEvent.artKey} hero />
+                            <SceneArtwork artKey={currentEvent.artKey} lang={lang} hero />
                             <div className="relative z-10 -mt-10 px-1 sm:-mt-12">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="font-ledger text-xs tracking-[0.1em] text-[#e0c389]">

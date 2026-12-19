@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { X, Search, Moon, Skull, Lock, AlertTriangle } from 'lucide-react';
 import { actionStaminaError } from '../game/actionRules.ts';
 import { RESOURCE_CONFIG } from '../game/config.ts';
@@ -21,7 +22,7 @@ interface WildsMapProps {
   compact?: boolean;
 }
 
-export function WildsMap({
+export const WildsMap = memo(function WildsMap({
   lang,
   state,
   world,
@@ -460,4 +461,4 @@ export function WildsMap({
       </div>
     </aside>
   );
-}
+});

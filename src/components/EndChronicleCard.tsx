@@ -99,7 +99,7 @@ export function EndChronicleCard({
     <div className="animate-ink-reveal flex flex-col bg-[#161411] text-[#f3ece0]">
       {/* 终局水墨头图 */}
       <div className="relative overflow-hidden border-b border-[#c9a66b]/20">
-        <SceneArtwork artKey={isVictory ? 'beacon' : 'blizzard'} hero />
+        <SceneArtwork artKey={isVictory ? 'beacon' : 'blizzard'} lang={lang} hero />
         <div className="relative z-10 -mt-12 px-5 pb-5 text-center sm:-mt-16 sm:px-8">
           <div className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#c9a66b]/35 bg-[#14120f]/90 px-2.5 py-0.5 font-ledger text-[10.5px] tracking-[0.12em] text-[#e0c389]">
             <span>{endingTag[lang]}</span>

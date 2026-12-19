@@ -1,29 +1,6 @@
 import React from 'react';
 
-export interface InkPanelProps {
-  children: React.ReactNode;
-  className?: string;
-  tone?: 'ink' | 'paper' | 'elevated';
-}
 
-export const InkPanel: React.FC<InkPanelProps> = ({
-  children,
-  className = '',
-  tone = 'ink',
-}) => {
-  const toneClass =
-    tone === 'paper'
-      ? 'rice-paper-card text-[#1e1b17]'
-      : tone === 'elevated'
-        ? 'bg-[#25211c] border border-[#c9a66b]/25 text-[#f3ede0]'
-        : 'ink-panel text-[#f3ede0]';
-
-  return (
-    <div className={`rounded-[3px] ${toneClass} ${className}`}>
-      {children}
-    </div>
-  );
-};
 
 export interface InkSectionHeaderProps {
   title: string;
@@ -63,28 +40,7 @@ export const InkDivider: React.FC<{ className?: string }> = ({ className = '' })
   <div className={`ink-hairline ${className}`} aria-hidden="true" />
 );
 
-export type InkBadgeTone = 'gold' | 'mist' | 'crimson' | 'paper' | 'violet';
 
-export const InkBadge: React.FC<{
-  children: React.ReactNode;
-  tone?: InkBadgeTone;
-  className?: string;
-}> = ({ children, tone = 'mist', className = '' }) => {
-  const styles: Record<InkBadgeTone, string> = {
-    gold: 'bg-[#c9a66b]/18 border-[#c9a66b]/45 text-[#e5cb96]',
-    mist: 'bg-[#f3ede0]/6 border-[#f3ede0]/18 text-[#d6d0c4]',
-    crimson: 'bg-[#9a342a]/20 border-[#b54a3d]/50 text-[#e8a39a]',
-    paper: 'bg-[#e5d8be] border-[#8b7350]/40 text-[#2b241b]',
-    violet: 'bg-[#9b82b8]/18 border-[#9b82b8]/45 text-[#d4c3e8]',
-  };
-  return (
-    <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-ledger border rounded-[2px] ${styles[tone]} ${className}`}
-    >
-      {children}
-    </span>
-  );
-};
 
 export interface DiamondChoiceButtonProps {
   index: number;

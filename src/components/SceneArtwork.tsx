@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Compass, Flame, CloudFog, Snowflake, User } from 'lucide-react';
-import type { Weather } from '../game/types.ts';
+import type { Language, Weather } from '../game/types.ts';
 
 export type SceneArtKey = 'clear' | 'fog' | 'blizzard' | 'erin' | 'marrow' | 'beacon';
 
@@ -13,13 +13,31 @@ export const SCENE_ART_URLS: Record<SceneArtKey, string> = {
   beacon: '/src/assets/images/wilds_rescue_beacon_1797077360818.jpg',
 };
 
-const SCENE_ALT: Record<SceneArtKey, string> = {
-  clear: 'Ink-wash pine trail winding toward a glowing hilltop rescue fire',
-  fog: 'Misty ancient pine hollow shrouded in dense valley fog',
-  blizzard: 'Snow-swept mountain ridge in a fierce winter blizzard',
-  erin: 'Ink-wash portrait of Erin the Lost Cartographer holding a rolled map and brass compass',
-  marrow: 'Ink-wash portrait of Marrow the Peddler holding a brass oil lantern',
-  beacon: 'Stone mountain watchtower crowned with a roaring rescue beacon fire',
+const SCENE_ALT: Record<SceneArtKey, { zh: string; en: string }> = {
+  clear: {
+    zh: '水墨松林小径通向远山微光的守望营火',
+    en: 'Ink-wash pine trail winding toward a glowing hilltop rescue fire',
+  },
+  fog: {
+    zh: '浓雾笼罩的幽暗古松林谷',
+    en: 'Misty ancient pine hollow shrouded in dense valley fog',
+  },
+  blizzard: {
+    zh: '狂风暴雪席卷的荒野雪岭',
+    en: 'Snow-swept mountain ridge in a fierce winter blizzard',
+  },
+  erin: {
+    zh: '手持地图卷轴与黄铜罗盘的迷失制图师艾琳水墨肖像',
+    en: 'Ink-wash portrait of Erin the Lost Cartographer holding a rolled map and brass compass',
+  },
+  marrow: {
+    zh: '提着黄铜油灯的行商马罗水墨肖像',
+    en: 'Ink-wash portrait of Marrow the Peddler holding a brass oil lantern',
+  },
+  beacon: {
+    zh: '燃起熊熊救援烽火的山巅石质守望塔',
+    en: 'Stone mountain watchtower crowned with a roaring rescue beacon fire',
+  },
 };
 
 export function resolveSceneArtKey(weather: Weather, override?: SceneArtKey): SceneArtKey {
@@ -31,6 +49,7 @@ export function resolveSceneArtKey(weather: Weather, override?: SceneArtKey): Sc
 
 interface SceneArtworkProps {
   artKey: SceneArtKey;
+  lang?: Language;
   compact?: boolean;
   portrait?: boolean;
   hero?: boolean;
@@ -38,12 +57,14 @@ interface SceneArtworkProps {
 
 export function SceneArtwork({
   artKey,
+  lang = 'zh',
   compact = false,
   portrait = false,
   hero = false,
 }: SceneArtworkProps) {
   const [failed, setFailed] = useState(false);
   const src = SCENE_ART_URLS[artKey];
+  const altText = SCENE_ALT[artKey][lang];
 
   useEffect(() => {
     setFailed(false);
@@ -55,7 +76,7 @@ export function SceneArtwork({
         {!failed ? (
           <img
             src={src}
-            alt={SCENE_ALT[artKey]}
+            alt={altText}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
@@ -87,7 +108,7 @@ export function SceneArtwork({
         <>
           <img
             src={src}
-            alt={SCENE_ALT[artKey]}
+            alt={altText}
             loading="eager"
             decoding="async"
             referrerPolicy="no-referrer"
@@ -125,7 +146,7 @@ export function SceneArtwork({
           ) : (
             <Compass className="h-7 w-7 text-[#c9a66b]" aria-hidden="true" />
           )}
-          <span className="font-prose text-xs text-[#9d9689]">{SCENE_ALT[artKey]}</span>
+          <span className="font-prose text-xs text-[#9d9689]">{altText}</span>
         </div>
       )}
     </div>

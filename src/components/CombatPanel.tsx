@@ -1,4 +1,5 @@
-import { Sword, Sparkles, Backpack, LogOut, Snowflake, Skull } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Sword, Sparkles, Backpack, LogOut, Snowflake, Skull, ArrowDown } from 'lucide-react';
 import {
   combatSpellAvailability,
   computePhysicalDamagePreview,
@@ -36,7 +37,34 @@ export function CombatPanel({
   onOpenInventory,
 }: CombatPanelProps) {
   const combat = state.combat;
+  const logContainerRef = useRef<HTMLDivElement | null>(null);
+  const [autoFollow, setAutoFollow] = useState(true);
+  const logCount = combat?.logs.length ?? 0;
+
+  useEffect(() => {
+    const el = logContainerRef.current;
+    if (!el || !autoFollow) return;
+    el.scrollTop = el.scrollHeight;
+  }, [logCount, autoFollow]);
+
   if (!combat) return null;
+
+  const handleLogScroll = () => {
+    const el = logContainerRef.current;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 24;
+    if (nearBottom !== autoFollow) {
+      setAutoFollow(nearBottom);
+    }
+  };
+
+  const scrollToLatestLog = () => {
+    const el = logContainerRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+    setAutoFollow(true);
+  };
 
   const preview = computePhysicalDamagePreview(state);
   const retreat = computeRetreatPreview(state);
@@ -148,15 +176,36 @@ export function CombatPanel({
       </div>
 
       {/* Text Battle Report (Logs) */}
-      <div className="max-h-44 overflow-y-auto rounded-[2px] border border-[#f3ede0]/10 bg-[#151310] p-3 font-prose text-[13px] leading-relaxed text-[#e8e1d5]">
-        {combat.logs.slice(-6).map((entry, idx) => (
-          <p
-            key={idx}
-            className={idx > 0 ? 'mt-1.5 border-t border-[#f3ede0]/8 pt-1.5' : ''}
-          >
-            {entry[lang]}
-          </p>
-        ))}
+      <div className="flex flex-col gap-1.5">
+        <div
+          ref={logContainerRef}
+          onScroll={handleLogScroll}
+          role="log"
+          aria-live="polite"
+          aria-label={lang === 'zh' ? '文字战报' : 'Combat Log'}
+          className="max-h-44 overflow-y-auto rounded-[2px] border border-[#f3ede0]/10 bg-[#151310] p-3 font-prose text-[13px] leading-relaxed text-[#e8e1d5]"
+        >
+          {combat.logs.slice(-12).map((entry, idx) => (
+            <p
+              key={idx}
+              className={idx > 0 ? 'mt-1.5 border-t border-[#f3ede0]/8 pt-1.5' : ''}
+            >
+              {entry[lang]}
+            </p>
+          ))}
+        </div>
+        {!autoFollow && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={scrollToLatestLog}
+              className="inline-flex items-center gap-1 rounded-[2px] border border-[#c9a66b]/40 bg-[#231f19] px-2.5 py-1 font-ledger text-[10.5px] font-medium text-[#e0c389] hover:border-[#c9a66b]/70 hover:bg-[#2c261d] cursor-pointer"
+            >
+              <ArrowDown className="h-3 w-3" />
+              <span>{lang === 'zh' ? '跳转最新战报' : 'Jump to latest'}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Combat Formula Breakdown */}

@@ -69,6 +69,7 @@ export function TitleCard({
 }: TitleCardProps) {
   const copy = getUiCopy(lang);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmStartNew, setConfirmStartNew] = useState(false);
   const [recoveryTarget, setRecoveryTarget] = useState<StorageSnapshot | null>(null);
   const [rebuildTarget, setRebuildTarget] = useState<StorageSnapshot | null>(null);
   const confirmRecoverRun = recoveryTarget === snapshot;
@@ -96,6 +97,16 @@ export function TitleCard({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [hasSavedRun, hasStorageIssue, isBusy, onResume, onStartNew]);
+
+  const handleStartNewClick = () => {
+    if (hasSavedRun && !confirmStartNew) {
+      setConfirmStartNew(true);
+      window.setTimeout(() => setConfirmStartNew(false), 3500);
+      return;
+    }
+    setConfirmStartNew(false);
+    onStartNew();
+  };
 
   const handleResetClick = () => {
     if (!confirmReset) {
@@ -193,7 +204,7 @@ export function TitleCard({
 
       {/* 水墨卷首主视觉区 */}
       <div className="relative overflow-hidden border-b border-[#c9a66b]/18">
-        <SceneArtwork artKey="clear" hero />
+        <SceneArtwork artKey="clear" lang={lang} hero />
         <div className="relative z-10 -mt-14 px-5 pb-6 pt-2 text-center sm:-mt-20 sm:px-8">
           <p className="font-ledger text-[11px] uppercase tracking-[0.26em] text-[#e0c389]/85">
             WHISPERING WILDS
@@ -389,13 +400,23 @@ export function TitleCard({
         </section>
 
         {/* 主操作区 */}
-        <div className="flex flex-col gap-2.5">
+        <div aria-busy={isBusy} className="flex flex-col gap-2.5">
+          {isBusy && (
+            <p
+              id="title-busy-status"
+              role="status"
+              className="text-center font-ledger text-[11px] text-[#e0c389]"
+            >
+              {lang === 'zh' ? '正在载入远征存档，请稍候…' : 'Loading expedition state…'}
+            </p>
+          )}
           {hasSavedRun && (
             <button
               type="button"
               disabled={isBusy}
+              aria-describedby={isBusy ? 'title-busy-status' : undefined}
               onClick={onResume}
-              className="ink-choice-row ink-choice-row-featured group flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[2px] px-5 py-3 font-display text-base font-bold transition-opacity hover:opacity-95 disabled:opacity-50"
+              className="ink-choice-row ink-choice-row-featured group flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[2px] px-5 py-3 font-display text-base font-bold transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span>{copy.resumeExpedition}</span>
               {savedOriginName && savedTurn !== null && (
@@ -411,19 +432,26 @@ export function TitleCard({
             <button
               type="button"
               disabled={isBusy}
-              onClick={onStartNew}
-              className={`group flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[2px] px-5 py-3 font-display text-base font-semibold transition-colors disabled:opacity-50 ${
-                hasSavedRun
-                  ? 'border border-[#c9a66b]/35 bg-[#1f1c18] text-[#f3ece0] hover:border-[#c9a66b]/65 hover:bg-[#28241d]'
-                  : 'ink-choice-row ink-choice-row-featured font-bold hover:opacity-95'
+              aria-describedby={isBusy ? 'title-busy-status' : undefined}
+              onClick={handleStartNewClick}
+              className={`group flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[2px] px-5 py-3 font-display text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                hasSavedRun && confirmStartNew
+                  ? 'border border-[#b54a3d] bg-[#9a342a] text-[#fdf8ec]'
+                  : hasSavedRun
+                    ? 'border border-[#c9a66b]/35 bg-[#1f1c18] text-[#f3ece0] hover:border-[#c9a66b]/65 hover:bg-[#28241d]'
+                    : 'ink-choice-row ink-choice-row-featured font-bold hover:opacity-95'
               }`}
             >
               {hasSavedRun && <RotateCcw className="h-4 w-4 text-[#c9a66b]" />}
               <span>
                 {hasSavedRun
-                  ? lang === 'zh'
-                    ? '放弃当前进度·换身份重开（保留世界历史）'
-                    : 'Restart with New Identity (Keep World)'
+                  ? confirmStartNew
+                    ? lang === 'zh'
+                      ? '再次点击确认放弃当前进度并重开（保留世界历史）'
+                      : 'Click again to abandon run & restart (Keep World)'
+                    : lang === 'zh'
+                      ? '放弃当前进度·换身份重开（保留世界历史）'
+                      : 'Restart with New Identity (Keep World)'
                   : copy.beginExpedition}
               </span>
               {!hasSavedRun && (
