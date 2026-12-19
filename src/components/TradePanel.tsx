@@ -16,27 +16,32 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
   const trade = state.trade;
   if (!trade) return null;
 
-  const refusal = trade.refusedReason ?? (!tradeBelongsToRun(state, world)
-    ? { zh: '交易已失效，请关闭交易面板。', en: 'Trade is no longer available. Close this panel.' }
-    : undefined);
+  const refusal =
+    trade.refusedReason ??
+    (!tradeBelongsToRun(state, world)
+      ? { zh: '交易已失效，请关闭交易面板。', en: 'Trade is no longer available. Close this panel.' }
+      : undefined);
   const npcRel = state.npcRelations[trade.npcId] ?? 0;
   const facRep = state.factionReputations[trade.faction] ?? 0;
 
   return (
-    <div className="animate-card-reveal flex flex-col gap-3.5 rounded-[5px] border border-[#241911]/25 bg-[#f7efdc] p-4 shadow-sm">
-      <div className="flex items-start justify-between gap-2 border-b border-[#241911]/12 pb-2.5">
+    <section
+      aria-label={lang === 'zh' ? 'NPC 交易' : 'Merchant Trade'}
+      className="animate-ink-reveal flex flex-col gap-3.5 rounded-[2px] border border-[#c9a66b]/35 bg-[#1d1a16] p-4 text-[#f3ede0]"
+    >
+      <div className="flex items-start justify-between gap-2 border-b border-[#c9a66b]/20 pb-2.5">
         <div>
-          <h3 className="flex items-center gap-1.5 font-display text-base font-bold text-[#241911]">
-            <ShoppingBag className="h-4 w-4 text-[#a85412]" />
+          <h3 className="flex items-center gap-2 font-display text-base font-semibold text-[#f6f1e6]">
+            <ShoppingBag className="h-4 w-4 text-[#c9a66b]" />
             <span>{trade.npcName[lang]}</span>
           </h3>
-          <p className="mt-0.5 font-ledger text-[11px] text-[#65503e]">
+          <p className="mt-0.5 font-ledger text-[11px] text-[#9d9689]">
             {RACE_LABELS[trade.race][lang]} · {FACTION_LABELS[trade.faction][lang]} (
             {lang === 'zh' ? `声誉 ${facRep} / 关系 ${npcRel}` : `Rep ${facRep} / Rel ${npcRel}`})
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-[3px] bg-[#efe4ca] px-2 py-1 font-ledger text-xs font-semibold text-[#853e0a]">
+          <span className="inline-flex items-center gap-1 rounded-[2px] border border-[#c9a66b]/35 bg-[#26221c] px-2 py-1 font-ledger text-xs font-semibold text-[#e0c389]">
             <Coins className="h-3.5 w-3.5" />
             {state.gold}
           </span>
@@ -44,7 +49,7 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
             type="button"
             onClick={onClose}
             aria-label={lang === 'zh' ? '关闭交易面板' : 'Close trade panel'}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[3px] border border-[#241911]/20 bg-[#efe4ca] text-[#241911] hover:bg-[#e2d0a8]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] border border-[#f3ede0]/18 bg-[#25211c] text-[#d6d0c4] hover:border-[#c9a66b]/45 hover:text-[#f6f1e6] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -52,7 +57,7 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
       </div>
 
       {refusal ? (
-        <div className="flex items-start gap-2 rounded-[4px] border border-[#8f2424]/40 bg-[#8f2424]/10 p-3 text-xs text-[#7d1b1b]">
+        <div className="flex items-start gap-2 rounded-[2px] border border-[#b54a3d]/45 bg-[#9a342a]/16 p-3 text-xs text-[#f0b4ac]">
           <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{refusal[lang]}</span>
         </div>
@@ -61,12 +66,12 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
           {trade.caravanWantedSurcharge && (
             <div
               role="status"
-              className="rounded-[4px] border border-[#8f2424]/40 bg-[#8f2424]/10 px-3 py-2 text-xs text-[#7d1b1b]"
+              className="rounded-[2px] border border-[#b54a3d]/45 bg-[#9a342a]/16 px-3 py-2 text-xs text-[#f0b4ac]"
             >
-              <div className="font-display font-bold">
+              <div className="font-display font-semibold">
                 {lang === 'zh' ? '商队通缉 · 商品价格翻倍' : 'Caravan Wanted · Double Prices'}
               </div>
-              <p className="mt-0.5 text-[11px]">
+              <p className="mt-0.5 text-[11px] opacity-90">
                 {lang === 'zh'
                   ? '因你背负商队通缉，本场商队/行商全部商品售价已按原价 2 倍计算。'
                   : 'Wanted status doubles all prices offered by this caravan merchant.'}
@@ -77,12 +82,12 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
           {trade.firstItemDiscountActive && !trade.caravanWantedSurcharge && (
             <div
               role="status"
-              className="rounded-[4px] border border-[#285935]/35 bg-[#eef5ee] px-3 py-2 text-xs text-[#1d4026]"
+              className="rounded-[2px] border border-[#c9a66b]/45 bg-[#c9a66b]/14 px-3 py-2 text-xs text-[#ecd4a2]"
             >
-              <div className="font-display font-bold">
+              <div className="font-display font-semibold">
                 {lang === 'zh' ? '商路馈赠 · 首件商品 85 折' : 'Caravan Gift · 15% Off First Item'}
               </div>
-              <p className="mt-0.5 text-[11px]">
+              <p className="mt-0.5 text-[11px] text-[#d6d0c4]">
                 {lang === 'zh'
                   ? '适用范围：仅限本周目首次购入行商/商队任意 1 件商品（购入后其余商品恢复原价）。'
                   : 'Applies once to your first purchase from Caravan/Peddler merchants this run.'}
@@ -90,24 +95,26 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
             </div>
           )}
 
-          {trade.charmDiscountActive && !trade.firstItemDiscountActive && !trade.caravanWantedSurcharge && (
-            <div
-              role="status"
-              className="rounded-[4px] border border-[#2d5a7b]/35 bg-[#eef4f8] px-3 py-2 text-xs text-[#1d3f57]"
-            >
-              <div className="font-display font-bold">
-                {lang === 'zh' ? '法术「魅力」 · 首件商品 9 折' : 'Spell [Charm] · 10% Off First Item'}
+          {trade.charmDiscountActive &&
+            !trade.firstItemDiscountActive &&
+            !trade.caravanWantedSurcharge && (
+              <div
+                role="status"
+                className="rounded-[2px] border border-[#7a9cb0]/45 bg-[#7a9cb0]/15 px-3 py-2 text-xs text-[#cde2ee]"
+              >
+                <div className="font-display font-semibold">
+                  {lang === 'zh' ? '法术「魅力」 · 首件商品 9 折' : 'Spell [Charm] · 10% Off First Item'}
+                </div>
+                <p className="mt-0.5 text-[11px] text-[#c2bbb0]">
+                  {lang === 'zh'
+                    ? '仅对本次非敌对交易首件商品生效（与更优折扣择优不叠加；不绕过通缉与销账）。'
+                    : 'Applies once to your first item in this non-hostile trade (non-stacking; respects Wanted & clearance).'}
+                </p>
               </div>
-              <p className="mt-0.5 text-[11px]">
-                {lang === 'zh'
-                  ? '仅对本次非敌对交易首件商品生效（与更优折扣择优不叠加；不绕过通缉与销账）。'
-                  : 'Applies once to your first item in this non-hostile trade (non-stacking; respects Wanted & clearance).'}
-              </p>
-            </div>
-          )}
+            )}
 
           <div>
-            <div className="mb-1.5 font-ledger text-[11px] font-semibold text-[#65503e]">
+            <div className="mb-2 font-ledger text-[11px] font-semibold text-[#9d9689]">
               {lang === 'zh' ? '对方出售（商品随种族、声誉与荒野呼唤变化）：' : 'Merchant Wares:'}
             </div>
             <div className="flex flex-col gap-1.5">
@@ -119,35 +126,35 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
                 return (
                   <div
                     key={offer.itemId}
-                    className="flex items-center justify-between gap-2 rounded-[3px] border border-[#241911]/14 bg-[#efe4ca]/70 px-2.5 py-2"
+                    className="flex items-center justify-between gap-2 rounded-[2px] border border-[#f3ede0]/12 bg-[#161411] px-3 py-2"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2">
-                        <span className="font-display text-sm font-bold text-[#241911]">
+                        <span className="font-display text-sm font-medium text-[#f6f1e6]">
                           {def.name[lang]}
                         </span>
-                        <span className="font-ledger text-[10px] text-[#65503e]">
+                        <span className="font-ledger text-[10.5px] text-[#9d9689]">
                           ×{offer.stock}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#4f3d2e]">{def.badge[lang]}</p>
+                      <p className="text-[11px] text-[#9d9689]">{def.badge[lang]}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       {hasPriceDiff && (
-                        <span className="font-ledger text-[11px] text-[#65503e] line-through">
+                        <span className="font-ledger text-[11px] text-[#847d72] line-through">
                           {lang === 'zh'
-                            ? `原价 ${offer.originalPrice} 金币`
-                            : `Was ${offer.originalPrice}G`}
+                            ? `${offer.originalPrice}金`
+                            : `${offer.originalPrice}G`}
                         </span>
                       )}
                       <button
                         type="button"
                         disabled={!canAfford}
                         onClick={() => onBuy(offer.itemId)}
-                        className={`min-h-[32px] shrink-0 rounded-[3px] px-2.5 py-1 font-ledger text-xs font-semibold ${
+                        className={`min-h-[32px] shrink-0 rounded-[2px] px-2.5 py-1 font-ledger text-xs font-semibold transition-colors ${
                           canAfford
-                            ? 'bg-[#a85412] text-[#fdf8ec] hover:bg-[#89420c]'
-                            : 'cursor-not-allowed bg-[#dfd0ae] text-[#65503e]'
+                            ? 'cursor-pointer bg-[#c9a66b] text-[#1c1812] hover:bg-[#dfc389]'
+                            : 'cursor-not-allowed border border-[#f3ede0]/10 bg-[#23201b] text-[#7a746a]'
                         }`}
                       >
                         {offer.price} {lang === 'zh' ? '金币购买' : 'Gold'}
@@ -159,13 +166,12 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
             </div>
           </div>
 
-          {/* 出售玩家背包物品 */}
           {state.inventory.length > 0 && (
-            <div className="border-t border-[#241911]/12 pt-2.5">
-              <div className="mb-1.5 font-ledger text-[11px] font-semibold text-[#65503e]">
-                {lang === 'zh' ? '出售随身物品和武器（单件卖价）' : 'Sell Items and Weapons (Price per Item)'}
+            <div className="border-t border-[#f3ede0]/12 pt-3">
+              <div className="mb-2 font-ledger text-[11px] font-semibold text-[#9d9689]">
+                {lang === 'zh' ? '出售随身物品与武器（单件卖价）' : 'Sell Items & Weapons (Per Unit)'}
               </div>
-              <div className="flex max-h-40 flex-col gap-1 overflow-y-auto">
+              <div className="flex max-h-44 flex-col gap-1.5 overflow-y-auto pr-1">
                 {state.inventory.map((it) => {
                   const sellPrice = getItemSellPrice(it);
                   if (!sellPrice) return null;
@@ -174,19 +180,20 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
                   return (
                     <div
                       key={it.instanceId}
-                      className="flex items-center justify-between gap-2 rounded-[3px] border border-[#241911]/12 bg-[#f4ead2] px-2.5 py-1.5 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-[2px] border border-[#f3ede0]/10 bg-[#181613] px-2.5 py-1.5 text-xs"
                     >
-                      <div className="min-w-0 font-medium text-[#241911]">
-                        <div className="truncate">
-                          {def.name[lang]}{it.quantity > 1 ? ` ×${it.quantity}` : ''}
+                      <div className="min-w-0 text-[#e8e1d5]">
+                        <div className="truncate font-medium">
+                          {def.name[lang]}
+                          {it.quantity > 1 ? ` ×${it.quantity}` : ''}
                         </div>
                         {!def.stackable && maxDurability !== undefined && (
-                          <div className="text-[11px] text-[#65503e]">
+                          <div className="font-ledger text-[10.5px] text-[#9d9689]">
                             {lang === 'zh' ? '耐久' : 'Durability'} {it.durability ?? 0}/{maxDurability}
                           </div>
                         )}
                         {!def.stackable && it.maxCharges !== undefined && (
-                          <div className="text-[11px] text-[#65503e]">
+                          <div className="font-ledger text-[10.5px] text-[#9d9689]">
                             {lang === 'zh' ? '剩余次数' : 'Charges'} {it.charges ?? 0}/{it.maxCharges}
                           </div>
                         )}
@@ -194,9 +201,9 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
                       <button
                         type="button"
                         onClick={() => onSell(it.instanceId)}
-                        className="shrink-0 rounded-[2px] border border-[#241911]/20 bg-[#efe4ca] px-2 py-0.5 font-ledger text-[11px] font-semibold text-[#241911] hover:bg-[#e1d0a8]"
+                        className="shrink-0 rounded-[2px] border border-[#c9a66b]/35 bg-[#25211b] px-2.5 py-1 font-ledger text-[11px] font-medium text-[#e0c389] hover:bg-[#c9a66b] hover:text-[#1c1812] cursor-pointer transition-colors"
                       >
-                        +{sellPrice} {lang === 'zh' ? '金币出售' : 'Gold'}
+                        +{sellPrice} {lang === 'zh' ? '金币' : 'G'}
                       </button>
                     </div>
                   );
@@ -206,6 +213,6 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
           )}
         </>
       )}
-    </div>
+    </section>
   );
 }

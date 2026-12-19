@@ -1,7 +1,8 @@
-import { X, Compass, Search, Moon, Skull, Lock, AlertTriangle } from 'lucide-react';
+import { X, Search, Moon, Skull, Lock, AlertTriangle } from 'lucide-react';
 import { RESOURCE_CONFIG } from '../game/config.ts';
 import { MAP_NODES, MAP_NODE_LIST } from '../game/data/map.ts';
 import { computeEffectiveStaminaCost } from '../game/engine.ts';
+import { getUiCopy } from '../game/i18n.ts';
 import { RichProse } from './SceneArtwork.tsx';
 import type { GameState, Language, LastOutcome, WorldHistory } from '../game/types.ts';
 
@@ -15,6 +16,7 @@ interface WildsMapProps {
   onMoveNode: (nodeId: string) => void;
   onInvestigate: () => void;
   onRest: () => void;
+  compact?: boolean;
 }
 
 export function WildsMap({
@@ -27,14 +29,15 @@ export function WildsMap({
   onMoveNode,
   onInvestigate,
   onRest,
+  compact = false,
 }: WildsMapProps) {
+  const copy = getUiCopy(lang);
   const currentNode = MAP_NODES[state.currentNodeId];
   const isLowSanity = state.sanity < RESOURCE_CONFIG.lowSanityThreshold;
   const moveCost = computeEffectiveStaminaCost(state, RESOURCE_CONFIG.moveStaminaCost, true);
   const investigateCost = computeEffectiveStaminaCost(state, RESOURCE_CONFIG.investigateStaminaCost);
   const alreadyInvestigated = state.investigatedNodeIds.includes(state.currentNodeId);
 
-  // 去重绘制连接线
   const edges: Array<{ from: string; to: string }> = [];
   const seenEdge = new Set<string>();
   for (const node of MAP_NODE_LIST) {
@@ -48,57 +51,114 @@ export function WildsMap({
   }
 
   return (
-    <div className="animate-card-reveal flex flex-col gap-4 px-4 py-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#241911]/12 pb-2">
-        <div>
-          <h2 className="flex items-center gap-1.5 font-display text-base font-bold text-[#241911]">
-            <Compass className="h-4 w-4 text-[#a85412]" />
-            <span>{lang === 'zh' ? '低语荒野 · 羊皮纸测绘图' : 'Parchment Trail Chart'}</span>
-          </h2>
-          <p className="mt-0.5 text-xs text-[#65503e]">
-            {lang === 'zh'
-              ? '点击相邻节点即可深入或折返（已测绘节点跨周目保留）。查看地图不耗体力。'
-              : 'Click connected nodes to advance or backtrack. Charted nodes persist across runs.'}
-          </p>
+    <aside
+      aria-label={copy.mapTitle}
+      className={`parchment-map-sheet flex h-full flex-col justify-between rounded-[2px] p-3.5 sm:p-4 text-[#1e1b17] ${
+        isLowSanity ? 'ring-1 ring-[#6f5788]/50' : ''
+      }`}
+    >
+      {/* Top Parchment Header: Ornamental Title + Wilds Call + Compass Rose */}
+      <div className="relative flex items-start justify-between gap-2 pb-2 border-b border-[#1e1b17]/15">
+        <div className="flex-1 text-center pl-8 sm:pl-10">
+          <div className="flex items-center justify-center gap-2">
+            <span className="h-[1px] w-6 bg-[#1e1b17]/35" aria-hidden="true" />
+            <h2 className="font-display text-lg sm:text-xl font-bold tracking-[0.2em] text-[#1e1b17]">
+              {copy.mapTitle}
+            </h2>
+            <span className="h-[1px] w-6 bg-[#1e1b17]/35" aria-hidden="true" />
+          </div>
+          <div className="mt-0.5 flex items-center justify-center gap-2 font-ledger text-[11px] text-[#5b5347]">
+            <span>
+              {copy.wildsCall} <strong className="text-[#1e1b17]">{state.wildsCall}</strong>
+            </span>
+            <span>·</span>
+            <span>
+              {Object.keys(world.chartedNodes).length}/{MAP_NODE_LIST.length}{' '}
+              {lang === 'zh' ? '已测绘' : 'Charted'}
+            </span>
+          </div>
         </div>
-        <span className="font-ledger text-[11px] text-[#65503e]">
-          {Object.keys(world.chartedNodes).length}/{MAP_NODE_LIST.length}{' '}
-          {lang === 'zh' ? '已测绘' : 'Charted'}
-        </span>
+
+        {/* Ink Compass Rose */}
+        <svg
+          viewBox="0 0 48 48"
+          className="h-11 w-11 shrink-0 text-[#2b241b]"
+          aria-hidden="true"
+        >
+          <circle cx="24" cy="24" r="14" fill="none" stroke="currentColor" strokeWidth="0.9" strokeOpacity="0.5" />
+          <circle cx="24" cy="24" r="11" fill="none" stroke="currentColor" strokeWidth="0.5" strokeDasharray="1.5 1.5" strokeOpacity="0.45" />
+          <polygon points="24,6 26.5,21.5 24,24 21.5,21.5" fill="currentColor" />
+          <polygon points="24,42 26.5,26.5 24,24 21.5,26.5" fill="currentColor" fillOpacity="0.35" />
+          <polygon points="6,24 21.5,21.5 24,24 21.5,26.5" fill="currentColor" fillOpacity="0.35" />
+          <polygon points="42,24 26.5,21.5 24,24 26.5,26.5" fill="currentColor" fillOpacity="0.7" />
+          <text x="24" y="4.5" textAnchor="middle" fontSize="5" fontWeight="700" fill="currentColor">N</text>
+          <text x="24" y="47" textAnchor="middle" fontSize="4.5" fill="currentColor">S</text>
+          <text x="2.5" y="25.5" textAnchor="middle" fontSize="4.5" fill="currentColor">W</text>
+          <text x="45.5" y="25.5" textAnchor="middle" fontSize="4.5" fill="currentColor">E</text>
+        </svg>
       </div>
 
       {isLowSanity && (
-        <div className="flex items-center gap-2 rounded-[4px] border border-[#5c3a72]/40 bg-[#5c3a72]/10 px-3 py-2 text-xs text-[#4b2c5e]">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
+        <div className="mt-2 flex items-center gap-1.5 rounded-[2px] border border-[#6f5788]/40 bg-[#6f5788]/10 px-2.5 py-1.5 text-[11px] text-[#453159]">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span>
             {lang === 'zh'
-              ? `理智低于 ${RESOURCE_CONFIG.lowSanityThreshold}：感官扭曲，抵达未知区域将无法在世界地图上留下新的测绘记录，且无法睡眠。`
-              : `Sanity < ${RESOURCE_CONFIG.lowSanityThreshold}: Charting new world nodes and sleeping are blocked.`}
+              ? `理智低于 ${RESOURCE_CONFIG.lowSanityThreshold}：无法测绘新节点与正常睡眠。`
+              : `Sanity < ${RESOURCE_CONFIG.lowSanityThreshold}: Charting & sleeping blocked.`}
           </span>
         </div>
       )}
 
-      {/* 羊皮纸 SVG 路线图 */}
-      <div
-        className={`relative overflow-hidden rounded-[5px] border border-[#241911]/25 bg-[#ebdec0] shadow-inner ${
-          isLowSanity ? 'ring-1 ring-[#5c3a72]/35' : ''
-        }`}
-      >
-        <svg viewBox="0 0 100 100" className="h-[360px] w-full select-none sm:h-[420px]">
-          {/* 羊皮纸暗格纹线 */}
+      {/* Interactive Parchment SVG Chart with Ink Mountains & Mist */}
+      <div className="relative my-2.5 overflow-hidden rounded-[2px] border border-[#1e1b17]/20 bg-[#ebe0ca]/70">
+        <svg
+          viewBox="0 0 100 100"
+          className={`w-full select-none ${compact ? 'h-[260px]' : 'h-[310px] xl:h-[350px]'}`}
+        >
           <defs>
-            <pattern id="parchmentGrid" width="10" height="10" patternUnits="userSpaceOnUse">
+            <pattern id="inkChartGrid" width="12" height="12" patternUnits="userSpaceOnUse">
               <path
-                d="M 10 0 L 0 0 0 10"
+                d="M 12 0 L 0 0 0 12"
                 fill="none"
-                stroke="rgba(36, 25, 17, 0.06)"
-                strokeWidth="0.25"
+                stroke="rgba(30, 27, 23, 0.05)"
+                strokeWidth="0.22"
               />
             </pattern>
+            <radialGradient id="inkMistCloud" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#6c665d" stopOpacity="0.34" />
+              <stop offset="65%" stopColor="#8c857a" stopOpacity="0.14" />
+              <stop offset="100%" stopColor="#ebe0ca" stopOpacity="0" />
+            </radialGradient>
           </defs>
-          <rect x="0" y="0" width="100" height="100" fill="url(#parchmentGrid)" />
 
-          {/* 节点连线 */}
+          <rect x="0" y="0" width="100" height="100" fill="url(#inkChartGrid)" />
+
+          {/* Subtle hand-drawn mountain ridge & pine silhouettes */}
+          <g fill="none" stroke="#3b342b" strokeOpacity="0.16" strokeWidth="0.45">
+            <path d="M 4 22 L 15 11 L 24 19 L 36 8 L 48 18 L 62 10 L 75 20 L 89 9 L 97 18" />
+            <path d="M 2 84 L 14 75 L 26 83 L 40 76 L 56 85 L 72 78 L 88 86 L 98 79" />
+            <path d="M 45 20 Q 41 38 48 54 T 42 88" strokeDasharray="0.8 0.9" strokeOpacity="0.22" />
+          </g>
+
+          {/* Exploration Fog-of-War Mist over uncharted nodes */}
+          {MAP_NODE_LIST.map((node) => {
+            const isCharted = Boolean(world.chartedNodes[node.id]);
+            const isVisited = state.visitedNodeIds.includes(node.id);
+            const isCurrent = node.id === state.currentNodeId;
+            if (isCharted || isVisited || isCurrent) return null;
+            return (
+              <ellipse
+                key={`mist-${node.id}`}
+                cx={node.xPercent}
+                cy={node.yPercent}
+                rx="11"
+                ry="7.5"
+                fill="url(#inkMistCloud)"
+              />
+            );
+          })}
+
+          {/* Dashed Ink Trails */}
           {edges.map(({ from, to }) => {
             const a = MAP_NODES[from];
             const b = MAP_NODES[to];
@@ -113,20 +173,22 @@ export function WildsMap({
                 y1={a.yPercent}
                 x2={b.xPercent}
                 y2={b.yPercent}
-                stroke={isReachable ? '#a85412' : bothCharted ? '#4a3728' : 'rgba(36,25,17,0.22)'}
-                strokeWidth={isReachable ? 0.9 : 0.5}
-                strokeDasharray={isReachable ? undefined : bothCharted ? undefined : '1.4 1.2'}
+                stroke={isReachable ? '#1e1b17' : bothCharted ? '#5b5347' : 'rgba(30,27,23,0.22)'}
+                strokeWidth={isReachable ? 0.85 : 0.48}
+                strokeDasharray={isReachable ? '1.8 1.2' : bothCharted ? '1.2 1.2' : '0.9 1.4'}
               />
             );
           })}
 
-          {/* 节点圆点与标签 */}
+          {/* Map Nodes */}
           {MAP_NODE_LIST.map((node) => {
             const isCurrent = node.id === state.currentNodeId;
             const isConnected = currentNode.connections.includes(node.id);
             const isCharted = Boolean(world.chartedNodes[node.id]);
             const isVisitedThisRun = state.visitedNodeIds.includes(node.id);
-            const hasCorpse = world.corpses.some((c) => c.nodeId === node.id && !c.looted && c.items.length > 0);
+            const hasCorpse = world.corpses.some(
+              (c) => c.nodeId === node.id && !c.looted && c.items.length > 0
+            );
             const showName = isCharted || isVisitedThisRun || isConnected || isCurrent;
 
             return (
@@ -135,52 +197,73 @@ export function WildsMap({
                 onClick={() => {
                   if (isConnected && !isBusy) onMoveNode(node.id);
                 }}
-                className={isConnected ? 'cursor-pointer' : 'cursor-default'}
+                className={isConnected && !isBusy ? 'cursor-pointer' : 'cursor-default'}
               >
+                {/* Current Location Crimson Target & Flag (matching concept art) */}
                 {isCurrent && (
-                  <circle
-                    cx={node.xPercent}
-                    cy={node.yPercent}
-                    r={4.2}
-                    fill="rgba(168, 84, 18, 0.22)"
-                    stroke="#a85412"
-                    strokeWidth={0.45}
-                  />
+                  <>
+                    <circle
+                      cx={node.xPercent}
+                      cy={node.yPercent}
+                      r={4.3}
+                      fill="rgba(154, 52, 42, 0.14)"
+                      stroke="#9a342a"
+                      strokeWidth={0.5}
+                    />
+                    <circle
+                      cx={node.xPercent}
+                      cy={node.yPercent}
+                      r={2.8}
+                      fill="none"
+                      stroke="#9a342a"
+                      strokeWidth={0.45}
+                    />
+                    {/* Miniature crimson banner flag */}
+                    <path
+                      d={`M ${node.xPercent} ${node.yPercent} L ${node.xPercent} ${node.yPercent - 5.2} L ${node.xPercent + 3.4} ${node.yPercent - 4.1} L ${node.xPercent} ${node.yPercent - 2.9}`}
+                      fill="#9a342a"
+                      stroke="#6d211a"
+                      strokeWidth="0.35"
+                    />
+                  </>
                 )}
+
                 <circle
                   cx={node.xPercent}
                   cy={node.yPercent}
-                  r={isCurrent ? 2.5 : isConnected ? 2.2 : 1.7}
+                  r={isCurrent ? 1.5 : isConnected ? 2.1 : 1.55}
                   fill={
                     isCurrent
-                      ? '#a85412'
+                      ? '#9a342a'
                       : isConnected
-                        ? '#241911'
+                        ? '#f6f1e6'
                         : isCharted
-                          ? '#5c4632'
-                          : '#cbb894'
+                          ? '#4a4339'
+                          : '#c5b79d'
                   }
-                  stroke="#f4ead2"
-                  strokeWidth={0.5}
+                  stroke={isCurrent ? '#f6f1e6' : '#1e1b17'}
+                  strokeWidth={isConnected ? 0.65 : 0.4}
                 />
 
-                {/* 未知遗体标记 */}
+                {/* Unlooted Corpse Pin */}
                 {hasCorpse && (
                   <circle
-                    cx={node.xPercent + 2.4}
+                    cx={node.xPercent + 2.5}
                     cy={node.yPercent - 2.1}
-                    r={1.1}
-                    fill="#8f2424"
+                    r={1.15}
+                    fill="#9a342a"
+                    stroke="#f6f1e6"
+                    strokeWidth="0.3"
                   />
                 )}
 
                 <text
                   x={node.xPercent}
-                  y={node.yPercent + 4.8}
+                  y={node.yPercent + 5.2}
                   textAnchor="middle"
-                  fontSize={isCurrent ? '2.8' : '2.35'}
+                  fontSize={isCurrent ? '2.95' : '2.45'}
                   fontWeight={isCurrent || isConnected ? '700' : '500'}
-                  fill={isCurrent ? '#853e0a' : isConnected ? '#241911' : '#65503e'}
+                  fill={isCurrent ? '#7a2219' : isConnected ? '#1e1b17' : '#5b5347'}
                 >
                   {showName ? (isLowSanity && !isCharted ? '???' : node.name[lang]) : '???'}
                 </text>
@@ -189,64 +272,67 @@ export function WildsMap({
           })}
         </svg>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#241911]/12 bg-[#e5d6b3]/80 px-3 py-1.5 font-ledger text-[10px] text-[#4b392a]">
-          <span>
-            ● {lang === 'zh' ? '当前所在' : 'Current'} · ●{' '}
-            {lang === 'zh' ? '可前往/折返' : 'Connected'} ·{' '}
-            <span className="text-[#8f2424]">● {lang === 'zh' ? '遗体痕迹' : 'Unknown Corpse'}</span>
+        {/* Legend Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[#1e1b17]/14 bg-[#e2d4b8]/75 px-2.5 py-1 font-ledger text-[10px] text-[#4c4439]">
+          <span className="flex items-center gap-2">
+            <span><span className="text-[#9a342a]">◎</span> {lang === 'zh' ? '当前' : 'Here'}</span>
+            <span>○ {lang === 'zh' ? '可达' : 'Route'}</span>
+            <span className="text-[#9a342a]">● {lang === 'zh' ? '遗体' : 'Corpse'}</span>
           </span>
           <span>
-            {lang === 'zh' ? `移动消耗 ${moveCost} 体力` : `Move cost: ${moveCost} Stamina`}
+            {lang === 'zh' ? `移动 -${moveCost} 体力` : `Move -${moveCost} Stam`}
           </span>
         </div>
       </div>
 
-      {/* 可达相邻节点快捷列表 + 调查 / 休整 */}
-      <div className="rounded-[4px] border border-[#241911]/16 bg-[#f7efdc] p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="font-display text-sm font-bold text-[#241911]">
+      {/* Current Node Summary, Map Feedback & Actions */}
+      <div className="flex flex-col gap-2.5 border-t border-[#1e1b17]/15 pt-2.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="font-display text-sm font-bold text-[#1e1b17]">
             {currentNode.name[lang]}
           </span>
-          <span className="font-ledger text-[11px] text-[#853e0a]">
+          <span className="font-ledger text-[10.5px] text-[#6d542d]">
             {lang === 'zh'
-              ? `区域荒野呼唤深度: ${currentNode.depthWildsCall}`
-              : `Depth Wilds Call: ${currentNode.depthWildsCall}`}
+              ? `呼唤深度 ${currentNode.depthWildsCall}`
+              : `Depth ${currentNode.depthWildsCall}`}
           </span>
         </div>
-        <p className="text-xs leading-relaxed text-[#4f3d2e]">{currentNode.description[lang]}</p>
+        <p className="font-prose text-xs leading-relaxed text-[#4a4237]">
+          {currentNode.description[lang]}
+        </p>
 
         {mapOutcome && (
           <div
             role="status"
             aria-live="polite"
-            className="mt-3 rounded-[4px] border border-[#241911]/18 bg-[#ebe0c5]/90 px-3 py-2.5 text-xs text-[#2f2218]"
+            className="rounded-[2px] border border-[#1e1b17]/20 bg-[#f6f1e6]/90 px-2.5 py-2 text-xs text-[#1e1b17]"
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="leading-relaxed"><RichProse text={mapOutcome.narrative[lang]} /></p>
+              <p className="leading-relaxed">
+                <RichProse text={mapOutcome.narrative[lang]} tone="light" />
+              </p>
               {onDismissOutcome && (
                 <button
                   type="button"
                   onClick={onDismissOutcome}
                   aria-label={lang === 'zh' ? '关闭操作反馈' : 'Dismiss action feedback'}
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-[#241911]/15 bg-[#f7efdc] text-[#241911] hover:bg-[#e5d5b1]"
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border border-[#1e1b17]/18 bg-[#ebe0ca] text-[#1e1b17] hover:bg-[#dfd0b3]"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <X className="h-3 w-3" aria-hidden="true" />
                 </button>
               )}
             </div>
             {mapOutcome.badges.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-1.5 flex flex-wrap gap-1">
                 {mapOutcome.badges.map((badge, i) => (
                   <span
                     key={`${badge.kind}-${i}`}
-                    className={`rounded-[2px] border px-1.5 py-0.5 font-ledger text-[10.5px] font-semibold ${
-                      badge.tone === 'positive'
-                        ? 'border-[#285935]/30 bg-[#285935]/10 text-[#1f4a2a]'
-                        : badge.tone === 'negative'
-                          ? 'border-[#8f2424]/35 bg-[#8f2424]/10 text-[#851d1d]'
-                          : badge.tone === 'amber'
-                            ? 'border-[#a85412]/35 bg-[#a85412]/12 text-[#853e0a]'
-                            : 'border-[#241911]/18 bg-[#f4ead2] text-[#4d3b2b]'
+                    className={`rounded-[2px] border px-1.5 py-0.5 font-ledger text-[10px] font-medium ${
+                      badge.tone === 'negative'
+                        ? 'border-[#9a342a]/40 bg-[#9a342a]/10 text-[#7d2219]'
+                        : badge.tone === 'amber'
+                          ? 'border-[#9e7e46]/45 bg-[#c9a66b]/20 text-[#5e461f]'
+                          : 'border-[#1e1b17]/20 bg-[#e5d8be] text-[#2b241b]'
                     }`}
                   >
                     {badge.label[lang]}
@@ -257,27 +343,27 @@ export function WildsMap({
           </div>
         )}
 
-        {/* 原地调查与休整按钮 */}
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {/* Investigate & Rest Buttons (Ink + Pale Gold, zero heavy green) */}
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             disabled={isBusy || alreadyInvestigated}
             onClick={onInvestigate}
-            className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-[3px] px-3 py-1.5 font-ledger text-xs font-semibold transition-colors ${
+            className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-[2px] px-2.5 py-1.5 font-ledger text-[11px] font-semibold transition-colors cursor-pointer ${
               alreadyInvestigated
-                ? 'cursor-not-allowed border border-[#241911]/15 bg-[#e6d8b8] text-[#65503e]'
-                : 'bg-[#241911] text-[#f4ead2] hover:bg-[#3a281c]'
+                ? 'cursor-not-allowed border border-[#1e1b17]/15 bg-[#dfd3ba] text-[#6d6559]'
+                : 'bg-[#1e1b17] text-[#f4efe3] hover:bg-[#322d26]'
             }`}
           >
             <Search className="h-3.5 w-3.5" />
             <span>
               {alreadyInvestigated
                 ? lang === 'zh'
-                  ? '此地已调查'
-                  : 'Investigated'
+                  ? '已调查'
+                  : 'Searched'
                 : lang === 'zh'
-                  ? `调查此地 (-${investigateCost}体力)`
-                  : `Investigate (-${investigateCost} Stam)`}
+                  ? `调查 (-${investigateCost}体)`
+                  : `Search (-${investigateCost})`}
             </span>
           </button>
 
@@ -285,31 +371,31 @@ export function WildsMap({
             type="button"
             disabled={isBusy || isLowSanity}
             onClick={onRest}
-            className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-[3px] px-3 py-1.5 font-ledger text-xs font-semibold transition-colors ${
+            className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 font-ledger text-[11px] font-semibold transition-colors cursor-pointer ${
               isLowSanity
-                ? 'cursor-not-allowed border border-[#5c3a72]/35 bg-[#e4d5e8]/60 text-[#4b2c5e]'
-                : 'bg-[#285935] text-[#fdf8ec] hover:bg-[#1e4629]'
+                ? 'cursor-not-allowed border-[#6f5788]/35 bg-[#e2d9e8]/65 text-[#4d3961]'
+                : 'border-[#8f713e]/55 bg-[#d9bf89] text-[#1c1812] hover:bg-[#cfa964]'
             }`}
           >
             {isLowSanity ? <Lock className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             <span>
               {isLowSanity
                 ? lang === 'zh'
-                  ? '低理智无法睡眠'
-                  : 'Low Sanity: Cannot Sleep'
+                  ? '无法睡眠'
+                  : 'No Sleep'
                 : lang === 'zh'
-                  ? `原地休整 (+${RESOURCE_CONFIG.restStaminaGain}体力)`
-                  : `Rest (+${RESOURCE_CONFIG.restStaminaGain} Stam)`}
+                  ? `休整 (+${RESOURCE_CONFIG.restStaminaGain}体)`
+                  : `Rest (+${RESOURCE_CONFIG.restStaminaGain})`}
             </span>
           </button>
         </div>
 
-        {/* 邻接节点按钮 */}
-        <div className="mt-3 border-t border-[#241911]/12 pt-2.5">
-          <div className="mb-1.5 font-ledger text-[10px] font-semibold text-[#65503e]">
+        {/* Connected Routes */}
+        <div className="border-t border-[#1e1b17]/12 pt-2">
+          <div className="mb-1.5 font-ledger text-[10px] font-semibold text-[#5b5347]">
             {lang === 'zh' ? '可行进 / 折返路线：' : 'Connected Routes:'}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {currentNode.connections.map((targetId) => {
               const target = MAP_NODES[targetId];
               const isBacktrack = state.visitedNodeIds.includes(targetId);
@@ -322,20 +408,19 @@ export function WildsMap({
                   type="button"
                   disabled={isBusy}
                   onClick={() => onMoveNode(targetId)}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[3px] border border-[#241911]/22 bg-[#efe4ca] px-2.5 py-1 font-ledger text-xs font-semibold text-[#241911] transition-colors hover:bg-[#e2d0a8]"
+                  className="inline-flex min-h-[30px] items-center gap-1 rounded-[2px] border border-[#1e1b17]/25 bg-[#f6f1e6]/85 px-2 py-1 font-ledger text-[11px] font-medium text-[#1e1b17] transition-colors hover:bg-[#dfc896] cursor-pointer disabled:opacity-45"
                 >
                   <span>{target.name[lang]}</span>
-                  <span className="text-[10px] text-[#65503e]">
-                    ({isBacktrack ? (lang === 'zh' ? '折返' : 'Back') :
-                      lang === 'zh' ? `呼唤${target.depthWildsCall}` : `Wilds Call ${target.depthWildsCall}`})
+                  <span className="text-[10px] text-[#5b5347]">
+                    ({isBacktrack ? (lang === 'zh' ? '折返' : 'Back') : `${target.depthWildsCall}`})
                   </span>
-                  {hasCorpse && <Skull className="h-3 w-3 text-[#8f2424]" />}
+                  {hasCorpse && <Skull className="h-3 w-3 text-[#9a342a]" />}
                 </button>
               );
             })}
           </div>
         </div>
       </div>
-    </div>
+    </aside>
   );
 }
