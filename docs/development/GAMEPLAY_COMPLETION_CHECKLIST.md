@@ -102,7 +102,7 @@
 
 | 功能项 | 状态 | 代码位置 | 依赖关系 | 测试文件 | 剩余问题 |
 | --- | --- | --- | --- | --- | --- |
-| V0.1 裸 JSON / V2 双信封兼容、`TimedModifier.durationUnit` 归一化、武器涂层实例保存与遗体继承、旧战斗存档回合字段初始化与终局清理、`boss_giant_elk_first_antler_claimed` 防回退、多标签页冲突保护 | NOT STARTED | `src/game/storage.ts`, `src/game/engine.ts` | Batch 1–5，零 Schema 破坏 | `tests/v040-batch6-storage-integration.test.ts`（待建） | 完成后同步维护文档与清单 |
+| V0.1 裸 JSON / V2 双信封兼容、`TimedModifier.durationUnit` 归一化、武器涂层实例保存与遗体继承、旧战斗存档回合字段初始化与终局清理、`boss_giant_elk_first_antler_claimed` 与同遭遇限购防回退、多标签页冲突保护 | VERIFIED | `src/game/storage.ts`, `src/game/engine.ts` | Batch 1–5，零 Schema 破坏 | `tests/v040-batch6-storage-integration.test.ts` | 无 |
 
 ---
 

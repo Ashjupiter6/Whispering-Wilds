@@ -2,6 +2,14 @@
 
 游戏版本取自 [`APP_VERSION`](src/game/config.ts)。下表日期使用本地提交时间（UTC+8）。
 
+## V0.4.0 开发中（`feat/v040-gameplay-completion` · 尚未合入 main）· 2026-12-19
+
+- **Batch 1（材料、药水与涂层）**：注册 10 种新材料（含 `reinforced_coating`）与 11 种新药水（合计 70 件物品、15 件 `medicine`）；实现战斗每回合限饮 1 瓶、同类增益不叠加只刷新、50% 百分比减伤硬上限、血犬血清每回合限 1 次吸血与致死截断、强效宁神独立刷新 `invigoratedSanityGuardActions`、月露施法理智减半向上取整、霜髓抗寒与 35% 冻结、强化涂层原位保留与换装实例追踪，以及三计时域与 `settleCombatExitModifiers` 唯一出口收敛。
+- **Batch 2（统一制作系统）**：注册 25 个统一制作配方 `CRAFT_RECIPES`（烹饪 3 + 锻造整备 8 + 炼金 14），实现 `attemptCraftRecipe` / `previewCraftRecipe`（确定性制作、失败零副作用、营地/猎屋炼金免体力、不可堆叠择优、火源优先级、战斗封锁），保留旧接口兼容并在行囊页接入三工站与涂层按钮；通过全量 25 配方经济套利与生肉库存守卫校验。
+- **Batch 3（掉落与节点采集）**：按分级概率与显式 RNG 扩展 8 种敌人材料/药水掉落；按方案 A 维持巨鹿唯一不重生并实现首次击败与 `elk_meat` 并行保底掉 `giant_elk_antler`（写入世界标记 `boss_giant_elk_first_antler_claimed`）；扩展 L0–L1 / L2 / L3–L5 分层节点调查材料采集。
+- **Batch 4（商人库存与防刷新漏洞）**：扩展 7 位商人基础/高级材料、药水与派系特产及荒野呼唤值 30/35 门控（严守生肉不上架）；新增同遭遇 `encounterTradePurchases` 追踪，修复同一次遭遇关闭后重开交易面板刷新限购库存的问题。
+- **Batch 5–6（事件关系与存档兼容）**：逐项复核 152 事件与 27 项隔离（保持未批准项 Fail-Closed），验证 E01 带涂层遗体转移与巨鹿首掉世界印记；零 Schema 破坏完成 V0.1 裸 JSON / V2 双信封旧战斗回合字段初始化、`TimedModifier.durationUnit` 归一化、涂层遗体保存、巨鹿标记与同遭遇限购防回退校验。32 份测试 **331/331 通过**，`tsc --noEmit` 与 `vite build` 通过。
+
 ## V0.3.2 · 2026-12-19 · 已合入本地 main，未发布
 
 ### 战斗、生存与存档
