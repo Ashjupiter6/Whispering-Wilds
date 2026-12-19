@@ -165,24 +165,47 @@ function buildLocalFallbackChronicle(params: {
 }): string {
   const { lang, ending, originName, generation, nodeName, turns } = params;
   if (lang === 'zh') {
-    if (ending === 'DEVOURED_BY_WILDS') {
-      return `第 ${generation} 代${originName}在${nodeName}耗尽了最后一丝气力，历经 ${turns} 个回合终究无声沉入风雪。荒野吞噬了一切，连半具遗体也未留给后人。`;
+    switch (ending) {
+      case 'DEVOURED_BY_WILDS':
+        return `第 ${generation} 代${originName}在${nodeName}耗尽了最后一丝气力，历经 ${turns} 个回合终究无声沉入风雪。荒野吞噬了一切，连半具遗体也未留给后人。`;
+      case 'DEATH_NORMAL':
+        return `第 ${generation} 代${originName}于第 ${turns} 回合倒在${nodeName}的寒风之中。残存的遗物静静躺在雪堆之下，等待后来者踏足发现。`;
+      case 'VICTORY_BEACON':
+        return `第 ${generation} 代${originName}穿越风雪与饥寒，历时 ${turns} 回合在${nodeName}点亮了归途烽火。荒野铭记了你的姓名与抉择。`;
+      case 'VICTORY_COVENANT':
+        return `第 ${generation} 代${originName}拒绝了世俗的灯火，在${nodeName}将真名融进低语之中。风雪从此有了新的心跳。`;
+      case 'VICTORY_DAWN_WARDEN':
+        return `第 ${generation} 代${originName}历时 ${turns} 回合击溃荒野之心，在${nodeName}重燃北境守望圣火。寒夜尽头，破晓防线再度立起。`;
+      case 'VICTORY_VERDANT_CYCLE':
+        return `第 ${generation} 代${originName}于${nodeName}将生机注入裂开的地脉，历时 ${turns} 回合平息了狂乱低语。柔光菌丝与新芽在冻土之下开启了苍翠轮回。`;
+      case 'VICTORY_ABYSSAL_SOVEREIGN':
+        return `第 ${generation} 代${originName}历时 ${turns} 回合踏上${nodeName}的碎裂王座，将失控的低语尽数收束于掌心。风雪与群鸦自此俯首于新的永夜主宰。`;
+      case 'VICTORY_ASHEN_LONER':
+        return `第 ${generation} 代${originName}历时 ${turns} 回合在${nodeName}亲手击碎了搏动的残核。未向任何阵营屈膝，你迎着渐歇的风雪独自走出了低语荒野。`;
+      default:
+        return `第 ${generation} 代${originName}历时 ${turns} 回合走至${nodeName}，在风雪与低语之间写下了属于自己的终章。`;
     }
-    if (ending === 'DEATH_NORMAL') {
-      return `第 ${generation} 代${originName}于第 ${turns} 回合倒在${nodeName}的寒风之中。残存的遗物静静躺在雪堆之下，等待后来者踏足发现。`;
-    }
-    if (ending === 'VICTORY_COVENANT') {
-      return `第 ${generation} 代${originName}拒绝了世俗的灯火，在${nodeName}将真名融进低语之中。风雪从此有了新的心跳。`;
-    }
-    return `第 ${generation} 代${originName}穿越风雪与饥寒，历时 ${turns} 回合在${nodeName}点亮了归途烽火。荒野铭记了你的姓名与抉择。`;
   }
-  if (ending === 'DEVOURED_BY_WILDS') {
-    return `After ${turns} turns, the ${originName} of Generation ${generation} collapsed at ${nodeName}. The wilds swallowed everything, leaving no corpse behind.`;
+  switch (ending) {
+    case 'DEVOURED_BY_WILDS':
+      return `After ${turns} turns, the ${originName} of Generation ${generation} collapsed at ${nodeName}. The wilds swallowed everything, leaving no corpse behind.`;
+    case 'DEATH_NORMAL':
+      return `The ${originName} of Generation ${generation} fell at ${nodeName} after ${turns} turns. A silent cache of relics awaits the next explorer beneath the snow.`;
+    case 'VICTORY_BEACON':
+      return `Enduring ${turns} harsh turns, the ${originName} of Generation ${generation} lit the rescue beacon at ${nodeName} and evacuated the Whispering Wilds.`;
+    case 'VICTORY_COVENANT':
+      return `Refusing the mortal beacon after ${turns} turns, the ${originName} of Generation ${generation} merged their true name into the whispers at ${nodeName}.`;
+    case 'VICTORY_DAWN_WARDEN':
+      return `After ${turns} turns, the ${originName} of Generation ${generation} felled the Heart of the Wilds at ${nodeName} and rekindled the Northern Watch as Dawn Warden.`;
+    case 'VICTORY_VERDANT_CYCLE':
+      return `After ${turns} turns, the ${originName} of Generation ${generation} poured living renewal into the fractured leyline at ${nodeName}, beginning a quiet Verdant Cycle.`;
+    case 'VICTORY_ABYSSAL_SOVEREIGN':
+      return `After ${turns} turns, the ${originName} of Generation ${generation} claimed the shattered core at ${nodeName} and bound the endless whispers as Abyssal Sovereign.`;
+    case 'VICTORY_ASHEN_LONER':
+      return `After ${turns} turns, the ${originName} of Generation ${generation} shattered the remaining core at ${nodeName} and walked out of the snow alone as the Ashen Loner.`;
+    default:
+      return `After ${turns} turns, the ${originName} of Generation ${generation} reached ${nodeName} and left a lasting final chapter in the Whispering Wilds.`;
   }
-  if (ending === 'DEATH_NORMAL') {
-    return `The ${originName} of Generation ${generation} fell at ${nodeName} after ${turns} turns. A silent cache of relics awaits the next explorer beneath the snow.`;
-  }
-  return `Enduring ${turns} harsh turns, the ${originName} of Generation ${generation} reached ${nodeName} and survived the Whispering Wilds.`;
 }
 
 async function startServer(): Promise<void> {

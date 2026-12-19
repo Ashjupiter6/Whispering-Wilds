@@ -2,8 +2,26 @@ import { BookOpen, Compass, History, Skull, Sparkles } from 'lucide-react';
 import { MAP_NODES, MAP_NODE_LIST } from '../game/data/map.ts';
 import { NPCS_CATALOG } from '../game/data/npcs.ts';
 import { buildCrossRunRelationSummary } from '../game/crossRunSummary.ts';
+import { getAvailableCorpseItems } from '../game/events/worldRelations.ts';
 import type { GameState, Language, WorldHistory } from '../game/types.ts';
 import { InkSectionHeader } from './InkPrimitives.tsx';
+
+const ENDING_LABELS: Record<string, { zh: string; en: string }> = {
+  VICTORY_BEACON: { zh: '守望烽火 · 撤离生还', en: 'Rescue Beacon · Evacuated' },
+  VICTORY_COVENANT: { zh: '荒野契约 · 融入低语', en: 'Wilds Covenant' },
+  VICTORY_DAWN_WARDEN: { zh: '破晓守望者', en: 'Dawn Warden' },
+  VICTORY_VERDANT_CYCLE: { zh: '苍翠轮回', en: 'Verdant Cycle' },
+  VICTORY_ABYSSAL_SOVEREIGN: { zh: '深渊主宰', en: 'Abyssal Sovereign' },
+  VICTORY_ASHEN_LONER: { zh: '灰烬独行者', en: 'Ashen Loner' },
+  DEATH_NORMAL: { zh: '风雪陨落（留存遗体）', en: 'Fallen in the Snow' },
+  DEVOURED_BY_WILDS: { zh: '被荒野吞噬', en: 'Devoured by the Wilds' },
+};
+
+function formatEndingLabel(ending: string, lang: Language): string {
+  const mapped = ENDING_LABELS[ending];
+  if (mapped) return mapped[lang];
+  return lang === 'zh' ? '荒野终章' : 'Expedition Ended';
+}
 
 interface ChronicleTabProps {
   lang: Language;
@@ -14,7 +32,9 @@ interface ChronicleTabProps {
 export function ChronicleTab({ lang, state, world }: ChronicleTabProps) {
   const relationSummary = buildCrossRunRelationSummary(world, state.generation);
   const chartedCount = Object.keys(world.chartedNodes).length;
-  const activeCorpses = world.corpses.filter((c) => !c.looted && c.items.length > 0).length;
+  const activeCorpses = world.corpses.filter(
+    (c) => !c.looted && getAvailableCorpseItems(c, world).length > 0
+  ).length;
 
   return (
     <div className="animate-ink-reveal flex flex-col gap-5 p-4 sm:p-5 text-[#f3ede0]">
@@ -91,37 +111,45 @@ export function ChronicleTab({ lang, state, world }: ChronicleTabProps) {
           </p>
         ) : (
           <div className="flex flex-col gap-1.5">
-            {world.corpses.map((c) => (
-              <div
-                key={c.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#f3ede0]/12 bg-[#1a1815] px-3 py-2 text-xs"
-              >
-                <div className="text-[#e8e1d5]">
-                  <span className="font-display font-medium text-[#f6f1e6]">
-                    {lang === 'zh'
-                      ? `第 ${c.generation} 代 · ${c.originName.zh}`
-                      : `Gen ${c.generation} · ${c.originName.en}`}
-                  </span>
-                  <span className="mx-1.5 text-[#6f695f]">@</span>
-                  <span className="text-[#e0c389]">
-                    {MAP_NODES[c.nodeId]?.name[lang] ?? c.nodeId}
+            {world.corpses.map((c) => {
+              const availableItems = c.looted ? [] : getAvailableCorpseItems(c, world);
+              const hasRelics = !c.looted && availableItems.length > 0;
+              return (
+                <div
+                  key={c.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#f3ede0]/12 bg-[#1a1815] px-3 py-2 text-xs"
+                >
+                  <div className="text-[#e8e1d5]">
+                    <span className="font-display font-medium text-[#f6f1e6]">
+                      {lang === 'zh'
+                        ? `第 ${c.generation} 代 · ${c.originName.zh}`
+                        : `Gen ${c.generation} · ${c.originName.en}`}
+                    </span>
+                    <span className="mx-1.5 text-[#6f695f]">@</span>
+                    <span className="text-[#e0c389]">
+                      {MAP_NODES[c.nodeId]?.name[lang] ?? c.nodeId}
+                    </span>
+                  </div>
+                  <span
+                    className={`font-ledger text-[11px] ${
+                      hasRelics ? 'text-[#e8a39a]' : 'text-[#7a746a]'
+                    }`}
+                  >
+                    {c.looted
+                      ? lang === 'zh'
+                        ? '已搜刮'
+                        : 'Looted'
+                      : availableItems.length === 0
+                        ? lang === 'zh'
+                          ? '遗物已散失'
+                          : 'No relics left'
+                        : lang === 'zh'
+                          ? `留存 ${availableItems.length} 件遗物`
+                          : `${availableItems.length} relics`}
                   </span>
                 </div>
-                <span
-                  className={`font-ledger text-[11px] ${
-                    c.looted ? 'text-[#7a746a]' : 'text-[#e8a39a]'
-                  }`}
-                >
-                  {c.looted
-                    ? lang === 'zh'
-                      ? '已搜刮'
-                      : 'Looted'
-                    : lang === 'zh'
-                      ? `留存 ${c.items.length} 件遗物`
-                      : `${c.items.length} relics`}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
@@ -223,7 +251,9 @@ export function ChronicleTab({ lang, state, world }: ChronicleTabProps) {
                     <span className="mx-1.5 text-[#6f695f]">·</span>
                     <span className="text-[#c2bbb0]">{r.deepestNodeName[lang]}</span>
                   </div>
-                  <span className="font-ledger text-[11px] text-[#e0c389]">{r.ending}</span>
+                  <span className="font-ledger text-[11px] text-[#e0c389]">
+                    {formatEndingLabel(r.ending, lang)}
+                  </span>
                 </div>
               ))}
           </div>

@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { APP_VERSION_LABEL } from '../game/config.ts';
+import { getAvailableCorpseItems } from '../game/events/worldRelations.ts';
 import { canRecoverIntoWorld, type StorageSnapshot } from '../game/storage.ts';
 import type { CharacterOrigin, Language, WorldHistory } from '../game/types.ts';
 import { getUiCopy } from '../game/i18n.ts';
@@ -74,7 +75,9 @@ export function TitleCard({
   const confirmForceRebuild = rebuildTarget === snapshot;
 
   const chartedCount = Object.keys(world.chartedNodes).length;
-  const activeCorpses = world.corpses.filter((c) => !c.looted).length;
+  const activeCorpses = world.corpses.filter(
+    (c) => !c.looted && getAvailableCorpseItems(c, world).length > 0
+  ).length;
   const hasStorageIssue = snapshot.status !== 'OK' && snapshot.status !== 'EMPTY';
   const recoverable = canRecoverIntoWorld(snapshot);
   const canRebuild = snapshot.status === 'CORRUPTED' || snapshot.status === 'MIGRATION_WARNING';
