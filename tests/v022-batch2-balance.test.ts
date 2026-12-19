@@ -772,10 +772,12 @@ test('P0-隔离验证：仅解除 6 个 balance:pending，其余 27 个未批准
   assert.equal(LEGACY_GAME_EVENTS.length + ARC_MYCELIUM_EVENTS.length + ARC_RAVEN_TRADE_EVENTS.length, 32);
   assert.ok(GAME_EVENTS.length >= 32);
   assert.equal(LEGACY_GAME_EVENTS.length, 24);
-  // V0.3.2 基线 49 件 + V0.4.0 已批准新增 10 材料 + 11 药水 = 70 件
-  assert.equal(Object.keys(ITEMS_CATALOG).length, 70);
-  assert.equal(Object.keys(SPELLS_CATALOG).length, 5);
-  assert.equal(Object.keys(ENEMIES_CATALOG).length, 14);
+  // V0.3.2 基线 49 + Phase 1 (21) + Phase 2 Batch 1 (8) + Phase 2 Batch 2 (6 武器 + 6 法卷) = 90 件
+  assert.equal(Object.keys(ITEMS_CATALOG).length, 90);
+  // V0.3.2 基线 5 + Phase 2 Batch 1 (4) + Phase 2 Batch 2 (6) = 15 个
+  assert.equal(Object.keys(SPELLS_CATALOG).length, 15);
+  // V0.3.2 基线 14 + Phase 2 Batch 1 (4) + Phase 2 Batch 2 (6) = 24 种
+  assert.equal(Object.keys(ENEMIES_CATALOG).length, 24);
   assert.deepEqual(validateEventRegistry(), []);
 
   const unlockedP0ChoiceIds = new Set([

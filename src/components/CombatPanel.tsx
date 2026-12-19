@@ -1,6 +1,10 @@
 import { Sword, Sparkles, ShieldAlert, LogOut, Snowflake, Skull } from 'lucide-react';
 import {
-  combatSpellAvailability, computePhysicalDamagePreview, computeRetreatPreview, getEquippedWeapon,
+  combatSpellAvailability,
+  computePhysicalDamagePreview,
+  computeRetreatPreview,
+  getCombatSpellDisabledReason,
+  getEquippedWeapon,
 } from '../game/combat.ts';
 import { ITEMS_CATALOG } from '../game/data/items.ts';
 import { SPELLS_CATALOG } from '../game/data/spells.ts';
@@ -67,6 +71,46 @@ export function CombatPanel({
                 {lang === 'zh' ? `中毒(${combat.enemyPoisonTurns})` : `Poison(${combat.enemyPoisonTurns})`}
               </span>
             )}
+            {(combat.enemyWeakenedCountersLeft ?? 0) > 0 && (
+              <span className="rounded bg-[#7b4c2d]/15 px-1 text-[#633a1e]">
+                {lang === 'zh' ? `乏力(${combat.enemyWeakenedCountersLeft})` : `Weakened(${combat.enemyWeakenedCountersLeft})`}
+              </span>
+            )}
+            {(combat.empowerStrikesLeft ?? 0) > 0 && (
+              <span className="rounded bg-[#a85412]/15 px-1 text-[#8a420c]">
+                {lang === 'zh' ? `强力(${combat.empowerStrikesLeft})` : `Empowered(${combat.empowerStrikesLeft})`}
+              </span>
+            )}
+            {(combat.barrierRemaining ?? 0) > 0 && (
+              <span className="rounded bg-[#2d5a7b]/15 px-1 text-[#1c4b6e]">
+                {lang === 'zh' ? `屏障(${combat.barrierRemaining})` : `Barrier(${combat.barrierRemaining})`}
+              </span>
+            )}
+            {combat.enemyId === 'skeleton_swordsman' && !combat.enemyFirstPhysicalGuardUsed && (
+              <span className="rounded bg-[#4b392a]/15 px-1 text-[#35261a]">
+                {lang === 'zh' ? '残盾格挡(-3)' : 'First-Hit Guard (-3)'}
+              </span>
+            )}
+            {combat.enemyId === 'pillbug' && combat.round % 2 === 0 && (
+              <span className="rounded bg-[#4b392a]/15 px-1 text-[#35261a]">
+                {lang === 'zh' ? '偶数缩壳(普攻减半)' : 'Shell Curled (Half Phys)'}
+              </span>
+            )}
+            {(combat.boarKingNextCounterBonus ?? 0) > 0 && (
+              <span className="rounded bg-[#8f2424]/15 px-1 text-[#8f2424]">
+                {lang === 'zh' ? `狂暴蓄力(+${combat.boarKingNextCounterBonus}攻)` : `Enraged (+${combat.boarKingNextCounterBonus} ATK)`}
+              </span>
+            )}
+            {combat.shadowDodgePending && (
+              <span className="rounded bg-[#5c3a72]/15 px-1 text-[#5c3a72]">
+                {lang === 'zh' ? '影子闪避就绪' : 'Shadow Dodge Ready'}
+              </span>
+            )}
+            {(combat.monkeyStolenGold ?? 0) > 0 && (
+              <span className="rounded bg-[#a85412]/15 px-1 text-[#8a420c]">
+                {lang === 'zh' ? `藏金 ${combat.monkeyStolenGold}` : `Stashed ${combat.monkeyStolenGold}G`}
+              </span>
+            )}
           </div>
         </div>
 
@@ -106,6 +150,36 @@ export function CombatPanel({
           {lang === 'zh'
             ? `公式: (基础${preview.baseCombat} + 武器${preview.weaponAtk}) × 增益${preview.buffMultiplier.toFixed(2)} × 饱食${preview.satietyMultiplier.toFixed(2)}`
             : `Formula: (${preview.baseCombat} + ${preview.weaponAtk}) × ${preview.buffMultiplier.toFixed(2)} × ${preview.satietyMultiplier.toFixed(2)}`}
+          {preview.empowerBonus > 0 && (
+            <span className="ml-2 font-semibold text-[#a85412]">
+              + {lang === 'zh' ? `强力 ${preview.empowerBonus}` : `Empower +${preview.empowerBonus}`}
+            </span>
+          )}
+          {preview.hunterBladeHeavyBonus > 0 && (
+            <span className="ml-2 font-semibold text-[#8f2424]">
+              + {lang === 'zh' ? `猎刃重斩 ${preview.hunterBladeHeavyBonus} (耗2耐久)` : `Heavy Slash +${preview.hunterBladeHeavyBonus} (2 Dur)`}
+            </span>
+          )}
+          {preview.skeletonGuardReduction > 0 && (
+            <span className="ml-2 font-semibold text-[#4b392a]">
+              {lang === 'zh' ? `· 残盾减伤 -${preview.skeletonGuardReduction}` : `· Shield Guard -${preview.skeletonGuardReduction}`}
+            </span>
+          )}
+          {preview.bypassesSkeletonGuard && (
+            <span className="ml-2 font-semibold text-[#285935]">
+              {lang === 'zh' ? '· 骨刺破盾' : '· Pierces Guard'}
+            </span>
+          )}
+          {preview.weaponSpecialBonus > 0 && preview.weaponSpecialLabel && (
+            <span className="ml-2 font-semibold text-[#8f2424]">
+              + {preview.weaponSpecialLabel[lang]}
+            </span>
+          )}
+          {preview.pillbugShellHalved && (
+            <span className="ml-2 font-semibold text-[#4b392a]">
+              {lang === 'zh' ? '· 缩壳减半(向上取整)' : '· Shell Halved (ceil)'}
+            </span>
+          )}
           {preview.sugarcaneExtraDamage > 0 && (
             <span className="ml-2 font-semibold text-[#285935]">
               + {lang === 'zh' ? `甘蔗额外打击 ${preview.sugarcaneExtraDamage}` : `Sugarcane +${preview.sugarcaneExtraDamage}`}
@@ -157,7 +231,8 @@ export function CombatPanel({
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {state.knownSpells.map((spellId) => {
               const spell = SPELLS_CATALOG[spellId];
-              const { canCast, sanityBlocked } = combatSpellAvailability(state, spellId);
+              const { canCast } = combatSpellAvailability(state, spellId);
+              const disabledReason = getCombatSpellDisabledReason(state, spellId);
               const { cost, description } = combatSpellText(state, spell, lang);
               const disabled = isBusy || !canCast;
               return (
@@ -177,11 +252,7 @@ export function CombatPanel({
                     <span>{cost}</span>
                   </div>
                   <span className="mt-0.5 text-[11px] text-[#4b392a]">
-                    {sanityBlocked
-                      ? lang === 'zh'
-                        ? `需理智 < ${spell.maxSanityRequirement}`
-                        : `Need Sanity < ${spell.maxSanityRequirement}`
-                      : description}
+                    {disabledReason ? disabledReason[lang] : description}
                   </span>
                 </button>
               );

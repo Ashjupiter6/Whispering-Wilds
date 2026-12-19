@@ -55,7 +55,19 @@ export type WeaponId =
   | 'hunter_spear'
   | 'ember_blade'
   | 'frost_axe'
-  | 'cursed_blade';
+  | 'cursed_blade'
+  // V0.4.0 Phase 2 Batch 1 新增 4 把武器
+  | 'rotten_club'
+  | 'bone_spike'
+  | 'hunter_blade'
+  | 'thorn_whip'
+  // V0.4.0 Phase 2 Batch 2 新增 6 把武器
+  | 'grim_bone_club'
+  | 'snow_king_stone'
+  | 'ritual_dagger'
+  | 'scalpel'
+  | 'weeping_blood'
+  | 'dark_ritual_bayonet';
 
 export type SupplyItemId =
   | 'antidote'
@@ -74,6 +86,18 @@ export type SupplyItemId =
   | 'tome_whisper_mend'
   | 'tome_lucid_ward'
   | 'tome_abyssal_gaze'
+  // V0.4.0 Phase 2 Batch 1 新增 4 本法卷
+  | 'tome_weaken'
+  | 'tome_empower'
+  | 'tome_barrier'
+  | 'tome_fireblast'
+  // V0.4.0 Phase 2 Batch 2 新增 6 本法卷
+  | 'tome_reverse_technique'
+  | 'tome_dark_erosion'
+  | 'tome_shadow'
+  | 'tome_you_are_pig'
+  | 'tome_blizzard'
+  | 'tome_blade_dance'
   // V0.4.0 新增 10 种材料（含强化涂层）
   | 'pine_resin'
   | 'tough_vine'
@@ -125,7 +149,19 @@ export type SpellId =
   | 'frost_needle'
   | 'whisper_mend'
   | 'lucid_ward'
-  | 'abyssal_gaze';
+  | 'abyssal_gaze'
+  // V0.4.0 Phase 2 Batch 1 新增 4 个法术
+  | 'weaken'
+  | 'empower'
+  | 'barrier'
+  | 'fireblast'
+  // V0.4.0 Phase 2 Batch 2 新增 6 个法术
+  | 'reverse_technique'
+  | 'dark_erosion'
+  | 'shadow'
+  | 'you_are_pig'
+  | 'blizzard'
+  | 'blade_dance';
 
 export interface ItemDefinition {
   id: ItemId;
@@ -316,6 +352,10 @@ export interface EnemyDefinition {
   /** 独立于原池判定。tierShare 为新增物品在 a89a75e 混合池中所占权重。 */
   supplementalLoot?: { tierShare: number; items: ItemId[] };
   guaranteedDrop?: ItemId;
+  /** V0.4.0 Phase 2 独立材料掉落判定（不占用普通/精英装备补给槽随机数） */
+  bonusMaterialDrop?: { itemId: ItemId; chance: number };
+  /** V0.4.0 Phase 2 Batch 2 暗裔无视防御标记（穿透护林骨符/铁皮/庇护/霜髓/持械减伤，绝不穿透鬼魅/影子/屏障/乏力） */
+  ignoresDefense?: boolean;
   escapeAllowed: boolean;
 }
 
@@ -347,6 +387,34 @@ export interface CombatState {
   usedCoatedWeaponThisCombat?: boolean;
   /** V0.4.0 本场战斗实际用于普攻的涂层武器实例 ID 列表（去重） */
   coatedWeaponInstanceIdsThisCombat?: string[];
+  /** V0.4.0 Phase 2 本场敌人已实际执行反击次数（冻结跳过不计入） */
+  enemyCounterCount?: number;
+  /** V0.4.0 Phase 2 本场一次性敌方特技是否已触发（鸟群首击夺食 / 血犬二次流血） */
+  enemySpecialTriggered?: boolean;
+  /** V0.4.0 Phase 2 骷髅剑士首个普攻减伤格挡是否已消耗 */
+  enemyFirstPhysicalGuardUsed?: boolean;
+  /** V0.4.0 Phase 2 乏力法术剩余削弱敌人反击次数（离场清除、同名刷新不叠加） */
+  enemyWeakenedCountersLeft?: number;
+  /** V0.4.0 Phase 2 强力法术剩余普攻加伤次数（离场清除、同名刷新不叠加） */
+  empowerStrikesLeft?: number;
+  /** V0.4.0 Phase 2 屏障法术剩余累计吸收量（离场清除、同名刷新不叠加） */
+  barrierRemaining?: number;
+  /** V0.4.0 Phase 2 本回合敌人是否受到火伤（用于后续树人阻疗钩子，回合推进重置） */
+  enemyBurnedThisRound?: boolean;
+  /** V0.4.0 Phase 2 按武器实例追踪本场普攻计数（换装与读档不重置） */
+  weaponHitCountsByInstanceId?: Record<string, number>;
+  /** V0.4.0 Phase 2 Batch 2 猴子首次反击藏起的金币数（胜利归还、撤退损失） */
+  monkeyStolenGold?: number;
+  /** V0.4.0 Phase 2 Batch 2 野猪王是否已触发首次半血狂怒 */
+  boarKingEnrageTriggered?: boolean;
+  /** V0.4.0 Phase 2 Batch 2 野猪王下次反击额外攻击加成（触发后清零） */
+  boarKingNextCounterBonus?: number;
+  /** V0.4.0 Phase 2 Batch 2 「影子」法术待触发的下一次反击完全闪避标记 */
+  shadowDodgePending?: boolean;
+  /** V0.4.0 Phase 2 Batch 2 「你是猪」使普通敌人本轮无法反击标记（回合推进重置） */
+  enemySkipCounterThisRound?: boolean;
+  /** V0.4.0 Phase 2 Batch 2 本场战斗已消耗的「每战限一次」法术 ID 列表 */
+  usedOncePerCombatSpellIds?: SpellId[];
   /** 标记本场战斗由玩家主动袭杀/劫掠 NPC 发起（用于区分主动袭杀与自卫反击） */
   initiatedByPlayerAssault?: boolean;
   logs: LocalizedText[];
@@ -420,7 +488,8 @@ export type EventArcId =
   | 'shadowless_traveler'
   | 'second_camp'
   | 'buried_bell'
-  | 'hungry_god';
+  | 'hungry_god'
+  | 'phase2_proto';
 
 export type V3EventCategory =
   | 'exploration'

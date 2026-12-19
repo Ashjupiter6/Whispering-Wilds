@@ -13,12 +13,51 @@ export function combatSpellText(state: GameState, spell: SpellDefinition, lang: 
   if (!free && delta === spell.sanityDeltaOnCast) return { cost, delta, description: spell.description[lang] };
 
   const effects: string[] = [];
-  if (spell.baseDamage) effects.push(zh ? `伤害 ${spell.baseDamage}` : `${spell.baseDamage} damage`);
+  if (spell.multiHitSpellDamage) {
+    const { hits, perHit } = spell.multiHitSpellDamage;
+    effects.push(zh ? `${hits}×${perHit} 法术伤害` : `${hits}×${perHit} spell damage`);
+  } else if (spell.baseDamage) {
+    const bonus =
+      spell.lowSanityBonusDamage && state.sanity < spell.lowSanityBonusDamage.threshold
+        ? spell.lowSanityBonusDamage.bonus
+        : 0;
+    const total = spell.baseDamage + bonus;
+    effects.push(
+      zh
+        ? `${spell.isFireDamage ? '火焰伤害' : '伤害'} ${total}`
+        : `${total} ${spell.isFireDamage ? 'fire ' : ''}damage`
+    );
+  }
+  if (spell.weakenEnemyCounters) {
+    const { count, atkReduction } = spell.weakenEnemyCounters;
+    effects.push(
+      zh ? `下 ${count} 次反击 -${atkReduction}` : `Next ${count} counters -${atkReduction}`
+    );
+  }
+  if (spell.empowerStrikes) {
+    const { count, bonusDamage } = spell.empowerStrikes;
+    effects.push(
+      zh ? `下 ${count} 次普攻 +${bonusDamage}` : `Next ${count} strikes +${bonusDamage}`
+    );
+  }
+  if (spell.barrierAbsorb) {
+    effects.push(zh ? `抵挡 ${spell.barrierAbsorb} 反击伤` : `Absorb ${spell.barrierAbsorb} counter DMG`);
+  }
+  if (spell.dodgeNextCounter) {
+    effects.push(zh ? '躲开下次反击' : 'Dodge next counter');
+  }
+  if (spell.skipNormalEnemyCounterThisRound) {
+    effects.push(zh ? '普通敌人本轮禁反击' : 'Normal foe skips counter');
+  }
   if (spell.freezeTurns) {
     const turns = spell.freezeTurns;
     effects.push(zh ? `冻结 ${turns} 回合` : `Freeze for ${turns} ${turns === 1 ? 'round' : 'rounds'}`);
   }
+  if (spell.freezeNonBossTurns) {
+    effects.push(zh ? `冻结非首领 ${spell.freezeNonBossTurns} 回合` : `Freeze non-boss ${spell.freezeNonBossTurns}r`);
+  }
   if (spell.healHp) effects.push(zh ? `生命 +${spell.healHp}` : `HP +${spell.healHp}`);
+  if (spell.curesBleeding) effects.push(zh ? '解除流血' : 'Cure Bleeding');
   if (spell.healStamina) effects.push(zh ? `体力 +${spell.healStamina}` : `Stamina +${spell.healStamina}`);
   effects.push(`${zh ? '理智' : 'Sanity'} ${delta > 0 ? '+' : ''}${delta}`);
   return {

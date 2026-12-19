@@ -152,18 +152,12 @@ test('V0.2.2-B1 生产注册表精确保留原有24个事件、静态校验通�
   const errors = validateEventRegistry();
   assert.deepEqual(errors, []);
 
-  // 确认 5 个已定稿未接入 + 5 个未核实法术均未进入正式法术目录
+  // 确认剩余 4 个未实装法术均未进入正式法术目录（Phase 2 Batch 1-2 已接入 6 个法术，但 Batch 2 事件对应隔离项全量保留）
   for (const unintegrated of [
-    'blizzard',
     'wilds_blessing',
     'abundance',
     'alchemy',
-    'blade_dance',
-    'fireblast',
-    'you_are_pig',
     'charm',
-    'reverse_technique',
-    'shadow',
   ]) {
     assert.equal(Object.hasOwn(SPELLS_CATALOG, unintegrated), false);
   }

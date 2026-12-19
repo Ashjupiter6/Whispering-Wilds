@@ -121,6 +121,31 @@ export const COMBAT_CONFIG = {
   /** 随机池触发率，独立于 guaranteedDrop。首领与唯一 NPC 的非空池必触发。 */
   normalEnemyLootDropChance: 0.70,
   eliteEnemyLootDropChance: 0.85,
+  /** V0.4.0 Phase 2 Batch 1 敌人/武器/法术提案数值常量 */
+  birdFlockFirstCounterSatietyLoss: 3,
+  skeletonFirstHitDamageReduction: 3,
+  thornBushMeleeThornsDamage: 1,
+  hunterBladeHeavyInterval: 3,
+  hunterBladeHeavyBonusDamage: 5,
+  hunterBladeHeavyExtraDurability: 1,
+  weakenCounterReduction: 3,
+  weakenCounterCount: 2,
+  empowerBonusDamage: 5,
+  empowerStrikeCount: 3,
+  barrierTotalAbsorb: 12,
+  /** V0.4.0 Phase 2 Batch 2 敌人/武器/法术提案数值常量 */
+  monkeyFirstCounterStealGold: 3,
+  darkkinImpCounterSanityLoss: 2,
+  darkkinBladeFiendEvery3rdSanityLoss: 4,
+  boarKingEnrageCounterAtkBonus: 3,
+  snowKingEvery3rdStaminaLoss: 6,
+  grimBoneClubFirstHitBonus: 3,
+  grimBoneClubFirstHitSanityLoss: 2,
+  ritualDaggerFirstHitManaGain: 4,
+  ritualDaggerFirstHitHpCost: 2,
+  scalpelFullHpBonus: 3,
+  weepingBloodLowHpBonus: 3,
+  darkRitualBayonetLowSanityBonus: 3,
 } as const;
 
 /**
@@ -389,6 +414,8 @@ export const NODE_INVESTIGATION_MATERIAL_POOLS = {
 } as const;
 
 export const EARLY_INVESTIGATION_NODE_IDS = new Set(['camp_edge', 'pine_trail', 'mist_hollow', 'bone_cairn']);
+/** Phase 2 Batch 1：林缘首次调查候选（可拾得朽木棍） */
+export const FOREST_EDGE_INVESTIGATION_NODE_IDS = new Set(['camp_edge', 'pine_trail']);
 export const MID_INVESTIGATION_NODE_IDS = new Set(['hunter_cabin', 'fungal_bog', 'old_altar']);
 
 export const TRADE_CONFIG = {

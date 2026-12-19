@@ -5,6 +5,7 @@ import {
   COMPANION_CONFIG,
   CORPSE_CONFIG,
   EARLY_INVESTIGATION_NODE_IDS,
+  FOREST_EDGE_INVESTIGATION_NODE_IDS,
   MID_INVESTIGATION_NODE_IDS,
   NODE_INVESTIGATION_MATERIAL_POOLS,
   POTION_RULES,
@@ -2762,6 +2763,9 @@ export function investigateCurrentNode(
   }
 
   let next = applyStaminaSpend(state, RESOURCE_CONFIG.investigateStaminaCost);
+  const isFirstForestEdgeInvestigation =
+    FOREST_EDGE_INVESTIGATION_NODE_IDS.has(state.currentNodeId) &&
+    !state.investigatedNodeIds.some((id) => FOREST_EDGE_INVESTIGATION_NODE_IDS.has(id));
   const nextTurn = next.turn + 1;
   next = {
     ...next,
@@ -2779,7 +2783,9 @@ export function investigateCurrentNode(
   let gainMsgEn = '';
   let nextWorld = world;
   if (next.sanity >= RESOURCE_CONFIG.highSanityThreshold) {
-    const findPool: ItemId[] = ['red_berry', 'whetstone', 'field_bandage', 'blue_berry'];
+    const findPool: ItemId[] = isFirstForestEdgeInvestigation
+      ? ['red_berry', 'whetstone', 'field_bandage', 'blue_berry', 'rotten_club']
+      : ['red_berry', 'whetstone', 'field_bandage', 'blue_berry'];
     const found = findPool[Math.floor(normalizeUnitRoll(rng) * findPool.length)];
     const foundMat = matPool[Math.floor(normalizeUnitRoll(rng) * matPool.length)];
     next = grantItemToState(next, found, 1, rng).state;
@@ -3767,18 +3773,21 @@ export function attemptCombatRetreat(
 
   let next = applyStaminaSpend(state, COMBAT_CONFIG.retreatStaminaCost);
   const enemyName = state.combat.enemyName;
+  const lostMonkeyGold = Math.max(0, state.combat.monkeyStolenGold ?? 0);
   next = settleCombatExitModifiers(next);
   next = { ...next, combat: null, turn: next.turn + 1 };
   const ticked = applyActionTick(next, rng);
   next = ticked.state;
   if (next.hp <= 0) return finalizeDeathCheck(next, world, actionDeath, rng);
 
+  const lostGoldZh = lostMonkeyGold > 0 ? `（未能追回被猴子藏起的 ${lostMonkeyGold} 金币）` : '';
+  const lostGoldEn = lostMonkeyGold > 0 ? ` (lost ${lostMonkeyGold} Gold stashed by the monkey)` : '';
   next = {
     ...enterNextEvent(next, world, rng),
     lastOutcome: {
       narrative: {
-        zh: `你甩开【${enemyName.zh}】撤出战场，喘息着退回安全距离。`,
-        en: `You disengage from [${enemyName.en}] and catch your breath.`,
+        zh: `你甩开【${enemyName.zh}】撤出战场，喘息着退回安全距离${lostGoldZh}。`,
+        en: `You disengage from [${enemyName.en}] and catch your breath${lostGoldEn}.`,
       },
       badges: [{ kind: 'stamina', label: { zh: `撤退 ${change} 体力`, en: `Retreat ${change}` }, tone: 'neutral' }],
       worldRemembered: false,
