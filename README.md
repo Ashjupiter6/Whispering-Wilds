@@ -2,7 +2,7 @@
 
 一款黑暗奇幻文字冒险与荒野生存 Roguelite。你从余烬营地出发，在雪林、菌毯湿地和断崖之间寻找通往守望塔的路。旅人只有一次生命。下一位旅人会带着自己的身份与声誉，走进前人测绘过、也可能改变过的荒野。
 
-**工作区版本 V0.3.1**，取自 [`APP_VERSION`](src/game/config.ts)。当前分支为 `main`，已整合 V0.3.0 事件扩展、存档与玩法加固以及 V0.3.1 核心玩法完善。最新交接范围、测试结果与待处理事项见[项目状态与审计](docs/PROJECT_STATUS.md)。
+**当前版本 V0.3.2**，取自 [`APP_VERSION`](src/game/config.ts)。本地 `main` 已通过 26 个文件的 307 项测试、类型检查和生产构建。详见[变更记录](CHANGELOG.md)与[工程状态](docs/PROJECT_STATUS.md)。
 
 ## 怎样开始一局
 
@@ -13,6 +13,13 @@
 5. 抵达荒野核心后，可以点燃救援烽火，或在满足条件时与荒野缔约。胜利和死亡都会结束本代冒险。
 
 普通死亡会留下未知遗体，可能保留部分随身物品。**被荒野吞噬时不生成遗体或遗物**。死亡不可复活。已测绘地点、唯一 NPC 的死亡、尚可搜刮的遗物和有记录的世界变化能延续到后代，个人声誉和背包重新初始化。
+
+## V0.3.2 游玩提示
+
+- 拥有「融入暗影」且没有同行者时，每场战斗首次成功施法免法力。若已经付费施法，再解散同伴或获得花语也不会刷新机会。普通攻击和失败施法保留机会。
+- 出售前可在交易面板查看单件实收价。武器和火把按耐久折价，甘蔗按剩余充能折价。损坏武器保留两成残值，最低 1 金币，修复后才能重新装备。
+- 普通敌人有 70% 的概率触发随机掉落，精英为 85%。首领和唯一 NPC 的非空随机池必定触发。必掉物独立发放，可与随机战利品同时获得。
+- 主动袭杀马罗或荒原行商会留下跨代通缉，商队售价翻倍。马罗在世时可付 28 金币销账。若他已永久死亡，可找荒原行商付固定 42 金币代办，即使行商拒绝交易也能办理。
 
 ## 本地运行
 
@@ -40,6 +47,8 @@ npm run dev
 | 全量测试 | `npm test` | 等价于 `node --experimental-strip-types --test "tests/*.test.ts"`，包含早期验收脚本与静态渲染测试 |
 | 存档专项 | `node --experimental-strip-types --test tests/v011-persistence-audit.test.ts tests/v031-storage.test.ts` | 并发、故障注入、身份校验、旧档与恢复 |
 | 玩法专项 | `node --experimental-strip-types --test tests/v031-gameplay.test.ts tests/v031-core-loop.test.ts` | 脱困、交易周期、毒孢、锻造、A1/B1/C1 闭环 |
+| 经济与掉落 | `node --test "tests/v032-batch4-*.test.ts"` | 单件报价、交易存活校验、14 种敌人分级与概率边界 |
+| 商队通缉 | `node --test tests/v031-core-loop.test.ts tests/v032-batch3-cross-run-events.test.ts tests/v032-caravan-clearance.test.ts` | 主动袭杀、跨代溢价、两种销账入口与读档 |
 | 事件专项 | `node --experimental-strip-types --test tests/v030-events-expansion.test.ts` | 注册、条件、剧情链、延迟触发、固定种子抽样 |
 | 前端构建 | `npm run build` | Vite 输出到 `dist/`，插件另行复制 `src/assets/` |
 | 静态预览 | `npm run preview` | 仅预览构建产物，不启动 Express 的 `/api/*` |
@@ -73,7 +82,7 @@ npm start
 
 ## 维护入口
 
-- [项目状态与只读审计](docs/PROJECT_STATUS.md)记录当前内容数量、验证边界、技术债和分批提交方案。
+- [工程状态](docs/PROJECT_STATUS.md)记录本地集成基线、内容数量、验收证据和待验证项。
 - [架构与数据流](docs/ARCHITECTURE.md)说明一次行动如何从 UI 进入引擎并写入双信封。
 - [变更记录](CHANGELOG.md)区分 Git 提交与工作区版本。[路线图](ROADMAP.md)区分既定约束、待定需求和建议。
 - AI 代理动手前先读 [AGENTS.md](AGENTS.md)，核对正在协同编辑的文件。

@@ -3,7 +3,7 @@
  * 所有尚未固定死的数值与规则系数均集中在此配置，禁止在事件或组件中硬编码。
  */
 
-export const APP_VERSION = 'V0.3.1';
+export const APP_VERSION = 'V0.3.2';
 export const APP_VERSION_LABEL = {
   zh: `${APP_VERSION} 荒野手札`,
   en: `${APP_VERSION} Edition`,
