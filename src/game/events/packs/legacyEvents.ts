@@ -208,6 +208,140 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
     priority: 100,
     choices: [
       {
+        id: 'confront_wilds_heart',
+        label: { zh: '踏入塔底裂隙，直面【荒野之心】（双形态终局 BOSS 战）', en: 'Descend into the rift and confront [Heart of the Wilds] (2-Phase Boss)' },
+        hint: { zh: '消耗 8 体力 · 击败双形态终局 BOSS 后解锁四条声誉归宿结局并铭刻世界记忆', en: '-8 Stamina · Defeat the 2-phase final boss to unlock the 4 reputation-routed endings' },
+        staminaCost: 8,
+        condition: {
+          excludedRunFlagsAny: ['defeated_wilds_heart_boss'],
+        },
+        resolve: () => ({
+          narrative: {
+            zh: '你推开守望塔基座下冰封千年的铁门，低沉心跳骤然化作震耳欲聋的脉动——盘踞在荒野核心的古根之躯苏醒了！',
+            en: 'You force open the frozen gate beneath the watchtower. The ancient heartbeat roars to life as the Heart of the Wilds awakens!',
+          },
+          startCombatEnemyId: 'boss_wilds_heart_form1',
+        }),
+      },
+      {
+        id: 'ending_dawn_warden',
+        label: { zh: '【秩序/旅人归宿】重燃北境守望圣火，重塑荒野防线', en: '[Order / Wanderers Ending] Rekindle the Northern Watch & Restore the Frontier' },
+        hint: { zh: '需已击败荒野之心，且旅人/霜裔声誉 >= 6 或艾琳/凯尔同行 · 触发「破晓守望者」结局', en: 'Requires Heart defeated + Wanderers/Frostborn Rep >= 6 or Erin/Kael companion · Dawn Warden Ending' },
+        staminaCost: 6,
+        declaredEndingMemoryFlags: ['ending_dawn_warden_claimed'],
+        condition: {
+          requiredRunFlagsAll: ['defeated_wilds_heart_boss'],
+        },
+        resolve: (state) => {
+          const eligible =
+            (state.factionReputations.wanderers ?? 0) >= 6 ||
+            (state.factionReputations.frost_kin ?? 0) >= 6 ||
+            state.companion?.npcId === 'erin' ||
+            state.companion?.npcId === 'kael';
+          if (!eligible) {
+            return {
+              narrative: {
+                zh: '塔顶火盆仍在余烬中低鸣，但你在旅人与霜裔阵营中尚无足够威望号召重筑防线。（需旅人/霜裔声誉 >= 6，或艾琳/凯尔同行；你也可选择其他已达成的终局归宿）',
+                en: 'The watchtower brazier smolders, yet you lack the standing among Wanderers or Frostborn to rally a new frontier line. (Requires Wanderers/Frostborn Rep >= 6 or Erin/Kael)',
+              },
+            };
+          }
+          return {
+            narrative: {
+              zh: '荒野核心的狂乱低语随古核崩裂而平息。你高举守望火把重燃北境灯塔，旅人与斥候的号角在雪原尽头彼此呼应——寒夜终于迎来了破晓。',
+              en: 'With the rogue Heart silenced, you rekindle the northern beacon. Horns of Wanderers and scouts answer across the snow—dawn returns to the frontier.',
+            },
+            addMemory: { flag: 'ending_dawn_warden_claimed', label: { zh: '击败荒野之心并成为破晓守望者', en: 'Slayer of the Heart · Dawn Warden' } },
+            triggerEnding: 'VICTORY_DAWN_WARDEN',
+          };
+        },
+      },
+      {
+        id: 'ending_verdant_cycle',
+        label: { zh: '【自然/菌林归宿】以生机重塑心脉，开启苍翠新轮回', en: '[Nature / Mycelium Ending] Replant the Core & Begin the Verdant Cycle' },
+        hint: { zh: '需已击败荒野之心，且荒野灵族/菌人声誉 >= 6 或持有树心/生命之刃 · 触发「苍翠轮回」结局', en: 'Requires Heart defeated + Wild Spirits/Mycelium Rep >= 6 or Tree Heart/Life Blade · Verdant Cycle Ending' },
+        staminaCost: 6,
+        declaredEndingMemoryFlags: ['ending_verdant_cycle_claimed'],
+        condition: {
+          requiredRunFlagsAll: ['defeated_wilds_heart_boss'],
+        },
+        resolve: (state) => {
+          const hasNatureRelic =
+            state.inventory.some((i) => i.quantity > 0 && (i.itemId === 'life_blade' || i.itemId === 'tree_heart'));
+          const eligible =
+            (state.factionReputations.wild_spirits ?? 0) >= 6 ||
+            (state.factionReputations.mycelium ?? 0) >= 6 ||
+            hasNatureRelic;
+          if (!eligible) {
+            return {
+              narrative: {
+                zh: '裂开的地脉渴望纯粹的生机种子，但你尚未赢得灵族与菌林的认可，也未携带着树心或生命之刃。（需灵族/菌人声誉 >= 6 或持有树心/生命之刃）',
+                en: 'The fractured leyline awaits a seed of living renewal, yet you lack Wild Spirits/Mycelium standing or a Tree Heart / Life Blade.',
+              },
+            };
+          }
+          return {
+            narrative: {
+              zh: '你将温和的生机注入沉寂的地脉，冻土之下涌出柔光菌丝与翠绿嫩芽。低语不再充满恶意，荒野在新的苍翠轮回中重获宁静。',
+              en: 'You pour gentle vitality into the quieted leyline. Soft glowing mycelium and green shoots break the frost—the wilds awaken into a peaceful verdant cycle.',
+            },
+            addMemory: { flag: 'ending_verdant_cycle_claimed', label: { zh: '以生机重塑荒野心脉，开启苍翠轮回', en: 'Restored the Wilds · Verdant Cycle' } },
+            triggerEnding: 'VICTORY_VERDANT_CYCLE',
+          };
+        },
+      },
+      {
+        id: 'ending_abyssal_sovereign',
+        label: { zh: '【暗裔/深渊归宿】加冕残核王座，统御永夜低语', en: '[Darkkin / Abyssal Ending] Claim the Shattered Core & Rule the Night' },
+        hint: { zh: '需已击败荒野之心，且暗裔声誉 >= 6 或暗裔花语/高呼唤 >= 75/尼克斯同行 · 触发「深渊主宰」结局', en: 'Requires Heart defeated + Darkkin Rep >= 6, Shadow Meld, Wilds Call >= 75, or Nyx · Abyssal Sovereign Ending' },
+        staminaCost: 6,
+        declaredEndingMemoryFlags: ['ending_abyssal_sovereign_claimed'],
+        condition: {
+          requiredRunFlagsAll: ['defeated_wilds_heart_boss'],
+        },
+        resolve: (state) => {
+          const eligible =
+            (state.factionReputations.darkkin_court ?? 0) >= 6 ||
+            state.flowerLanguage.permanent.includes('shadow_meld') ||
+            state.wildsCall >= 75 ||
+            state.companion?.npcId === 'nyx';
+          if (!eligible) {
+            return {
+              narrative: {
+                zh: '残核中翻涌的暗影拒绝了你的号令——你与暗裔或深层低语的共鸣仍不够深。（需暗裔声誉 >= 6、暗裔花语、荒野呼唤 >= 75 或尼克斯同行）',
+                en: 'The churning shadows reject your command—your bond with the Darkkin or deep whispers is not strong enough yet.',
+              },
+            };
+          }
+          return {
+            narrative: {
+              zh: '你踏上碎裂的黑曜王座，将失控的低语尽数收束于掌心。群鸦与暗裔在风雪中俯首，荒野从此有了新的永夜主宰。',
+              en: 'You ascend the fractured obsidian throne and bind the wild whispers to your will. Ravens and Darkkin kneel as a new sovereign claims the endless night.',
+            },
+            addMemory: { flag: 'ending_abyssal_sovereign_claimed', label: { zh: '击溃旧核并加冕为深渊主宰', en: 'Crowned Abyssal Sovereign of the Wilds' } },
+            triggerEnding: 'VICTORY_ABYSSAL_SOVEREIGN',
+          };
+        },
+      },
+      {
+        id: 'ending_ashen_loner',
+        label: { zh: '【独行者归宿】彻底击碎荒野残核，独自踏雪离去', en: '[Lone Survivor Ending] Shatter the Core Forever & Walk Away Alone' },
+        hint: { zh: '需已击败荒野之心 · 无需任何阵营声誉，触发「灰烬独行者」结局', en: 'Requires Heart defeated · No faction requirement · Ashen Loner Ending' },
+        staminaCost: 4,
+        declaredEndingMemoryFlags: ['ending_ashen_loner_claimed'],
+        condition: {
+          requiredRunFlagsAll: ['defeated_wilds_heart_boss'],
+        },
+        resolve: () => ({
+          narrative: {
+            zh: '你没有向任何阵营屈膝，也没有留恋王座或神迹——你亲手将搏动的残核砸成灰烬，迎着渐歇的风雪独自走出了低语荒野。',
+            en: 'Bowing to no faction and claiming no throne, you shatter the last beating shard into ash and walk out of the Whispering Wilds alone.',
+          },
+          addMemory: { flag: 'ending_ashen_loner_claimed', label: { zh: '粉碎荒野残核并独自走出风雪', en: 'Shattered the Core · Ashen Loner' } },
+          triggerEnding: 'VICTORY_ASHEN_LONER',
+        }),
+      },
+      {
         id: 'ignite_rescue_beacon',
         label: { zh: '点燃守望塔救援烽火（撤离生还）', en: 'Ignite the Watchtower Rescue Beacon (Evacuate)' },
         hint: { zh: '消耗 10 体力 · 触发撤离结局', en: '-10 Stamina · Victory Evacuation' },

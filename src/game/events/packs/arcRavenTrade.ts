@@ -79,17 +79,47 @@ export const ARC_RAVEN_TRADE_EVENTS: GameEvent[] = [
     choices: [
       {
         id: 'e05_buy_rare_goods',
-        label: { zh: '用硬通货换取羽翼下的稀有货 [待接入]', en: 'Trade Coin for Pawnshop Goods [Pending]' },
+        label: { zh: '支付 24 金币换取渡鸦羽翼下的稀有失物', en: 'Pay 24 Gold for a Rare Pawnshop Relic' },
         hint: {
-          zh: '需霜核/巨鹿角/暗影碎片及价格表定稿（梦魇物质禁入普通低价池）',
-          en: 'Awaiting unregistered items & pricing (Nightmare Matter excluded from cheap pool)',
+          zh: '花费 24 金币；随机换得暗影碎片 / 霜核 / 强化石 / 生命精华之一（不含梦魇物质）',
+          en: 'Costs 24 Gold; receive Shadow Shard, Frost Core, Enhance Stone, or Life Essence (no Nightmare Matter)',
         },
-        pendingFeatureTag: 'item:unregistered',
+        goldCost: 24,
+        condition: { forbidRavenGrudge: true },
+        resolve: (_state: GameState, _world?: WorldHistory, rng: () => number = Math.random) => {
+          const pool = ['shadow_shard', 'frost_core', 'enhance_stone', 'life_essence'] as const;
+          return {
+            narrative: {
+              zh: '渡鸦啄起 24 枚硬通货仔细验过成色，振翅抖落一件不知从哪位前代旅人手中收来的罕见材料。',
+              en: 'The raven inspects all 24 Gold coins, then shakes a rare salvaged material out from beneath its black wing.',
+            },
+            addItems: [pickFromPool(pool, rng)],
+          };
+        },
       },
       {
         id: 'e05_pawn_memory',
-        label: { zh: '典当一段记忆换取灵魂 [待接入]', en: 'Pawn a Memory for Soul [Pending]' },
-        pendingFeatureTag: 'item:unregistered',
+        label: { zh: '向渡鸦典当一段记忆，换取「灵魂碎片」', en: 'Pawn a Memory to the Raven for a Soul Fragment' },
+        hint: {
+          zh: '理智 -12、荒野呼唤 +4；获得灵魂碎片×1，并在跨周目账本中记下可赎回的典当记忆',
+          en: 'Sanity -12, Wilds Call +4; gain Soul Fragment×1 and record a redeemable Pawned Memory across runs',
+        },
+        declaredMemoryFlags: ['b2_e05_memory_pawned'],
+        condition: { forbidRavenGrudge: true },
+        effect: {
+          narrative: {
+            zh: '渡鸦轻啄你的额角，抽走一缕关于故乡炉火的残缺记忆，吐出一枚冰冷微光的「灵魂碎片」落在你掌心。',
+            en: 'The raven taps your brow, plucking away a fragment of hearthfire memory and dropping a cold Soul Fragment into your palm.',
+          },
+          sanityDelta: -12,
+          wildsCallDelta: 4,
+          addItems: ['soul_fragment'],
+          ravenAction: 'pawn_memory',
+          addMemory: {
+            flag: 'b2_e05_memory_pawned',
+            label: { zh: '向渡鸦典当记忆换取灵魂碎片', en: 'Pawned a Memory to the Raven for a Soul Fragment' },
+          },
+        },
       },
       {
         id: 'e05_redeem_memory',
@@ -134,9 +164,25 @@ export const ARC_RAVEN_TRADE_EVENTS: GameEvent[] = [
       },
       {
         id: 'e05_probe_with_charm',
-        label: { zh: '【隐藏·掌握魅力】施法套问荒野视线 [未核实]', en: '[Hidden · Charm] Probe the Wilds [Pending]' },
-        pendingFeatureTag: 'spell:charm',
-        condition: { hiddenIfUnmet: true },
+        label: { zh: '【掌握魅力】施法诱使渡鸦吐露深处秘闻', en: '[Charm] Coax Deep Secrets from the Raven' },
+        hint: { zh: '消耗 10 法力；揭示当前势力倾向并顺手讨得 1 枚暗影碎片', en: '-10 Mana; reveals watching factions and coaxes 1 Shadow Shard from the pile' },
+        manaCost: 10,
+        declaredMemoryFlags: ['b2_e05_raven_intel'],
+        condition: { requiredSpellsAny: ['charm'], forbidRavenGrudge: true, hiddenIfUnmet: true },
+        resolve: (state: GameState) => {
+          const tier = getWildsCallTier(state.wildsCall);
+          return {
+            narrative: {
+              zh: `魅力微光漾开，大渡鸦竟难得地收起尖酸腔调，不仅在「${WILDS_CALL_TIERS[tier].labelZh}」呼唤下为你点明荒野核心的脉动，还顺爪推来一枚暗影碎片作见面礼。`,
+              en: `Under Charm's glow, the giant raven drops its mockery, shares secrets of the ${WILDS_CALL_TIERS[tier].labelEn} wilds, and nudges a Shadow Shard toward you.`,
+            },
+            addItems: ['shadow_shard'],
+            addMemory: {
+              flag: 'b2_e05_raven_intel',
+              label: { zh: '以魅力套出渡鸦深层情报', en: 'Charmed Deep Secrets from the Raven' },
+            },
+          };
+        },
       },
       {
         id: 'e05_probe_high_wilds_call',
@@ -222,9 +268,27 @@ export const ARC_RAVEN_TRADE_EVENTS: GameEvent[] = [
       },
       {
         id: 'e05_rob_pile',
-        label: { zh: '趁其不备抢夺失物堆 [待接入]', en: 'Ambush and Loot the Pile [Pending]' },
-        hint: { zh: '需敌怪渡鸦/鸟群与暗影碎片实装', en: 'Awaiting Raven/Flock enemies & Shadow Shards' },
-        pendingFeatureTag: 'enemy:unregistered',
+        label: { zh: '趁其不备强抢渡鸦的失物堆', en: 'Ambush the Raven and Raid the Pile' },
+        hint: { zh: '消耗 6 体力；立刻触发跨周目【渡鸦怨恨】并与【渡鸦】开战，胜后获 18 金币、暗影碎片与灵魂碎片', en: 'Costs 6 Stamina; immediately triggers [Raven Grudge] and fights Raven Boss for 18 Gold, Shadow Shard & Soul Fragment' },
+        staminaCost: 6,
+        declaredMemoryFlags: ['b2_e05_raven_robbed'],
+        effect: {
+          narrative: {
+            zh: '你猛地扑向石柱旁的失物堆！大渡鸦厉鸣震林、漆黑双翼骤然暴涨——它记住你的脸了，先活下来再谈战利品！',
+            en: 'You lunge for the hoard! The giant raven shrieks and flares into a towering darkkin foe—its grudge is sealed!',
+          },
+          ravenAction: 'trigger_grudge',
+          startCombatEnemyId: 'boss_raven',
+          combatVictoryRewards: {
+            goldDelta: 18,
+            addItems: ['shadow_shard', 'soul_fragment'],
+            ravenAction: 'trigger_grudge',
+            addMemory: {
+              flag: 'b2_e05_raven_robbed',
+              label: { zh: '强袭渡鸦并洗劫失物堆', en: "Raided the Raven's Lost Pawnshop" },
+            },
+          },
+        },
       },
       {
         id: 'e05_leave',
@@ -375,28 +439,75 @@ export const ARC_RAVEN_TRADE_EVENTS: GameEvent[] = [
       },
       {
         id: 'e06_buy_cage_pillbug',
-        label: { zh: '【隐藏·危险档】买下铁笼放出西瓜虫 [待接入]', en: '[Hidden · Danger Tier] Buy Cage & Free Pillbug [Pending]' },
-        pendingFeatureTag: 'item:unregistered',
+        label: { zh: '【危险档】花 14 金币买下铁笼放出西瓜虫', en: '[Danger Tier] Buy Cage (14 Gold) & Free Pillbug' },
+        hint: { zh: '花费 14 金币；林野古灵声誉 +3，获得野猪皮×1 与松脂×1', en: 'Costs 14 Gold; Wild Spirits Rep +3, gain Boar Hide & Pine Resin' },
+        goldCost: 14,
+        declaredMemoryFlags: ['b2_e06_pillbug_freed'],
         condition: {
           minWildsCall: WILDS_CALL_TIERS.danger.min,
           maxWildsCall: WILDS_CALL_TIERS.danger.max,
           hiddenIfUnmet: true,
         },
+        effect: {
+          narrative: {
+            zh: '你付清 14 金币打开铁笼。巨型西瓜虫舒展灰甲滚入林雾，笼底还残留着商队垫笼的野猪皮与块状松脂。',
+            en: 'You pay 14 Gold and unlatch the iron cage. The Giant Pillbug rolls back into the forest, leaving Boar Hide and Pine Resin behind.',
+          },
+          factionReputationDelta: { faction: 'wild_spirits', delta: REPUTATION_DELTA_TIERS.small },
+          addItems: ['boar_hide', 'pine_resin'],
+          addMemory: {
+            flag: 'b2_e06_pillbug_freed',
+            label: { zh: '买笼放生了巨型西瓜虫', en: 'Bought and Freed the Caged Pillbug' },
+          },
+        },
       },
       {
         id: 'e06_buy_cage_imp',
-        label: { zh: '【隐藏·异化以上】买下铁笼放出暗裔小鬼 [待接入]', en: '[Hidden · Warped+] Buy Cage & Free Darkkin Imp [Pending]' },
-        pendingFeatureTag: 'item:unregistered',
+        label: { zh: '【异化以上】花 18 金币买下铁笼放出暗裔小鬼', en: '[Warped+] Buy Cage (18 Gold) & Free Darkkin Imp' },
+        hint: { zh: '花费 18 金币；暗无天日声誉 +3、呼唤 +4，获得暗影碎片×1', en: 'Costs 18 Gold; Darkkin Court Rep +3, Wilds Call +4, gain Shadow Shard×1' },
+        goldCost: 18,
+        declaredMemoryFlags: ['b2_e06_imp_freed'],
         condition: {
           minWildsCall: WILDS_CALL_TIERS.warped.min,
           hiddenIfUnmet: true,
         },
+        effect: {
+          narrative: {
+            zh: '锁扣弹开的一瞬黑雾翻涌，暗裔小鬼发出尖利怪笑钻入雪幕，反手将一枚冰冷的暗影碎片塞进你手中。',
+            en: 'Black mist erupts as the lock springs open. The Darkkin Imp cackles into the snow, pressing a cold Shadow Shard into your palm.',
+          },
+          factionReputationDelta: { faction: 'darkkin_court', delta: REPUTATION_DELTA_TIERS.small },
+          wildsCallDelta: 4,
+          addItems: ['shadow_shard'],
+          addMemory: {
+            flag: 'b2_e06_imp_freed',
+            label: { zh: '买笼释放了暗裔小鬼', en: 'Freed the Caged Darkkin Imp' },
+          },
+        },
       },
       {
         id: 'e06_raid_caravan',
-        label: { zh: '趁夜袭击商队 [待接入]', en: 'Ambush the Caravan by Night [Pending]' },
-        hint: { zh: '需血犬及笼中逃出生物敌怪实装', en: 'Awaiting Bloodhound & caged enemy units' },
-        pendingFeatureTag: 'enemy:unregistered',
+        label: { zh: '趁夜突袭流浪商队劫掠物资', en: 'Ambush the Caravan by Night' },
+        hint: { zh: '消耗 8 体力；立刻触发跨周目【商队通缉】并与护卫【血犬】交战，胜后掠夺 22 金币、生肉、磨刀石与野猪皮', en: 'Costs 8 Stamina; immediately triggers [Caravan Wanted] and fights Bloodhound for 22 Gold, Raw Meat, Whetstone & Boar Hide' },
+        staminaCost: 8,
+        declaredMemoryFlags: ['b2_e06_caravan_raided'],
+        effect: {
+          narrative: {
+            zh: '你趁夜色扑向货车，商队护卫当即拉响警哨并放出了呲牙狂吠的【血犬】！商路通缉令已注定贴满雪原！',
+            en: 'You strike under cover of night! The caravan guards blow their whistle and unleash a Bloodhound—[Caravan Wanted] is sealed!',
+          },
+          caravanAction: 'trigger_wanted',
+          startCombatEnemyId: 'bloodhound',
+          combatVictoryRewards: {
+            goldDelta: 22,
+            addItems: ['raw_meat', 'whetstone', 'boar_hide'],
+            factionReputationDelta: { faction: 'wanderers', delta: -REPUTATION_DELTA_TIERS.large },
+            addMemory: {
+              flag: 'b2_e06_caravan_raided',
+              label: { zh: '夜袭流浪商队并掠夺物资', en: 'Ambushed and Looted the Caged Caravan' },
+            },
+          },
+        },
       },
       {
         id: 'e06_leave',
@@ -503,19 +614,39 @@ export const ARC_RAVEN_TRADE_EVENTS: GameEvent[] = [
       },
       {
         id: 'e11_buy_wax_crate',
-        label: { zh: '支付硬通货买下未开封的封蜡箱 [待接入]', en: 'Buy the Wax-Sealed Crate [Pending]' },
+        label: { zh: '支付 22 金币买下未开封的封蜡箱', en: 'Pay 22 Gold for the Wax-Sealed Crate' },
         hint: {
-          zh: '需松脂/生命精华/暗影碎片与统一价格表定稿（树心不入常规盲盒）',
-          en: 'Awaiting crate materials & prices (Tree Heart excluded from normal blind box)',
+          zh: '花费 22 金币；撬开后随机获得生命精华 / 暗影碎片 / 强化石 / 松脂之一与木炭×1（不含树心）',
+          en: 'Costs 22 Gold; yields Life Essence, Shadow Shard, Enhance Stone, or Pine Resin plus Charcoal×1 (no Tree Heart)',
         },
-        pendingFeatureTag: 'item:unregistered',
+        goldCost: 22,
+        condition: { forbidCaravanWanted: true },
+        resolve: (_state: GameState, _world?: WorldHistory, rng: () => number = Math.random) => {
+          const pool = ['life_essence', 'shadow_shard', 'enhance_stone', 'pine_resin'] as const;
+          return {
+            narrative: {
+              zh: '你付清 22 枚硬通货抱起温热的封蜡箱。撬开厚重松脂后，干燥木炭衬垫中躺着一件保存完好的稀缺素材。',
+              en: 'You pay 22 Gold and pry open the warm wax seal, finding a preserved rare material packed inside dry Charcoal.',
+            },
+            addItems: [pickFromPool(pool, rng), 'charcoal'],
+          };
+        },
       },
       {
         id: 'e11_inspect_with_charm',
-        label: { zh: '【隐藏·掌握魅力】隔着松脂辨识内物并精准杀价 [未核实]', en: '[Hidden · Charm] Inspect Crate [Pending]' },
-        hint: { zh: '已移除野外即时炼金术；魅力法术待核实成本与效果', en: 'Field Alchemy removed; Charm spell pending verification' },
-        pendingFeatureTag: 'spell:charm',
-        condition: { hiddenIfUnmet: true },
+        label: { zh: '【掌握魅力】谈笑杀价以 18 金币买下精选封蜡箱', en: '[Charm] Haggle Down to 18 Gold for the Best Crate' },
+        hint: { zh: '消耗 10 法力与 18 金币；精准购得生命精华×1、松脂×1，且流民声誉 +2', en: '-10 Mana & 18 Gold; reliably acquire Life Essence×1, Pine Resin×1 & Wanderers Rep +2' },
+        manaCost: 10,
+        goldCost: 18,
+        condition: { requiredSpellsAny: ['charm'], forbidCaravanWanted: true, hiddenIfUnmet: true },
+        effect: {
+          narrative: {
+            zh: '你借魅力法术三言两语便套出了箱底真货，商人笑呵呵地以 18 金币让出那只装有生命精华与松脂的封蜡箱。',
+            en: 'Charm wins the peddler over; he gladly parts with his best crate containing Life Essence and Pine Resin for 18 Gold.',
+          },
+          addItems: ['life_essence', 'pine_resin'],
+          factionReputationDelta: { faction: 'wanderers', delta: 2 },
+        },
       },
       {
         id: 'e11_leave',
@@ -648,33 +779,91 @@ export const ARC_RAVEN_TRADE_EVENTS: GameEvent[] = [
       },
       {
         id: 'e13_grudge_ambush',
-        label: { zh: '【乌鸦的记仇】尝试靠近树梢递出食物 [待接入]', en: '[Raven Grudge] Approach the Perch [Pending]' },
-        hint: { zh: '乌鸦记仇时将招来鸟群偷袭；待鸟群敌怪/伤害平衡定稿', en: 'Flock ambush enemy & damage balance pending' },
-        pendingFeatureTag: 'enemy:unregistered',
-        condition: {
-          requireRavenGrudge: true,
-          hiddenIfUnmet: true,
+        label: { zh: '【乌鸦的记仇】顶着敌意靠近枯枝试探', en: '[Raven Grudge] Approach the Hostile Perch' },
+        hint: { zh: '触发【鸟群】偷袭战斗；击败后可获 6 金币与生肉×1', en: 'Triggers a Wild Bird Flock ambush; win for 6 Gold & Raw Meat' },
+        condition: { requireRavenGrudge: true, hiddenIfUnmet: true },
+        effect: {
+          narrative: {
+            zh: '你刚走近枯树，渡鸦一声尖啸唤来整群黑羽【鸟群】俯冲扑向你的面门！',
+            en: 'As you near the bough, the resentful raven shrieks and summons a diving Wild Bird Flock!',
+          },
+          startCombatEnemyId: 'bird_flock',
+          combatVictoryRewards: {
+            goldDelta: 6,
+            addItems: ['raw_meat'],
+          },
         },
       },
       {
         id: 'e13_buy_obituary_slip',
-        label: { zh: '支付硬通货买下前任死因讣告纸条 [待接入]', en: 'Buy the Obituary Slip [Pending]' },
-        pendingFeatureTag: 'item:unregistered',
+        label: { zh: '支付 28 金币买下「逝者之书」讣告名录', en: 'Pay 28 Gold for the Obituary Slip Relic' },
+        hint: {
+          zh: '花费 28 金币；获得被动护佑遗物【逝者之书】（削弱深层头目反击理智侵蚀并减伤）',
+          en: 'Costs 28 Gold; gain passive ward relic [Obituary Slip] (reduces endgame boss Sanity drain & counter damage)',
+        },
+        goldCost: 28,
+        declaredMemoryFlags: ['b2_e13_obituary_bought'],
+        condition: { forbidRavenGrudge: true },
+        effect: {
+          narrative: {
+            zh: '渡鸦将沾泥的「逝者之书」名录抛进你怀中：「拿着吧，活人看清死法，才能多撑几个回合。」',
+            en: 'The raven drops the mud-stained Obituary Slip into your arms: "Know how the dead fell, and you may last longer."',
+          },
+          addItems: ['obituary_slip'],
+          addMemory: {
+            flag: 'b2_e13_obituary_bought',
+            label: { zh: '向渡鸦购得逝者之书名录', en: 'Bought the Obituary Slip from the Raven' },
+          },
+        },
       },
       {
         id: 'e13_sign_early_checkout_shadow',
-        label: { zh: '【隐藏·掌握影子】把自己的名字提前写进讣告 [未核实]', en: '[Hidden · Shadow] Sign Obituary [Pending]' },
-        pendingFeatureTag: 'spell:shadow',
-        condition: { hiddenIfUnmet: true },
+        label: { zh: '【掌握影子】以影墨把自己的名字提前写进讣告', en: '[Shadow] Sign the Obituary in Shadow Ink' },
+        hint: {
+          zh: '消耗 10 法力；获暗影碎片×1，并签下跨周目【提前结账】契约（下一代在营地可领渡鸦返利）',
+          en: '-10 Mana; gain Shadow Shard×1 and seal [Early Checkout] (next generation claims a Raven rebate at camp)',
+        },
+        manaCost: 10,
+        declaredMemoryFlags: ['b2_e13_early_checkout_signed'],
+        condition: { requiredSpellsAny: ['shadow'], forbidRavenGrudge: true, hiddenIfUnmet: true },
+        effect: {
+          narrative: {
+            zh: '你以幽影为墨在讣告空白处签下真名。渡鸦满意地收起纸卷，先付给你一枚暗影碎片作定金，并约定下一代抵达营地时兑现返利。',
+            en: 'You sign your name in shadow ink. Pleased, the raven pays a Shadow Shard deposit and promises a camp rebate for your next lineage.',
+          },
+          addItems: ['shadow_shard'],
+          ravenAction: 'sign_early_checkout',
+          addMemory: {
+            flag: 'b2_e13_early_checkout_signed',
+            label: { zh: '与渡鸦签下跨周目提前结账契约', en: 'Signed the Raven Early Checkout Pact' },
+          },
+        },
       },
       {
         id: 'e13_sign_early_checkout_low_sanity',
-        label: { zh: '【隐藏·低理智】蘸泥把自己的名字写进讣告换定金 [待接入]', en: '[Hidden · Low Sanity] Sign Obituary [Pending]' },
-        hint: { zh: '定金物品暗影碎片/木炭与跨周目开局返利额度待定稿', en: 'Deposit items & next-gen rebate balance pending' },
-        pendingFeatureTag: 'item:unregistered',
+        label: { zh: '【低理智】蘸泥把自己的名字写进讣告换定金', en: '[Low Sanity] Sign the Obituary in Mud for a Deposit' },
+        hint: {
+          zh: '理智 -6；获木炭×2 与暗影碎片×1，并签下跨周目【提前结账】契约（下一代营地领返利）',
+          en: 'Sanity -6; gain Charcoal×2 & Shadow Shard×1, and seal [Early Checkout] for your next generation',
+        },
+        declaredMemoryFlags: ['b2_e13_early_checkout_signed'],
         condition: {
           maxSanity: RESOURCE_CONFIG.lowSanityThreshold,
+          forbidRavenGrudge: true,
           hiddenIfUnmet: true,
+        },
+        effect: {
+          narrative: {
+            zh: '你在低语催促下蘸着黑泥写下自己的名字。渡鸦嘎嘎大笑，丢下木炭与暗影碎片作定金，承诺下个世代在营地兑现余款。',
+            en: 'Guided by whispers, you scrawl your name in mud. The raven cackles, tossing Charcoal and a Shadow Shard while pledging a rebate to your next run.',
+          },
+          sanityDelta: -6,
+          addItems: ['charcoal', 'charcoal', 'shadow_shard'],
+          ravenAction: 'sign_early_checkout',
+          addMemory: {
+            flag: 'b2_e13_early_checkout_signed',
+            label: { zh: '在低理智下签下渡鸦提前结账契约', en: 'Signed the Raven Early Checkout Pact in Madness' },
+          },
         },
       },
       {
