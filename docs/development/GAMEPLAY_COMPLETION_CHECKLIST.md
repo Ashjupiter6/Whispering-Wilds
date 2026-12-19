@@ -118,8 +118,10 @@
 | 雪人 | 普通/精英 | VERIFIED | `src/game/data/npcs.ts` (`hunting_yeti`, 精英) | 已注册、必掉 `yeti_meat` + 延迟狩猎链，Batch 3 追加 `frost_core`/`bone_material` |
 | 会说话/说脏话的蘑菇 | 唯一 NPC/精英 | VERIFIED | `src/game/data/npcs.ts` (`talking_mushroom` / `enemy_npc_mushroom`) | 已注册成长链与战斗，E03 菌圈已接入 |
 | 巨鹿 | BOSS / 唯一 NPC | VERIFIED（V0.4.0 扩展中） | `src/game/data/npcs.ts` (`giant_elk` / `boss_giant_elk`) | 方案 A 保持唯一不重生，Batch 3 接入首掉 `giant_elk_antler` |
-| 鸟群 / 骷髅剑士 / 猴子 / 暗裔小鬼 | 普通 | BLOCKED | 未注册 | 无已批准属性/掉落表；关联 E05/E06/E08/E13/E14 隔离项 |
-| 暗裔剑魔 / 血犬 / 螳螂神 / 西瓜虫 / 荆棘丛 / 野猪王 / 雪王 | 精英 | BLOCKED | 未注册 | 无已批准属性/特殊机制/掉落表；螳螂神受 `BLOCKER D` 冻结 |
+| 鸟群 (`bird_flock`) / 骷髅剑士 (`skeleton_swordsman`) | 普通 | VERIFIED | `src/game/data/npcs.ts`, `src/game/combat.ts`, `src/game/events/packs/v040Phase2Batch1.ts` | Phase 2 Batch 1 已按提案 R1 实施并跑通自然遭遇、单测、实机路径与全矩阵平衡实测 |
+| 猴子 / 暗裔小鬼 | 普通 | BLOCKED | 未注册 | 无首批放行排期；关联 E05/E06/E08/E13/E14 隔离项 |
+| 血犬 (`bloodhound`) / 荆棘丛 (`thorn_bush`) | 精英 | VERIFIED | `src/game/data/npcs.ts`, `src/game/combat.ts`, `src/game/events/packs/v040Phase2Batch1.ts` | Phase 2 Batch 1 已按提案 R1 实施并跑通自然遭遇、二次反击流血/近战反伤、存档续战与平衡实测 |
+| 暗裔剑魔 / 螳螂神 / 西瓜虫 / 野猪王 / 雪王 | 精英 | BLOCKED | 未注册 | 待后续批次推进；螳螂神与双臂组件受 `BLOCKER D` 终局冻结 |
 | 渡鸦 / 暗影大人 / 树人 / 最终 BOSS | BOSS | BLOCKED | 未注册 | 无已批准 BOSS 数值、阶段与终局掉落；树人/树心受 `BLOCKER D` 冻结 |
 | 全知头骨 | 稀有敌人 | BLOCKED | 未注册 | 关联未注册事件 E17，即死概率与精英奖励未定稿 |
 
@@ -130,15 +132,17 @@
 | 咒刃 (`cursed_blade`) | VERIFIED | `src/game/data/items.ts` | 成长事件、零体耗、击杀回理智、理智上限惩罚已闭环 |
 | 火把 (`pine_torch`) | VERIFIED（工具/火源） | `src/game/data/items.ts` | 已注册为 `tool` 兼火源（5 耐久）；是否作武器未批准 |
 | 既有武器（`rusty_dagger` / `hunter_spear` / `ember_blade` / `frost_axe`） | VERIFIED | `src/game/data/items.ts` | 耐久、强化、修复、折价已闭环；Batch 2 增加后三者配方 |
-| 朽木棍 / 黑檀木棒 / 荆鞭 / 骇人骨棒 / 骨刺 / 猎刃 / 鹿角战刃 / 噬魂鞭笞者 / 雪王肾结石 / 仪式匕首 / 手术刀 / 螳螂神双刃 / 泣血 / 暗仪刺刀 / 生命 | BLOCKED | 未注册 | 均无已批准基础攻/耐久/价格/特殊词条；其中螳螂神双刃、生命等明确受 `BLOCKER D` 与 V0.4.0 终局冻结约束 |
+| 朽木棍 (`rotten_club`) / 骨刺 (`bone_spike`) / 猎刃 (`hunter_blade`) / 荆鞭 (`thorn_whip`) | VERIFIED | `src/game/data/items.ts`, `src/game/combat.ts`, `src/game/engine.ts`, `src/game/events/packs/v040Phase2Batch1.ts` | Phase 2 Batch 1 已按提案 R1 落地：林缘首次调查/兽骨交换/猎屋试炼/藤蔓交换均具真实入口，按实例计数、末点耐久退回、破盾与免反伤已通过单测与实机路径 |
+| 黑檀木棒 / 骇人骨棒 / 鹿角战刃 / 噬魂鞭笞者 / 雪王肾结石 / 仪式匕首 / 手术刀 / 螳螂神双刃 / 泣血 / 暗仪刺刀 / 生命 | BLOCKED | 未注册 | 待后续批次推进；黑檀木棒/鹿角战刃/噬魂鞭笞者/螳螂神双刃/生命受终局冻结约束，暂不解封 |
 
 ### 3. 法术系统
 
 | 目标名称 | 状态 | 代码位置 / 现状 | 依赖与阻断说明 |
 | --- | --- | --- | --- |
 | 既有 5 法术（余烬弹 / 霜针术 / 低语缝合 / 清明结界 / 深渊凝视） | VERIFIED | `src/game/data/spells.ts` | 学习法卷、战斗独立伤害/治疗/冻结、事件施法均已验证 |
-| 暴风雪 / 荒野祝福 / 丰饶 / 刀刃之舞 / 炼金术 | BLOCKED | 未注册 | `random-events-v021-revision.md` §1.2 有部分已知约束，但仍缺完整战斗接入规格、群体目标/休息工站依赖与负责人放行（`BLOCKER A`） |
-| 乏力 / 强力 / 反转术式 / 暗蚀 / 影子 / 你是猪 / 爆炎 / 屏障 / 魅力 / 龙吟四海 | BLOCKED | 未注册 | `random-events-v021-revision.md` §1.2 & §6 明确标注权威成本与效果尚未核实，禁止臆造（`BLOCKER A`） |
+| 乏力 (`weaken`) / 强力 (`empower`) / 屏障 (`barrier`) / 爆炎 (`fireblast`) | VERIFIED | `src/game/data/spells.ts`, `src/game/data/items.ts`, `src/game/combat.ts`, `src/game/events/packs/v040Phase2Batch1.ts` | Phase 2 Batch 1 已按提案 R1 实施（含 4 本法卷、林间医师/猎屋/霜裔斥候/古祭坛学习入口、刷新不叠加、离场清除、屏障最低 1 伤、重复法卷不消耗）；E01 `e01_melt_with_fireblast` 维持 `spell:fireblast` 隔离不解封 |
+| 暴风雪 / 荒野祝福 / 丰饶 / 刀刃之舞 / 炼金术 | BLOCKED | 未注册 | 待后续批次推进；仍保留在 `UNINTEGRATED_SPELL_IDS` 隔离名单 |
+| 反转术式 / 暗蚀 / 影子 / 你是猪 / 魅力 / 龙吟四海 | BLOCKED | 未注册 | 待后续批次推进；龙吟四海受终局冻结约束，暂不解封 |
 
 ### 4. NPC、阵营、事件与终局
 
