@@ -43,8 +43,14 @@ export const WildsMap = memo(function WildsMap({
   const moveGain = inverted && moveCost > 0 ? Math.min(moveCost, state.maxStamina - state.stamina) : 0;
   const investigateGain =
     inverted && investigateCost > 0 ? Math.min(investigateCost, state.maxStamina - state.stamina) : 0;
-  const moveError = actionStaminaError(state, RESOURCE_CONFIG.moveStaminaCost, true);
-  const investigateError = actionStaminaError(state, RESOURCE_CONFIG.investigateStaminaCost, false);
+  const moveError =
+    !inverted && state.stamina < moveCost
+      ? {
+          zh: `体力不足（需 ${moveCost}，当前 ${state.stamina}）`,
+          en: `Not enough Stamina (need ${moveCost})`,
+        }
+      : undefined;
+  const investigateError = actionStaminaError(state, RESOURCE_CONFIG.investigateStaminaCost);
   const moveDeltaText =
     moveCost === 0
       ? '0'
@@ -208,7 +214,7 @@ export const WildsMap = memo(function WildsMap({
             const isCharted = Boolean(world.chartedNodes[node.id]);
             const isVisitedThisRun = state.visitedNodeIds.includes(node.id);
             const hasCorpse = world.corpses.some(
-              (c) => c.nodeId === node.id && !c.looted && getAvailableCorpseItems(c, world).length > 0
+              (c) => c.nodeId === node.id && !c.looted && getAvailableCorpseItems(c).length > 0
             );
             const showName = isCharted || isVisitedThisRun || isConnected || isCurrent;
             const canClickNode = isConnected && !isBusy && !moveError;
@@ -429,7 +435,7 @@ export const WildsMap = memo(function WildsMap({
               const target = MAP_NODES[targetId];
               const isBacktrack = state.visitedNodeIds.includes(targetId);
               const hasCorpse = world.corpses.some(
-                (c) => c.nodeId === targetId && !c.looted && getAvailableCorpseItems(c, world).length > 0
+                (c) => c.nodeId === targetId && !c.looted && getAvailableCorpseItems(c).length > 0
               );
               return (
                 <button

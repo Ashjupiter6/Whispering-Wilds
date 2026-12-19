@@ -22,8 +22,8 @@ test('V0.5 选项名称、条件和费用分行，完整渲染双语目录', () 
         assert.ok(!/truncate|line-clamp|whitespace-nowrap/.test(html));
         count++;
       }
-      console.log(count);
+      console.log(String(count));
     `,
   });
-  assert.equal(Number(output), 1120);
+  assert.equal(Number(output.trim()), 1120);
 });

@@ -77,7 +77,7 @@ export function TitleCard({
 
   const chartedCount = Object.keys(world.chartedNodes).length;
   const activeCorpses = world.corpses.filter(
-    (c) => !c.looted && getAvailableCorpseItems(c, world).length > 0
+    (c) => !c.looted && getAvailableCorpseItems(c).length > 0
   ).length;
   const hasStorageIssue = snapshot.status !== 'OK' && snapshot.status !== 'EMPTY';
   const recoverable = canRecoverIntoWorld(snapshot);

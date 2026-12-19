@@ -17,9 +17,11 @@ const ENDING_LABELS: Record<string, { zh: string; en: string }> = {
   DEVOURED_BY_WILDS: { zh: '被荒野吞噬', en: 'Devoured by the Wilds' },
 };
 
-function formatEndingLabel(ending: string, lang: Language): string {
-  const mapped = ENDING_LABELS[ending];
-  if (mapped) return mapped[lang];
+function formatEndingLabel(ending: string | null | undefined, lang: Language): string {
+  if (ending) {
+    const mapped = ENDING_LABELS[ending];
+    if (mapped) return mapped[lang];
+  }
   return lang === 'zh' ? '荒野终章' : 'Expedition Ended';
 }
 
@@ -33,7 +35,7 @@ export function ChronicleTab({ lang, state, world }: ChronicleTabProps) {
   const relationSummary = buildCrossRunRelationSummary(world, state.generation);
   const chartedCount = Object.keys(world.chartedNodes).length;
   const activeCorpses = world.corpses.filter(
-    (c) => !c.looted && getAvailableCorpseItems(c, world).length > 0
+    (c) => !c.looted && getAvailableCorpseItems(c).length > 0
   ).length;
 
   return (
@@ -112,7 +114,7 @@ export function ChronicleTab({ lang, state, world }: ChronicleTabProps) {
         ) : (
           <div className="flex flex-col gap-1.5">
             {world.corpses.map((c) => {
-              const availableItems = c.looted ? [] : getAvailableCorpseItems(c, world);
+              const availableItems = c.looted ? [] : getAvailableCorpseItems(c);
               const hasRelics = !c.looted && availableItems.length > 0;
               return (
                 <div

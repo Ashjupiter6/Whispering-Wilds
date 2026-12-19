@@ -1235,7 +1235,7 @@ export default function App() {
                                   : false;
                                 const staminaPrefix =
                                   !av.disabledReason && staminaCost > 0 && !hintMentionsStamina
-                                    ? state.statuses.inversionActionsLeft > 0
+                                    ? state.flowerLanguage.inversionActionsLeft > 0
                                       ? lang === 'zh'
                                         ? `颠倒：体力 +${staminaCost}`
                                         : `Inverted: +${staminaCost} Stamina`
