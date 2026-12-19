@@ -1,5 +1,5 @@
 import { POTION_RULES, STATUS_CONFIG, TRADE_CONFIG } from '../config.ts';
-import type { FoodId, InventoryItem, ItemDefinition, ItemId, LocalizedText } from '../types.ts';
+import type { CraftRecipe, FoodId, InventoryItem, ItemDefinition, ItemId, LocalizedText } from '../types.ts';
 
 /**
  * 统一食物效果结构（禁止在事件代码中重复硬编码）
@@ -1072,6 +1072,331 @@ export const FIELD_CRAFT_RECIPES: FieldCraftRecipe[] = [
       zh: '以秘银锻石重铸匕首，锻造为兼具火源的余烬之刃。',
       en: 'Reforge Rusty Dagger with Runed Forge Stone into an Ember Blade.',
     },
+  },
+];
+
+/**
+ * V0.4.0 统一制作配方注册表（25 个配方：烹饪 3 + 锻造整备 8 + 炼金 14）
+ */
+export const CRAFT_RECIPES: CraftRecipe[] = [
+  // ===== 烹饪 (3) =====
+  {
+    id: 'cook_raw_meat',
+    station: 'cooking',
+    name: { zh: '烤制熟肉', en: 'Cook Raw Meat' },
+    description: COOKING_RECIPES[0].note,
+    ingredients: [{ itemId: 'raw_meat', quantity: 1 }],
+    result: 'cooked_meat',
+    fireDurabilityCost: STATUS_CONFIG.cookTorchDurabilityCost,
+    allowStaminaFallback: true,
+  },
+  {
+    id: 'cook_boar_meat',
+    station: 'cooking',
+    name: { zh: '烤制野猪肉', en: 'Cook Wild Boar Meat' },
+    description: COOKING_RECIPES[1].note,
+    ingredients: [{ itemId: 'boar_meat', quantity: 1 }],
+    result: 'cooked_boar_meat',
+    fireDurabilityCost: STATUS_CONFIG.cookTorchDurabilityCost,
+    allowStaminaFallback: true,
+  },
+  {
+    id: 'cook_elk_meat',
+    station: 'cooking',
+    name: { zh: '慢烤巨鹿肉', en: 'Cook Giant Elk Meat' },
+    description: COOKING_RECIPES[2].note,
+    ingredients: [{ itemId: 'elk_meat', quantity: 1 }],
+    result: 'cooked_elk_meat',
+    fireDurabilityCost: STATUS_CONFIG.cookTorchDurabilityCost,
+    allowStaminaFallback: true,
+  },
+
+  // ===== 锻造整备 (8) =====
+  {
+    id: 'craft_rusty_dagger',
+    station: 'forging',
+    name: { zh: '锻造锈蚀匕首', en: 'Forge Rusty Dagger' },
+    description: FIELD_CRAFT_RECIPES[0].note,
+    ingredients: [
+      { itemId: 'scrap_metal', quantity: 1 },
+      { itemId: 'pine_torch', quantity: 1 },
+    ],
+    result: 'rusty_dagger',
+  },
+  {
+    id: 'craft_ember_blade',
+    station: 'forging',
+    name: { zh: '重铸余烬之刃', en: 'Reforge Ember Blade' },
+    description: FIELD_CRAFT_RECIPES[1].note,
+    ingredients: [
+      { itemId: 'rusty_dagger', quantity: 1 },
+      { itemId: 'enhance_stone', quantity: 1 },
+    ],
+    result: 'ember_blade',
+  },
+  {
+    id: 'craft_pine_torch',
+    station: 'forging',
+    name: { zh: '绑扎松脂火把', en: 'Craft Pine Torch' },
+    description: { zh: '以松脂与木炭缠扎成可照明与生火的火把。', en: 'Bind Pine Resin and Charcoal into a usable Pine Torch.' },
+    ingredients: [
+      { itemId: 'pine_resin', quantity: 2 },
+      { itemId: 'charcoal', quantity: 1 },
+    ],
+    result: 'pine_torch',
+    staminaCost: 4,
+  },
+  {
+    id: 'craft_field_bandage',
+    station: 'forging',
+    name: { zh: '编织战地绷带', en: 'Craft Field Bandage' },
+    description: { zh: '将坚韧藤蔓浸渍松脂制成止血疗伤绷带。', en: 'Weave Tough Vine with Pine Resin into a Field Bandage.' },
+    ingredients: [
+      { itemId: 'tough_vine', quantity: 1 },
+      { itemId: 'pine_resin', quantity: 1 },
+    ],
+    result: 'field_bandage',
+    staminaCost: 4,
+  },
+  {
+    id: 'craft_whetstone',
+    station: 'forging',
+    name: { zh: '打磨磨刀石', en: 'Craft Whetstone' },
+    description: { zh: '用废铁与寒地兽骨磨制成武器修复磨刀石。', en: 'Shape Scrap Metal and Frostland Bone into a Whetstone.' },
+    ingredients: [
+      { itemId: 'scrap_metal', quantity: 1 },
+      { itemId: 'bone_material', quantity: 1 },
+    ],
+    result: 'whetstone',
+    staminaCost: 6,
+  },
+  {
+    id: 'craft_hunter_spear',
+    station: 'forging',
+    name: { zh: '锻造猎骨长矛', en: 'Craft Bone Hunter Spear' },
+    description: { zh: '以废铁、兽骨与藤蔓组装长柄猎骨长矛。', en: 'Assemble Scrap Metal, Frostland Bone, and Tough Vine into a Hunter Spear.' },
+    ingredients: [
+      { itemId: 'scrap_metal', quantity: 1 },
+      { itemId: 'bone_material', quantity: 2 },
+      { itemId: 'tough_vine', quantity: 1 },
+    ],
+    result: 'hunter_spear',
+    staminaCost: 8,
+  },
+  {
+    id: 'craft_frost_axe',
+    station: 'forging',
+    name: { zh: '淬锻霜铁战斧', en: 'Forge Frostiron Axe' },
+    description: { zh: '借火源将双份废铁、霜核与兽骨淬锻为霜铁战斧。', en: 'Forge two Scrap Metal, Frost Core, and Bone over fire into a Frostiron Axe.' },
+    ingredients: [
+      { itemId: 'scrap_metal', quantity: 2 },
+      { itemId: 'frost_core', quantity: 1 },
+      { itemId: 'bone_material', quantity: 1 },
+    ],
+    result: 'frost_axe',
+    staminaCost: 10,
+    fireDurabilityCost: 1,
+  },
+  {
+    id: 'craft_reinforced_coating',
+    station: 'forging',
+    name: { zh: '调制强化涂层', en: 'Craft Reinforced Coating' },
+    description: { zh: '将松脂与秘银锻石研磨融合为一次性武器强化涂层。', en: 'Blend Pine Resin and Runed Forge Stone into a Reinforced Coating.' },
+    ingredients: [
+      { itemId: 'pine_resin', quantity: 1 },
+      { itemId: 'enhance_stone', quantity: 1 },
+    ],
+    result: 'reinforced_coating',
+    staminaCost: 6,
+  },
+
+  // ===== 炼金 (14，营地/废弃猎屋免体力) =====
+  {
+    id: 'brew_minor_health',
+    station: 'alchemy',
+    name: { zh: '炼制小型生命药水', en: 'Brew Minor Health Potion' },
+    description: { zh: '红浆果与松脂温和萃取，恢复 10 点生命。', en: 'Extract Red Berries with Pine Resin (+10 HP).' },
+    ingredients: [
+      { itemId: 'red_berry', quantity: 2 },
+      { itemId: 'pine_resin', quantity: 1 },
+    ],
+    result: 'minor_health_potion',
+    staminaCost: 4,
+    freeStaminaAtCampOrCabin: true,
+  },
+  {
+    id: 'brew_calming_potion',
+    station: 'alchemy',
+    name: { zh: '炼制宁神药水', en: 'Brew Calming Potion' },
+    description: { zh: '蓝浆果与松脂冷萃而成，恢复 16 点理智。', en: 'Cold-steep Blue Berries with Pine Resin (+16 Sanity).' },
+    ingredients: [
+      { itemId: 'blue_berry', quantity: 2 },
+      { itemId: 'pine_resin', quantity: 1 },
+    ],
+    result: 'calming_potion',
+    staminaCost: 4,
+    freeStaminaAtCampOrCabin: true,
+  },
+  {
+    id: 'brew_antidote',
+    station: 'alchemy',
+    name: { zh: '炼制草药解毒剂', en: 'Brew Herbal Antidote' },
+    description: { zh: '以奶白蘑菇与松脂提纯解除中毒的药剂。', en: 'Distill Milk Mushroom and Pine Resin to cure Poison.' },
+    ingredients: [
+      { itemId: 'milk_mushroom', quantity: 1 },
+      { itemId: 'pine_resin', quantity: 1 },
+    ],
+    result: 'antidote',
+    staminaCost: 4,
+    freeStaminaAtCampOrCabin: true,
+  },
+  {
+    id: 'brew_stamina_tonic',
+    station: 'alchemy',
+    name: { zh: '炼制精力药剂', en: 'Brew Stamina Tonic' },
+    description: { zh: '黄浆果与松脂浓缩精酿，回复 45 点体力。', en: 'Concentrate Yellow Berries with Pine Resin (+45 Stamina).' },
+    ingredients: [
+      { itemId: 'yellow_berry', quantity: 2 },
+      { itemId: 'pine_resin', quantity: 1 },
+    ],
+    result: 'stamina_tonic',
+    staminaCost: 4,
+    freeStaminaAtCampOrCabin: true,
+  },
+  {
+    id: 'brew_mana_elixir',
+    station: 'alchemy',
+    name: { zh: '炼制灵泉药剂', en: 'Brew Mana Elixir' },
+    description: { zh: '紫浆果与蓝浆果调和灵气，回复 20 点法力。', en: 'Harmonize Purple and Blue Berries (+20 Mana).' },
+    ingredients: [
+      { itemId: 'purple_berry', quantity: 1 },
+      { itemId: 'blue_berry', quantity: 1 },
+    ],
+    result: 'mana_elixir',
+    staminaCost: 4,
+    freeStaminaAtCampOrCabin: true,
+  },
+  {
+    id: 'brew_greater_health',
+    station: 'alchemy',
+    name: { zh: '炼制强效生命药水', en: 'Brew Greater Health Potion' },
+    description: { zh: '以生命精华强化小型生命药水，回复 18 点生命。', en: 'Infuse Minor Health Potion with Life Essence (+18 HP).' },
+    ingredients: [
+      { itemId: 'minor_health_potion', quantity: 1 },
+      { itemId: 'life_essence', quantity: 1 },
+    ],
+    result: 'greater_health_potion',
+    staminaCost: 6,
+    freeStaminaAtCampOrCabin: true,
+  },
+  {
+    id: 'brew_greater_calming',
+    station: 'alchemy',
+    name: { zh: '炼制强效宁神药水', en: 'Brew Greater Calming Potion' },
+    description: { zh: '以松茸精炼宁神药水，回复 32 理智并获 2 次探索免降护盾。', en: 'Refine Calming Potion with Matsutake (+32 Sanity, 2-action guard).' },
+    ingredients: [
+      { itemId: 'calming_potion', quantity: 1 },
+      { itemId: 'matsutake', quantity: 1 },
+    ],
+    result: 'greater_calming_potion',
+    staminaCost: 6,
+    freeStaminaAtCampOrCabin: true,
+  },
+  {
+    id: 'brew_greater_mana',
+    station: 'alchemy',
+    name: { zh: '炼制强效法力药水', en: 'Brew Greater Mana Elixir' },
+    description: { zh: '以暗影碎片增幅灵泉药剂，回复 38 点法力。', en: 'Catalyze Mana Elixir with Shadow Shard (+38 Mana).' },
+    ingredients: [
+      { itemId: 'mana_elixir', quantity: 1 },
+      { itemId: 'shadow_shard', quantity: 1 },
+    ],
+    result: 'greater_mana_elixir',
+    staminaCost: 6,
+    freeStaminaAtCampOrCabin: true,
+  },
+  {
+    id: 'brew_purifying_draught',
+    station: 'alchemy',
+    name: { zh: '炼制净化药剂', en: 'Brew Purifying Draught' },
+    description: { zh: '解毒剂、奶白蘑菇与木炭合炼，清除异常并随机驱散 1 个诅咒。', en: 'Combine Antidote, Milk Mushroom, and Charcoal to purge ailments & 1 curse.' },
+    ingredients: [
+      { itemId: 'antidote', quantity: 1 },
+      { itemId: 'milk_mushroom', quantity: 1 },
+      { itemId: 'charcoal', quantity: 1 },
+    ],
+    result: 'purifying_draught',
+    staminaCost: 6,
+    freeStaminaAtCampOrCabin: true,
+  },
+  {
+    id: 'brew_ironskin_tonic',
+    station: 'alchemy',
+    name: { zh: '炼制铁皮药剂', en: 'Brew Ironskin Tonic' },
+    description: { zh: '粗韧猪皮、寒地兽骨与松脂熬制，4 战斗回合减伤 30%。', en: 'Boil Boar Hide, Bone, and Resin for 4 combat rounds of -30% damage.' },
+    ingredients: [
+      { itemId: 'boar_hide', quantity: 1 },
+      { itemId: 'bone_material', quantity: 1 },
+      { itemId: 'pine_resin', quantity: 1 },
+    ],
+    result: 'ironskin_tonic',
+    staminaCost: 6,
+    freeStaminaAtCampOrCabin: true,
+  },
+  {
+    id: 'brew_moon_dew',
+    station: 'alchemy',
+    name: { zh: '炼制月露', en: 'Brew Moon Dew' },
+    description: { zh: '蓝浆果与暗影碎片凝露，回 14 理智/法力且 3 回合施法理智耗减半。', en: 'Condense Blue Berries and Shadow Shard (+14 San/Mana, 3r half cast Sanity).' },
+    ingredients: [
+      { itemId: 'blue_berry', quantity: 2 },
+      { itemId: 'shadow_shard', quantity: 1 },
+    ],
+    result: 'moon_dew',
+    staminaCost: 6,
+    freeStaminaAtCampOrCabin: true,
+  },
+  {
+    id: 'brew_quietwood_dew',
+    station: 'alchemy',
+    name: { zh: '炼制静林露', en: 'Brew Quietwood Dew' },
+    description: { zh: '松脂、藤蔓与生命精华合酿，回 25 体、呼唤 -8、3 次移动减体。', en: 'Distill Resin, Vine, and Life Essence (+25 Sta, -8 Call, 3a move -3).' },
+    ingredients: [
+      { itemId: 'pine_resin', quantity: 2 },
+      { itemId: 'tough_vine', quantity: 1 },
+      { itemId: 'life_essence', quantity: 1 },
+    ],
+    result: 'quietwood_dew',
+    staminaCost: 6,
+    freeStaminaAtCampOrCabin: true,
+  },
+  {
+    id: 'brew_bloodhound_serum',
+    station: 'alchemy',
+    name: { zh: '炼制血犬血清', en: 'Brew Bloodhound Serum' },
+    description: { zh: '生肉、生命精华与木炭提纯，2 战物理 ×1.25 且每回合首击吸血。', en: 'Synthesize Raw Meat, Life Essence, and Charcoal (2 combats ×1.25 ATK & heal).' },
+    ingredients: [
+      { itemId: 'raw_meat', quantity: 1 },
+      { itemId: 'life_essence', quantity: 1 },
+      { itemId: 'charcoal', quantity: 1 },
+    ],
+    result: 'bloodhound_serum',
+    staminaCost: 6,
+    freeStaminaAtCampOrCabin: true,
+  },
+  {
+    id: 'brew_frostmarrow_elixir',
+    station: 'alchemy',
+    name: { zh: '炼制霜髓药剂', en: 'Brew Frostmarrow Elixir' },
+    description: { zh: '霜核、兽骨与松脂凝萃，4 战斗回合 35% 冻结且抗寒反击 -2 伤。', en: 'Concentrate Frost Core, Bone, and Resin (4r 35% freeze & -2 cold counter).' },
+    ingredients: [
+      { itemId: 'frost_core', quantity: 1 },
+      { itemId: 'bone_material', quantity: 1 },
+      { itemId: 'pine_resin', quantity: 1 },
+    ],
+    result: 'frostmarrow_elixir',
+    staminaCost: 8,
+    freeStaminaAtCampOrCabin: true,
   },
 ];
 

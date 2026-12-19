@@ -8,8 +8,9 @@ import { NPCS_CATALOG, resolveNpcDisplayName } from './game/data/npcs.ts';
 import { CHARACTER_ORIGINS, pickOriginForGeneration } from './game/data/origins.ts';
 import {
   resolveImproviseResponse,
+  applyCoatingToWeapon,
   attemptCombatRetreat,
-  attemptCraftFieldRecipe,
+  attemptCraftRecipe,
   buyFromTradeSessionWithWorld,
   checkCombatContinuation,
   closeTradeSession,
@@ -732,11 +733,11 @@ export default function App() {
   const handleCraft = useCallback(
     async (recipeId: string) => {
       if (isActing || state.phase !== 'PLAYING' || pendingTerminal) return;
-      const res = attemptCraftFieldRecipe(state, recipeId);
+      const res = attemptCraftRecipe(state, world, recipeId);
       const ok = await applyEngineResult(res);
       if (ok && res.state.phase === 'PLAYING') wildsAudio.playCraft();
     },
-    [applyEngineResult, isActing, pendingTerminal, state]
+    [applyEngineResult, isActing, pendingTerminal, state, world]
   );
 
   const handleCombatAttack = useCallback(async () => {
@@ -969,6 +970,9 @@ export default function App() {
                 }}
                 onEnhanceWeapon={(id) => {
                   if (!freezeActions) applyEngineResult(enhanceWeaponWithStone(state, id));
+                }}
+                onCoatWeapon={(id) => {
+                  if (!freezeActions) applyEngineResult(applyCoatingToWeapon(state, id));
                 }}
                 onDiscardItem={(id) => {
                   if (!freezeActions) commitCharacterChange(discardInventoryItem(state, id));

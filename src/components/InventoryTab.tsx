@@ -1,10 +1,17 @@
-import { Flame, Flower2, Hammer, Package, Shield, Sparkles, Sword, Trash2, Utensils, Wrench } from 'lucide-react';
+import { Flame, Flower2, FlaskConical, Hammer, Package, Shield, Sparkles, Sword, Trash2, Utensils, Wrench } from 'lucide-react';
 import { getWeaponAtkBonus, isUsableWeapon } from '../game/combat.ts';
 import { COMBAT_CONFIG, RESOURCE_CONFIG, STATUS_CONFIG } from '../game/config.ts';
 import { FLOWERS_CATALOG } from '../game/data/flowers.ts';
-import { COOKING_RECIPES, FIELD_CRAFT_RECIPES, ITEMS_CATALOG } from '../game/data/items.ts';
+import { COOKING_RECIPES, CRAFT_RECIPES, FIELD_CRAFT_RECIPES, ITEMS_CATALOG } from '../game/data/items.ts';
 import { canAct } from '../game/actionRules.ts';
-import { pickFireSourceInstance, previewFieldCraft, previewStaminaCooking, supplyUseError } from '../game/engine.ts';
+import {
+  FREE_ALCHEMY_NODE_IDS,
+  pickFireSourceInstance,
+  previewCraftRecipe,
+  previewFieldCraft,
+  previewStaminaCooking,
+  supplyUseError,
+} from '../game/engine.ts';
 import type { FlowerId, GameState, Language } from '../game/types.ts';
 
 interface InventoryTabProps {
@@ -14,6 +21,7 @@ interface InventoryTabProps {
   onEquipWeapon: (instanceId: string) => void;
   onRepairWeapon: (instanceId: string) => void;
   onEnhanceWeapon: (instanceId: string) => void;
+  onCoatWeapon?: (instanceId: string) => void;
   onDiscardItem: (instanceId: string) => void;
   onCook: (recipeId: string, method: 'torch' | 'stamina') => void;
   onCraft: (recipeId: string) => void;
@@ -26,6 +34,7 @@ export function InventoryTab({
   onEquipWeapon,
   onRepairWeapon,
   onEnhanceWeapon,
+  onCoatWeapon,
   onDiscardItem,
   onCook,
   onCraft,
@@ -40,6 +49,12 @@ export function InventoryTab({
 
   const hasWhetstone = state.inventory.some((it) => it.itemId === 'whetstone' && it.quantity > 0);
   const hasEnhanceStone = state.inventory.some((it) => it.itemId === 'enhance_stone' && it.quantity > 0);
+  const hasCoating = state.inventory.some((it) => it.itemId === 'reinforced_coating' && it.quantity > 0);
+  const isFreeAlchemyShelter = FREE_ALCHEMY_NODE_IDS.has(state.currentNodeId);
+  const forgingRecipes = CRAFT_RECIPES.filter((r) => r.station === 'forging');
+  const unifiedIds = new Set(CRAFT_RECIPES.map((r) => r.id));
+  const extraLegacyFieldRecipes = FIELD_CRAFT_RECIPES.filter((r) => !unifiedIds.has(r.id));
+  const alchemyRecipes = CRAFT_RECIPES.filter((r) => r.station === 'alchemy');
   const inCombat = state.combat !== null;
   const canCook = canAct(state) && !inCombat;
   const { error: staminaCookError, delta } = previewStaminaCooking(state);
@@ -72,6 +87,8 @@ export function InventoryTab({
               const totalAtk = getWeaponAtkBonus(item);
               const canEnhance = item.quantity > 0 && hasEnhanceStone && (item.enhanceLevel ?? 0) < COMBAT_CONFIG.enhanceMaxLevel;
               const canRepair = item.quantity > 0 && hasWhetstone && (item.durability ?? 0) < (item.maxDurability ?? 1);
+              const hasActiveCoating = (item.coatingCombatsLeft ?? 0) > 0;
+              const canCoat = Boolean(onCoatWeapon && item.quantity > 0 && hasCoating && !hasActiveCoating);
               return (
                 <div
                   key={item.instanceId}
@@ -93,6 +110,13 @@ export function InventoryTab({
                           ? `耐久 ${item.durability ?? 0}/${item.maxDurability ?? 0} · 已用 ${item.uses ?? 0} 次`
                           : `Dur ${item.durability ?? 0}/${item.maxDurability ?? 0} · Uses ${item.uses ?? 0}`}
                       </span>
+                      {hasActiveCoating && (
+                        <span className="rounded-[2px] bg-[#2d5a7b]/15 px-1.5 py-0.5 font-ledger text-[10px] font-semibold text-[#1d3f57]">
+                          {lang === 'zh'
+                            ? `涂层 +${item.coatingAtkBonus ?? 0}攻 · 剩${item.coatingCombatsLeft}战`
+                            : `Coated +${item.coatingAtkBonus ?? 0} ATK · ${item.coatingCombatsLeft} btl`}
+                        </span>
+                      )}
                       {!usable && (
                         <span className="text-xs font-semibold text-[#8f2424]">
                           {broken
@@ -143,6 +167,28 @@ export function InventoryTab({
                         <Sparkles className="h-3 w-3" />
                         <span>{lang === 'zh' ? '强化' : 'Enhance'}</span>
                       </button>
+                      {onCoatWeapon && (
+                        <button
+                          type="button"
+                          disabled={!canCoat}
+                          title={
+                            hasActiveCoating
+                              ? lang === 'zh'
+                                ? '已有生效涂层，不可重复涂抹'
+                                : 'Already coated'
+                              : undefined
+                          }
+                          onClick={() => onCoatWeapon(item.instanceId)}
+                          className={`inline-flex items-center gap-1 rounded-[2px] px-2 py-1 font-ledger text-[11px] font-semibold ${
+                            canCoat
+                              ? 'bg-[#2d5a7b] text-[#fdf8ec] hover:bg-[#1d3f57]'
+                              : 'cursor-not-allowed bg-[#e5d8b8] text-[#65503e]'
+                          }`}
+                        >
+                          <Shield className="h-3 w-3" />
+                          <span>{lang === 'zh' ? '涂抹' : 'Coat'}</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => onDiscardItem(item.instanceId)}
@@ -465,12 +511,12 @@ export function InventoryTab({
         </div>
       </section>
 
-      {/* 6. 野外锻造 */}
+      {/* 6. 锻造与整备（8 配方） */}
       <section>
         <div className="mb-2 flex items-center justify-between border-b border-[#241911]/12 pb-1.5">
           <h2 className="flex items-center gap-1.5 font-display text-sm font-bold text-[#241911]">
             <Hammer className="h-4 w-4 text-[#241911]" />
-            <span>{lang === 'zh' ? '野外锻造' : 'Field Forging'}</span>
+            <span>{lang === 'zh' ? '锻造与整备' : 'Forging & Prep'}</span>
           </h2>
           {inCombat && (
             <span className="font-ledger text-[11px] font-semibold text-[#8f2424]">
@@ -479,7 +525,59 @@ export function InventoryTab({
           )}
         </div>
         <div className="flex flex-col gap-2">
-          {FIELD_CRAFT_RECIPES.map((recipe) => {
+          {forgingRecipes.map((recipe) => {
+            const { ingredients: ingredientStates, effectiveStaminaCost, fireCost, error } =
+              previewCraftRecipe(state, recipe);
+            const canCraft = !error;
+            const costTags: string[] = [];
+            if (effectiveStaminaCost > 0) {
+              costTags.push(lang === 'zh' ? `${effectiveStaminaCost}体力` : `${effectiveStaminaCost} Stam`);
+            }
+            if (fireCost > 0) {
+              costTags.push(lang === 'zh' ? `火源${fireCost}耐久` : `${fireCost} Fire Dur`);
+            }
+            return (
+              <div
+                key={recipe.id}
+                className="flex items-center justify-between gap-2 rounded-[4px] border border-[#241911]/16 bg-[#efe3c6]/80 px-3 py-2"
+              >
+                <div className="min-w-0 flex-1 text-xs">
+                  {ingredientStates.map((ing, idx) => (
+                    <span key={ing.itemId}>
+                      {idx > 0 ? ' + ' : ''}
+                      <span className={ing.hasEnough ? 'font-semibold text-[#285935]' : 'text-[#65503e]'}>
+                        {ITEMS_CATALOG[ing.itemId].name[lang]}
+                        {ing.quantity > 1 ? ` ×${ing.quantity}` : ''}
+                      </span>
+                    </span>
+                  ))}{' '}
+                  → <strong>{ITEMS_CATALOG[recipe.result].name[lang]}</strong>
+                  {costTags.length > 0 && (
+                    <span className="ml-1.5 font-ledger text-[10px] text-[#853e0a]">
+                      ({costTags.join(' · ')})
+                    </span>
+                  )}
+                  {recipe.description && (
+                    <p className="text-[11px] text-[#4f3d2e]">{recipe.description[lang]}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={!canCraft}
+                  title={error?.[lang]}
+                  onClick={() => onCraft(recipe.id)}
+                  className={`rounded-[3px] px-3 py-1 font-ledger text-xs font-semibold ${
+                    canCraft
+                      ? 'bg-[#a85412] text-[#fdf8ec] hover:bg-[#89420c]'
+                      : 'cursor-not-allowed bg-[#dfd0ae] text-[#65503e]'
+                  }`}
+                >
+                  {lang === 'zh' ? '锻造' : 'Forge'}
+                </button>
+              </div>
+            );
+          })}
+          {extraLegacyFieldRecipes.map((recipe) => {
             const { ingredients: ingredientStates, error } = previewFieldCraft(state, recipe);
             const canCraft = !error;
             return (
@@ -512,6 +610,74 @@ export function InventoryTab({
                   }`}
                 >
                   {lang === 'zh' ? '锻造' : 'Forge'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 7. 荒野炼金（14 配方） */}
+      <section>
+        <div className="mb-2 flex items-center justify-between border-b border-[#241911]/12 pb-1.5">
+          <h2 className="flex items-center gap-1.5 font-display text-sm font-bold text-[#241911]">
+            <FlaskConical className="h-4 w-4 text-[#2d5a7b]" />
+            <span>
+              {lang === 'zh'
+                ? `荒野炼金（${isFreeAlchemyShelter ? '营地/猎屋免体力' : '野外消耗体力'}）`
+                : `Alchemy (${isFreeAlchemyShelter ? '0 Stamina at Camp/Cabin' : 'Stamina Cost in Wilds'})`}
+            </span>
+          </h2>
+          {inCombat && (
+            <span className="font-ledger text-[11px] font-semibold text-[#8f2424]">
+              {lang === 'zh' ? '战斗中不可炼金' : 'Locked in combat'}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-col gap-2">
+          {alchemyRecipes.map((recipe) => {
+            const { ingredients: ingredientStates, effectiveStaminaCost, freeByShelter, error } =
+              previewCraftRecipe(state, recipe);
+            const canBrew = !error;
+            return (
+              <div
+                key={recipe.id}
+                className="flex items-center justify-between gap-2 rounded-[4px] border border-[#2d5a7b]/20 bg-[#edf3f5]/80 px-3 py-2"
+              >
+                <div className="min-w-0 flex-1 text-xs">
+                  {ingredientStates.map((ing, idx) => (
+                    <span key={ing.itemId}>
+                      {idx > 0 ? ' + ' : ''}
+                      <span className={ing.hasEnough ? 'font-semibold text-[#285935]' : 'text-[#65503e]'}>
+                        {ITEMS_CATALOG[ing.itemId].name[lang]}
+                        {ing.quantity > 1 ? ` ×${ing.quantity}` : ''}
+                      </span>
+                    </span>
+                  ))}{' '}
+                  → <strong>{ITEMS_CATALOG[recipe.result].name[lang]}</strong>
+                  <span className="ml-1.5 font-ledger text-[10px] text-[#2d5a7b]">
+                    (
+                    {freeByShelter
+                      ? lang === 'zh' ? '免体力' : '0 Stam'
+                      : lang === 'zh' ? `${effectiveStaminaCost}体力` : `${effectiveStaminaCost} Stam`}
+                    )
+                  </span>
+                  {recipe.description && (
+                    <p className="text-[11px] text-[#4f3d2e]">{recipe.description[lang]}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={!canBrew}
+                  title={error?.[lang]}
+                  onClick={() => onCraft(recipe.id)}
+                  className={`rounded-[3px] px-3 py-1 font-ledger text-xs font-semibold ${
+                    canBrew
+                      ? 'bg-[#2d5a7b] text-[#fdf8ec] hover:bg-[#1d3f57]'
+                      : 'cursor-not-allowed bg-[#dfd0ae] text-[#65503e]'
+                  }`}
+                >
+                  {lang === 'zh' ? '炼制' : 'Brew'}
                 </button>
               </div>
             );

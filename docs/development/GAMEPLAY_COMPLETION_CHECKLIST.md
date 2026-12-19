@@ -66,16 +66,16 @@
 | 战斗内每回合最多 1 瓶药水（不消耗战斗回合） | VERIFIED | `src/game/combat.ts`, `src/game/engine.ts`, `src/components/InventoryTab.tsx` | `CombatState.medicineUsedThisRound` | `tests/v040-batch1-potions-coating.test.ts` | 无 |
 | 同类药水增益不叠加/刷新规则、50% 百分比减伤上限与最低 1 伤保护 | VERIFIED | `src/game/config.ts`, `src/game/engine.ts`, `src/game/combat.ts` | `BLESSING_CURSE_PARAMS`, `POTION_RULES` | `tests/v040-batch1-potions-coating.test.ts` | 无 |
 | 血犬血清特殊机制（HP ≤ 4 拦截、×1.25 物理伤害、每回合限 1 次 +2 HP 吸血、致死截断） | VERIFIED | `src/game/combat.ts`, `src/game/engine.ts` | `CombatState.bloodhoundHealTriggeredThisRound` | `tests/v040-batch1-potions-coating.test.ts` | 无 |
-| 强化涂层（`applyCoatingToWeapon`、禁重涂、原位保留实例、`coatedWeaponInstanceIdsThisCombat` 换装按实例扣减） | VERIFIED | `src/game/types.ts`, `src/game/combat.ts`, `src/game/engine.ts` | `InventoryItem` 涂层字段、`CombatState` | `tests/v040-batch1-potions-coating.test.ts` | UI 涂层按钮将于 Batch 2 接入行囊页 |
+| 强化涂层（`applyCoatingToWeapon`、禁重涂、原位保留实例、`coatedWeaponInstanceIdsThisCombat` 换装按实例扣减） | VERIFIED | `src/game/types.ts`, `src/game/combat.ts`, `src/game/engine.ts`, `src/components/InventoryTab.tsx`, `src/App.tsx` | `InventoryItem` 涂层字段、`CombatState` | `tests/v040-batch1-potions-coating.test.ts`, `tests/v040-batch2-crafting.test.ts` | 无 |
 
 ### Batch 2：统一制作系统（25 个配方）
 
 | 功能项 | 状态 | 代码位置 | 依赖关系 | 测试文件 | 剩余问题 |
 | --- | --- | --- | --- | --- | --- |
-| 统一配方注册表 `CRAFT_RECIPES`（烹饪 3 + 锻造整备 8 + 炼金 14 = 25） | NOT STARTED | `src/game/types.ts`, `src/game/data/items.ts` | Batch 1 全部新增材料与药水；保留 `COOKING_RECIPES` 与 `FIELD_CRAFT_RECIPES` 兼容导出 | `tests/v040-batch2-crafting.test.ts`（待建） | 待实施 |
-| 统一接口 `attemptCraftRecipe` + 预览 `previewCraftRecipe`（确定性、失败零副作用、营地/猎屋炼金免体、野外扣体、火源优先级、不可堆叠择优、战斗封锁） | NOT STARTED | `src/game/engine.ts` | `consumeBestCandidateInstance`, `pickFireSourceInstance`, `actionStaminaError` | `tests/v040-batch2-crafting.test.ts`（待建） | 保留 `attemptCraftFieldRecipe`/`cookFoodWithMethod` 兼容转发 |
-| 全量 25 配方经济套利不变量与生肉库存守卫验证 | NOT STARTED | `src/game/data/items.ts`, `src/game/data/npcs.ts` | Rev 2.1 D2 经济口径 | `tests/v040-batch2-crafting.test.ts`（待建） | 待实施 |
-| 行囊页三工站基础制作控件与涂层按钮（不做视觉重构） | NOT STARTED | `src/components/InventoryTab.tsx`, `src/App.tsx` | `attemptCraftRecipe`, `applyCoatingToWeapon` | `tests/v040-batch2-crafting.test.ts`（待建） | 保留纯文字界面风格 |
+| 统一配方注册表 `CRAFT_RECIPES`（烹饪 3 + 锻造整备 8 + 炼金 14 = 25） | VERIFIED | `src/game/types.ts`, `src/game/data/items.ts` | Batch 1 全部新增材料与药水；保留 `COOKING_RECIPES` 与 `FIELD_CRAFT_RECIPES` 兼容导出 | `tests/v040-batch2-crafting.test.ts` | 无 |
+| 统一接口 `attemptCraftRecipe` + 预览 `previewCraftRecipe`（确定性、失败零副作用、营地/猎屋炼金免体、野外扣体、火源优先级、不可堆叠择优、战斗封锁） | VERIFIED | `src/game/engine.ts` | `consumeBestCandidateInstance`, `pickFireSourceInstance`, `actionStaminaError` | `tests/v040-batch2-crafting.test.ts` | 无 |
+| 全量 25 配方经济套利不变量与生肉库存守卫验证 | VERIFIED | `src/game/data/items.ts`, `src/game/data/npcs.ts` | Rev 2.1 D2 经济口径 | `tests/v040-batch2-crafting.test.ts` | 无 |
+| 行囊页三工站基础制作控件与涂层按钮（不做视觉重构） | VERIFIED | `src/components/InventoryTab.tsx`, `src/App.tsx` | `attemptCraftRecipe`, `applyCoatingToWeapon` | `tests/v040-batch2-crafting.test.ts` | 无 |
 
 ### Batch 3：材料获取与掉落
 

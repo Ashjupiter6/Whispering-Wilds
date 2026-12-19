@@ -44,6 +44,7 @@ import { FLOWERS_CATALOG, RAFFLESIA_GRANTED_LANGUAGES } from './data/flowers.ts'
 import {
   BASIC_RANDOM_FOODS,
   COOKING_RECIPES,
+  CRAFT_RECIPES,
   FIELD_CRAFT_RECIPES,
   FOOD_EFFECTS,
   getFieldCraftIngredients,
@@ -75,6 +76,7 @@ import {
   type PersistResult,
 } from './storage.ts';
 import type {
+  CraftRecipe,
   DeltaBadge,
   EndingType,
   EventResolution,
@@ -1988,9 +1990,11 @@ export function attemptCraftFieldRecipe(
   rng: () => number = Math.random
 ): { state: GameState; error?: LocalizedText } {
   if (!canAct(state)) return { state };
-  const recipe = FIELD_CRAFT_RECIPES.find((r) => r.id === recipeId);
-  if (!recipe) return { state };
-  return attemptCraftFieldRecipeDefinition(state, recipe, rng);
+  const legacy = FIELD_CRAFT_RECIPES.find((r) => r.id === recipeId);
+  if (legacy) return attemptCraftFieldRecipeDefinition(state, legacy, rng);
+  const unified = CRAFT_RECIPES.find((r) => r.id === recipeId && r.station !== 'cooking');
+  if (!unified) return { state };
+  return attemptCraftUnifiedNonCooking(state, unified, rng);
 }
 
 export function craftFieldRecipe(
@@ -1999,6 +2003,219 @@ export function craftFieldRecipe(
   rng: () => number = Math.random
 ): GameState {
   return attemptCraftFieldRecipe(state, recipeId, rng).state;
+}
+
+/** 营地与废弃猎屋炼金免体力节点列表 */
+export const FREE_ALCHEMY_NODE_IDS: ReadonlySet<string> = new Set(['camp_edge', 'hunter_cabin']);
+
+export function getEffectiveCraftStaminaCost(
+  state: GameState,
+  recipe: CraftRecipe,
+  cookMethod: 'torch' | 'stamina' = 'torch'
+): { rawCost: number; effectiveCost: number; freeByShelter: boolean } {
+  if (recipe.station === 'cooking') {
+    const raw = cookMethod === 'stamina' ? STATUS_CONFIG.cookStaminaCost : 0;
+    return {
+      rawCost: raw,
+      effectiveCost: computeEffectiveStaminaCost(state, raw),
+      freeByShelter: false,
+    };
+  }
+  const freeByShelter = Boolean(recipe.freeStaminaAtCampOrCabin && FREE_ALCHEMY_NODE_IDS.has(state.currentNodeId));
+  const raw = freeByShelter ? 0 : (recipe.staminaCost ?? 0);
+  return {
+    rawCost: raw,
+    effectiveCost: computeEffectiveStaminaCost(state, raw),
+    freeByShelter,
+  };
+}
+
+/**
+ * V0.4.0 统一制作预检（纯计算，零副作用，不抽随机数）
+ */
+export function previewCraftRecipe(
+  state: GameState,
+  recipe: CraftRecipe,
+  options?: { cookMethod?: 'torch' | 'stamina' }
+): {
+  state: GameState;
+  ingredients: Array<{ itemId: ItemId; quantity: number; hasEnough: boolean }>;
+  rawStaminaCost: number;
+  effectiveStaminaCost: number;
+  freeByShelter: boolean;
+  fireCost: number;
+  error?: LocalizedText;
+} {
+  const cookMethod = options?.cookMethod ?? 'torch';
+  const { rawCost: rawStaminaCost, effectiveCost: effectiveStaminaCost, freeByShelter } =
+    getEffectiveCraftStaminaCost(state, recipe, cookMethod);
+  const fireCost =
+    recipe.station === 'cooking' && cookMethod === 'stamina'
+      ? 0
+      : (recipe.fireDurabilityCost ?? 0);
+
+  const merged = new Map<ItemId, number>();
+  for (const ing of recipe.ingredients) {
+    merged.set(ing.itemId, (merged.get(ing.itemId) ?? 0) + ing.quantity);
+  }
+  const ingredients = Array.from(merged.entries()).map(([itemId, quantity]) => ({
+    itemId,
+    quantity,
+    hasEnough: countInventoryQuantity(state, itemId) >= quantity,
+  }));
+
+  const fail = (error: LocalizedText) => ({
+    state,
+    ingredients,
+    rawStaminaCost,
+    effectiveStaminaCost,
+    freeByShelter,
+    fireCost,
+    error,
+  });
+
+  if (!canAct(state)) return fail({ zh: '当前无法行动', en: 'Cannot act now' });
+  if (state.combat) {
+    const labelZh = recipe.station === 'cooking' ? '烹饪' : recipe.station === 'alchemy' ? '炼金' : '锻造';
+    const labelEn = recipe.station === 'cooking' ? 'cook' : recipe.station === 'alchemy' ? 'brew' : 'forge';
+    return fail({ zh: `战斗中无法进行${labelZh}`, en: `Cannot ${labelEn} during combat` });
+  }
+  if (
+    !ingredients.length ||
+    recipe.ingredients.some((i) => !Number.isSafeInteger(i.quantity) || i.quantity < 1) ||
+    !Number.isSafeInteger(fireCost) ||
+    fireCost < 0 ||
+    !Number.isSafeInteger(rawStaminaCost) ||
+    rawStaminaCost < 0
+  ) {
+    return fail({ zh: '配方材料数量或消耗无效', en: 'Invalid ingredient quantity or crafting cost' });
+  }
+
+  const missing = ingredients.find((ing) => !ing.hasEnough);
+  if (missing) {
+    const { name } = ITEMS_CATALOG[missing.itemId];
+    return fail({
+      zh: `材料不足：需要 ${missing.quantity} 份 ${name.zh}`,
+      en: `Missing material: need ${missing.quantity}× ${name.en}`,
+    });
+  }
+
+  const staminaError = actionStaminaError(state, rawStaminaCost);
+  if (staminaError) return fail(staminaError);
+
+  let next = state;
+  for (const { itemId: ingId, quantity: needed } of ingredients) {
+    next = consumeBestCandidateInstance(next, ingId, needed);
+  }
+
+  if (fireCost > 0) {
+    const fireItem = pickFireSourceInstance(
+      next.inventory,
+      fireCost,
+      next.equippedWeaponInstanceId
+    );
+    if (!fireItem) {
+      return fail({
+        zh: `没有耐久足够的火源（需要 ${fireCost} 点火源耐久）`,
+        en: `No fire source with enough durability (need ${fireCost})`,
+      });
+    }
+    const nextFireDur = Math.max(0, (fireItem.durability ?? 1) - fireCost);
+    next = {
+      ...next,
+      inventory: next.inventory
+        .map((it) =>
+          it.instanceId === fireItem.instanceId ? { ...it, durability: nextFireDur } : it
+        )
+        .filter((it) => !(it.itemId === 'pine_torch' && (it.durability ?? 0) <= 0)),
+      equippedWeaponInstanceId:
+        nextFireDur <= 0 && next.equippedWeaponInstanceId === fireItem.instanceId
+          ? null
+          : next.equippedWeaponInstanceId,
+    };
+  }
+
+  if (rawStaminaCost > 0) {
+    next = applyStaminaSpend(next, rawStaminaCost);
+  }
+
+  return {
+    state: next,
+    ingredients,
+    rawStaminaCost,
+    effectiveStaminaCost,
+    freeByShelter,
+    fireCost,
+    error: undefined,
+  };
+}
+
+function attemptCraftUnifiedNonCooking(
+  state: GameState,
+  recipe: CraftRecipe,
+  rng: () => number
+): { state: GameState; error?: LocalizedText } {
+  const plan = previewCraftRecipe(state, recipe);
+  if (plan.error) return { state, error: plan.error };
+
+  const qty = recipe.resultQuantity ?? 1;
+  // rng 仅用于产物实例初始化（Rev 2.1 D8），不参与成功判定、扣料与产量
+  const granted = grantItemToState(plan.state, recipe.result, qty, rng);
+  const next = granted.state;
+  const outDef = ITEMS_CATALOG[granted.grantedIds[0]];
+  const verbZh = recipe.station === 'alchemy' ? '你调和材料，炼成了' : '你将材料整备锻合，制成了';
+  const verbEn = recipe.station === 'alchemy' ? 'Brewed' : 'Crafted';
+
+  return {
+    state: {
+      ...next,
+      lastOutcome: {
+        narrative: {
+          zh: `${verbZh}[[${outDef.name.zh}]]${qty > 1 ? ` ×${qty}` : ''}。`,
+          en: `${verbEn} [[${outDef.name.en}]]${qty > 1 ? ` ×${qty}` : ''}.`,
+        },
+        badges: [{ kind: 'item', label: { zh: `+${outDef.name.zh}`, en: `+${outDef.name.en}` }, tone: 'positive' }],
+        worldRemembered: false,
+        wasDamage: false,
+        turnStamp: next.turn + 1,
+      },
+    },
+  };
+}
+
+/**
+ * V0.4.0 统一制作入口（支持烹饪 3 + 锻造整备 8 + 炼金 14 = 25 个配方，确定性成功，失败零副作用）
+ */
+export function attemptCraftRecipe(
+  state: GameState,
+  world: WorldHistory,
+  recipeId: string,
+  rng: () => number = Math.random,
+  options?: { cookMethod?: 'torch' | 'stamina' }
+): { state: GameState; world: WorldHistory; error?: LocalizedText } {
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
+
+  const recipe = CRAFT_RECIPES.find((r) => r.id === recipeId);
+  if (!recipe) {
+    const legacy = FIELD_CRAFT_RECIPES.find((r) => r.id === recipeId);
+    if (legacy) {
+      const legacyRes = attemptCraftFieldRecipeDefinition(state, legacy, rng);
+      return { state: legacyRes.state, world, error: legacyRes.error };
+    }
+    return {
+      state,
+      world,
+      error: { zh: `未知配方：${recipeId}`, en: `Unknown recipe: ${recipeId}` },
+    };
+  }
+
+  if (recipe.station === 'cooking') {
+    return cookFoodWithMethod(state, world, recipe.id, options?.cookMethod ?? 'torch', rng);
+  }
+
+  const res = attemptCraftUnifiedNonCooking(state, recipe, rng);
+  return { state: res.state, world, error: res.error };
 }
 
 /**
