@@ -2,6 +2,20 @@
 
 游戏版本取自 [`APP_VERSION`](src/game/config.ts)。下表日期使用本地提交时间（UTC+8）。
 
+## V0.4.0 全面玩法完成集成基线（`integration/v040-full` · 尚未合入 main / 未推送）· 2026-12-19
+
+- **唯一集成基线保全（`ceedd67`）**：核查全部分支与 worktree 真实祖先拓扑，基于 `integration/v040-phase2`（`fed3432`，整合 Phase 1 `7590bb7` 与 Phase 2 Batch 1–2 `5d4d711`）合并 `feat/v040-phase2-batch3`（`9108ddc`），建立唯一清晰基线 `integration/v040-full`；保留全部历史分支、worktree 与 `docs/design/` 未提交 Rev 2.1 原稿。
+- **终局目录、战斗机制与双形态最终 BOSS（`b815c59`）**：
+  - 新增 5 把终局武器（`ebony_club` 乌木大棒、`antler_warblade` 鹿角战刃、`soul_scourge` 灵魂鞭挞、`mantis_twin_blades` 螳螂双刃、`life_blade` 「生命」圣刃）、5 种终局材料（`tree_heart`、`nightmare_matter`、`soul_fragment`、`mantis_left_arm`、`mantis_right_arm`）、终局法术 `dragon_roar`（龙吟四海，18 MP / -6 SAN / 28 焰伤 / 削弱下 2 次反击 -4 / 每战限 1 次）及对应法卷 `tome_dragon_roar`、被动护符遗物 `obituary_slip`（死亡通知单）。
+  - 新增 5 个零套利终局锻造配方（`CRAFT_RECIPES` 扩充至 30 个）。
+  - 新增 7 种终局敌怪与 BOSS：`mantis_god`（双臂智能互补掉落）、`omniscience_skull`、`boss_raven`（每 3 次反击振翼闪避下一次普攻）、`boss_treant`（每反击再生，火焰/生命圣刃抑止）、`boss_shadow_lord`（暗裔穿防+低理智狂化），以及双形态最终 BOSS `boss_wilds_heart_form1` → 原地无缝转阶段 `boss_wilds_heart_form2`（转阶段免反击、二形态暗裔穿防 + 每第 2 次反击再生 + 火焰/生命圣刃/龙吟四海抑止）。
+  - 新增 `combatVictoryRewards` 仅战胜发奖门控、4 条声誉/NPC 联动胜利结局（`VICTORY_DAWN_WARDEN` / `VICTORY_VERDANT_CYCLE` / `VICTORY_ABYSSAL_SOVEREIGN` / `VICTORY_ASHEN_LONER`）及 `EndChronicleCard` 双语呈现、`parchmentRelayCount` 合法性校验与 `WILDS_HEART_SLAIN_WORLD_FLAG` 跨周目持久化。
+- **27 项事件隔离全面解封与终局剧情闭环（`dda005d`）**：
+  - 逐项补齐实体依赖、资源扣费、失败路径与防重复领取规则，解封 `arcMycelium.ts`（14/14）与 `arcRavenTrade.ts`（13/13）全部 27 项 `pendingFeatureTag`（残留 0），并清除内部 `【隐藏·` 前缀、统一中英文法力提示与零套利定价。
+  - 新增 `src/game/events/packs/v040EndgameContent.ts`（7 个 `endgame_v040` 事件，营地与荒野核心零侵入，全事件配备无前置安全退出，覆盖螳螂神、全知头骨、枯荣古树人、暗影茶席、风脊龙吼碑、陨落铁匠窖藏与渡鸦提前结账跨代包裹兑现）。
+  - 升级 `main_wilds_core_finale`：保留原双结局，接入 `confront_wilds_heart` 最终 BOSS 战与战后 4 条声誉归宿（含零阵营门槛保底结局）。
+- **全量自动化验证与数值平衡（`67dddf6`）**：新增 4 份终局与平衡回归套件（`v040-endgame-combat-weapons`、`v040-endgame-events-unblock`、`v040-endgame-balance-matrix`、`v040-endgame-full-run-storage`），更新 13 份旧目录/隔离断言；`tsc --noEmit`、全量测试套件与 `vite build` 全部通过。详见 [V040_FINAL_GAMEPLAY_AUDIT.md](docs/development/V040_FINAL_GAMEPLAY_AUDIT.md)。
+
 ## V0.4.0 第一阶段集成候选 · 2026-12-19
 
 - 在 `integration/v040-phase1` 合并 QA 与第一阶段。交易只维护同场余量，兼容旧版已购数。新增物品另掷一次，保留每件旧物和新物各自的原有概率。

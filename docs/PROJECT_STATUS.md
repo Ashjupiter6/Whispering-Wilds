@@ -1,5 +1,18 @@
 # 项目交接与工程状态
 
+## V0.4.0 全面玩法完成集成基线（`integration/v040-full`）· 2026-12-19
+
+**Whispering Wilds V0.4.0 全面玩法完成工程已在唯一集成基线分支 `integration/v040-full` 完成落地并通过全量自动化验证（`tsc --noEmit`、全量测试套件与 `vite build` 全部通过；未合并 `main`、未推送 GitHub，等待下一阶段统一 UI 改造与真实浏览器端到端试玩验收）。**
+
+| 核对项 | 结果 |
+| --- | --- |
+| 唯一集成基线与提交链 | `integration/v040-full`：合并基线 `ceedd67`（整合 `integration/v040-phase2` `fed3432` + `feat/v040-phase2-batch3` `9108ddc`，完整保留 Phase 1 商店/材料/炼金与 Phase 2 Batch 1–3 全部成果）→ `b815c59`（终局目录、战斗引擎、双形态最终 BOSS、存档扩展与 4 条声誉结局）→ `dda005d`（27 项隔离全面解封、7 个终局事件、`main_wilds_core_finale` 六结局）→ `67dddf6`（4 份终局/平衡/全流程存档回归套件与旧测试对齐）。历史分支、worktree 与 `docs/design/` 两份未提交 Rev 2.1 原稿均完好保留未动 |
+| 自动化验证（`VERIFIED`） | `npm.cmd run lint`（`tsc --noEmit`）0 错误；`npm.cmd test` 全量测试套件 0 失败 0 跳过（含新增 4 份终局测试套件 `v040-endgame-combat-weapons` / `v040-endgame-events-unblock` / `v040-endgame-balance-matrix` / `v040-endgame-full-run-storage`，完整保留既有全部有效回归）；`validateEventRegistry()` 返回 `[]`；`npm.cmd run build`（Vite 8.4.4，1710 modules，281ms）通过 |
+| 完整内容目录 | 物品 **106** 件（含 5 把终局武器：`ebony_club` / `antler_warblade` / `soul_scourge` / `mantis_twin_blades` / `life_blade`、5 种终局材料：`tree_heart` / `nightmare_matter` / `soul_fragment` / `mantis_left_arm` / `mantis_right_arm`、法卷 `tome_dragon_roar` 与遗物 `obituary_slip`）；法术 **20** 个（新增终局法术 `dragon_roar` 龙吟四海）；敌人/BOSS **31** 种（新增 `mantis_god` / `omniscience_skull` / `boss_raven` / `boss_treant` / `boss_shadow_lord` 与双形态最终 BOSS `boss_wilds_heart_form1` → `boss_wilds_heart_form2`）；统一制作配方 **30** 个（烹饪 3 + 锻造 13 + 炼金 14，全量零套利）；事件 **192** 个（原 152 基线 SHA-256 指纹零变动 + 33 个 `phase2_proto` + 7 个 `endgame_v040`）、选项 **560** 组、**剩余 `pendingFeatureTag` 隔离项 0**（全部 27/27 按真实依赖与规则解封） |
+| 终局与六条胜利结局 | `main_wilds_core_finale` 保留经典双结局（`VICTORY_BEACON` / `VICTORY_COVENANT`），新增 `confront_wilds_heart` 触发双形态最终 BOSS 战；击破后解锁 4 条声誉/NPC 联动结局：`VICTORY_DAWN_WARDEN`（破晓守望者）、`VICTORY_VERDANT_CYCLE`（翠林轮回）、`VICTORY_ABYSSAL_SOVEREIGN`（深渊主宰）与零阵营门槛保底结局 `VICTORY_ASHEN_LONER`（灰烬孤旅，杜绝终局死路） |
+| 真实引擎平衡与系统闭环 | 真实引擎多流派模拟验证（双刃物理爆发 / 生命续航 / 鹿角火伤法术 / 暗裔魂刃）均可在合理回合数内通关双形态荒野之心（不存在唯一解），零备战初始角色无法无准备秒杀且保留撤退脱身路径；实测阶段揪出并修复了 `nightmare_matter` 事件买价套利漏洞（18G → 34G）与 `boss_wilds_heart_form2` 每回合误触发再生 / `life_blade` 未阻断再生的实现偏差 |
+| `IMPLEMENTED` vs `VERIFIED` 边界 | 核心引擎、目录闭环、27 项解封、双形态 BOSS、六结局、数值平衡矩阵、V0.1/V2 存档迁移与生产构建均为自动化 **`VERIFIED`**；真实浏览器交互试玩、多标签页人工实测与下一阶段统一 UI 改造标记为 **`IMPLEMENTED`（待人工/浏览器验收）**，详见独立审计报告 [V040_FINAL_GAMEPLAY_AUDIT.md](development/V040_FINAL_GAMEPLAY_AUDIT.md) |
+
 ## V0.4.0 第二阶段第三批原型开发分支（`feat/v040-phase2-batch3`）· 2026-12-19
 
 **Phase 2 Batch 3（+4 探索/经济法术、+4 法卷、+4 自然学习入口、独立 27 项事件解封裁定表与补充战斗/回归审计）已在独立 worktree（`D:\whispering-wilds-phase2-b3`）基于 `5d4d711` 完成分批实施与全量验证（所有 Phase 2 项均标 `IMPLEMENTED` 待真实浏览器验收；未合并、未推送）。**

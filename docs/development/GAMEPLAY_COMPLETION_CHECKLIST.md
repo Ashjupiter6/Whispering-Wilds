@@ -1,12 +1,18 @@
 # Whispering Wilds — 核心玩法完成度清单（Gameplay Completion Checklist）
 
 > **建立日期**：2026-12-19
-> **基线提交**：`main` `6ea17b0`（`APP_VERSION = 'V0.3.2'`），已建独立开发分支 `feat/v040-gameplay-completion`
-> **状态口径**：`NOT STARTED`（未开始）· `IN PROGRESS`（进行中）· `IMPLEMENTED`（已实现待全量验收）· `VERIFIED`（已实现且通过对应回归测试与构建）· `BLOCKED`（依赖未批准数值/冻结项/设计待定，禁止擅自臆造）
+> **当前唯一集成基线**：`integration/v040-full`（自合并基线 `ceedd67` 推进至 `67dddf6`，`APP_VERSION` 维持兼容；历史 `main` 基线 `6ea17b0` / `7590bb7` 与全部旧 worktree 完整保留）
+> **状态口径**：`NOT STARTED`（未开始）· `IN PROGRESS`（进行中）· `IMPLEMENTED`（已实现待真实浏览器交互试玩验收）· `VERIFIED`（已实现且通过对应自动化引擎/回归/平衡测试与生产构建）· `BLOCKED`（依赖未批准设计/冻结项）
 
 ---
 
-> 集成复核见[独立审计报告](V040_PHASE1_INTEGRATION_AUDIT.md)。本清单的基线与第二阶段依赖仅记录第一阶段开发时的状态。
+> **V0.4.0 全面玩法完成总览（2026-12-19）**：原第二阶段与终局所有核心模块已在 `integration/v040-full` 完成收口并通过全量自动化验证（独立审计见 [V040_FINAL_GAMEPLAY_AUDIT.md](V040_FINAL_GAMEPLAY_AUDIT.md)）：
+> - **目录闭环（`VERIFIED`）**：物品 106 件、法术 20 个（含 `dragon_roar`）、敌人/BOSS 31 种（含双形态最终 BOSS `boss_wilds_heart_form1` → `form2`）、统一配方 30 个（全量零套利）、事件 192 个 / 560 选项。
+> - **27 项隔离解封（`VERIFIED`）**：`arcMycelium.ts`（14/14）与 `arcRavenTrade.ts`（13/13）全部按真实实体依赖、资源扣费、失败路径与防重复领取规则解封，`pendingFeatureTag` 残留 **0**。
+> - **终局与六结局（`VERIFIED`）**：新增 7 个 `endgame_v040` 事件与 `main_wilds_core_finale` 双形态最终 BOSS 战 + 4 条声誉联动结局（含零门槛保底结局 `VICTORY_ASHEN_LONER`）+ 原 2 条经典结局。
+> - **真实浏览器体验与 UI 重构（`IMPLEMENTED` / 下一阶段）**：纯文字玩法已全部闭环，UI 视觉重构按要求暂缓至下一阶段；真实浏览器人工长局与多标签页联调列为剩余验收项。
+
+> 第一阶段历史集成复核见[第一阶段审计报告](V040_PHASE1_INTEGRATION_AUDIT.md)。下方正文保留各阶段基线审计轨迹以便追溯。
 
 ## 零、真实开发基线审计快照
 
