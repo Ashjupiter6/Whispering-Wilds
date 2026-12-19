@@ -412,15 +412,15 @@ export function WildsMap({
                 >
                   <span>{target.name[lang]}</span>
                   <span className="text-[10px] text-[#5b5347]">
-                    (
-                    {isBacktrack
-                      ? lang === 'zh'
-                        ? '折返'
-                        : 'Back'
-                      : lang === 'zh'
-                        ? `呼唤${target.depthWildsCall}`
-                        : `Wilds Call ${target.depthWildsCall}`}
-                    )
+                    {`(${
+                      isBacktrack
+                        ? lang === 'zh'
+                          ? '折返'
+                          : 'Back'
+                        : lang === 'zh'
+                          ? `呼唤${target.depthWildsCall}`
+                          : `Wilds Call ${target.depthWildsCall}`
+                    })`}
                   </span>
                   {hasCorpse && <Skull className="h-3 w-3 text-[#9a342a]" />}
                 </button>
