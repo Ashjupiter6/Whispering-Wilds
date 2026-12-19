@@ -92,7 +92,7 @@ export function CombatPanel({
             {lang === 'zh' ? '当前武器：' : 'Weapon: '}
             <strong className="text-[#241911]">
               {weapon
-                ? `${ITEMS_CATALOG[weapon.itemId].name[lang]} (耐久 ${weapon.durability}/${weapon.maxDurability})`
+                ? `${ITEMS_CATALOG[weapon.itemId].name[lang]} (${lang === 'zh' ? '耐久' : 'Durability'} ${weapon.durability}/${weapon.maxDurability})`
                 : lang === 'zh'
                   ? '空手（受反击伤害更高）'
                   : 'Unarmed (higher counter risk)'}

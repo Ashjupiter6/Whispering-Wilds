@@ -75,7 +75,7 @@ flowchart TD
 
 ### 从按钮到效果
 
-- App 用 `getVisibleEventChoices` 过滤并连续编号。`resolveEventChoice` 重新调用 `evaluateChoiceAvailability` 校验原始选项。战斗或交易期间不执行普通选择。黑浆果仅在合法请求后从合法集合重抽，凭据记录实际结算的选项。
+- App 用 `getVisibleEventChoices` 过滤并连续编号。展示、资格检查和 `resolveEventChoice` 共用 `evaluateEventChoice`，每次根据当前状态解析 `variant` 的提示、条件、法力和效果。返回 `null` 时隐藏该路线。战斗或交易期间不执行普通选择。黑浆果仅在合法请求后从合法集合重抽，凭据记录实际结算的选项。
 - [resolver.ts](../src/game/events/resolver.ts) 的 `resolveChoiceEffect` 优先执行 `resolve`，否则复制 `effect`。展开 `rewardPool` 并过滤未声明世界标记。`pendingFeatureTag` 阻止未开放效果。解释器只生成 `EventResolution`，引擎负责应用。
 - 引擎在候选状态上处理体力，核对材料、组合数量、火源耐久、金币与法力。费用不足返回原状态和错误。直接伤害致死会在奖励登记前终止。存活后登记完成、处理资源与实例、关系、延迟项和记忆。
 - 触发结局、进入战斗、打开交易会分别提前返回。普通选择执行 Tick，多选留场项继续停留，其余进入下一事件。延迟项可能在安排它的当次 Tick 就递减，到期后由下一次选事件消费。
@@ -105,6 +105,7 @@ flowchart TD
 - **敌方阶段**先处理敌人中毒，再处理凝霜、玩家流血与反击。敌人被毒杀可正常结算胜利。玩家致死则中断。胜利经 `finalizeCombatVictory` 发放战利品、登记击杀，回到引擎执行 Tick 和选事件。
 - **撤退和续战**使用 `computeRetreatPreview`、`attemptCombatRetreat` 和 `checkCombatContinuation`。战斗中只计真实可执行的战斗、准备与恢复手段。读档或行囊变动后重新检查，避免重放上一回合。
 - **交易**由 `buildNpcTradeSession` 按阵营、关系、敌意与世界状态生成报价和库存。`buyFromTradeSessionWithWorld` 核销首件折扣并保留已减库存，出售按实例操作。`TradePanel` 关闭后回到当前剧情。切图、退市或击杀交易中的唯一 NPC 时关闭会话。事件选择、开店、买卖和读档都复核唯一 NPC 的死亡记录。正式出售及脱困预判向 `sellItemToTradeSession` 传入当前世界，省略世界的兼容调用只能核对本局记录。
+- **遭遇库存**　可选的 `GameState.encounterShop` 记录本局、世代、节点、事件、遭遇序号、入口、商人和商品余量。关闭面板令报价失效，重开按当前状态复核报价并沿用余量，不再结算事件。脱困预判检查能否实际买到补给。读档保留当前遭遇，旧档可以从有效的开店报价恢复库存。正常存档在同一遭遇不能增加或删除已记录的余量。新遭遇、切图或重开角色清空库存记录。
 - **单件卖价**由 [getItemSellPrice](../src/game/data/items.ts) 统一计算，面板和引擎共用。基础价乘 55%，再按实例剩余耐久或充能比例折算，最后向下取整，最低 1 金币。武器折算比例至少为 20%，避免损坏时反而涨价。堆叠物和不含消耗属性的物品沿用原单价。
 
 ### V0.3.2 Batch 2.1 战斗边界

@@ -1,4 +1,4 @@
-import { NPCS_CATALOG, pickEphemeralNpcName } from './data/npcs.ts';
+import { NPCS_CATALOG, pickEphemeralNpcName, snapshotShop, tradeBelongsToRun } from './data/npcs.ts';
 import {
   GAME_EVENTS_MAP,
   getChoiceById,
@@ -18,6 +18,17 @@ import type {
 export function getEventRepeatScope(event: GameEvent): EventRepeatScope {
   if (event.repeatPolicy?.scope) return event.repeatPolicy.scope;
   return event.unique ? 'once_per_run' : 'repeatable';
+}
+
+/** 升级前开着的报价仍有余量。动态商队入口由限次领取记录识别，普通商人由事件定义识别。 */
+export function recoverOpenShop(state: GameState) {
+  const trade = state.trade;
+  if (!trade || !tradeBelongsToRun(state)) return undefined;
+  const event = GAME_EVENTS_MAP[state.currentEventId];
+  const claimed = state.eventRewardClaims[state.currentEventId];
+  const choice = event?.choices.find(c => c.effect?.openTradeNpcId === trade.npcId ||
+    (c.id === claimed && c.resolve));
+  return choice ? snapshotShop(state, trade, choice.id) : undefined;
 }
 
 function claimKey(event: GameEvent, nodeId: string, choice: EventChoice): string | undefined {
@@ -192,6 +203,10 @@ export function enterEvent(
     eventCompletionCounts: { ...(state.eventCompletionCounts ?? {}) },
     eventLastCompletedTurn: { ...(state.eventLastCompletedTurn ?? {}) },
     activeEventSeq: nextSeq,
+    // 同节点也可能重新遭遇相同商人，旧报价不能挂回新遭遇。
+    tradeRevision: state.trade || state.encounterShop ? (state.tradeRevision ?? 0) + 1 : state.tradeRevision,
+    trade: null,
+    encounterShop: undefined,
     ephemeralNpcNames: nextEphemeralNames,
   };
   return {

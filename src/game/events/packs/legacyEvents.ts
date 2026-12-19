@@ -812,10 +812,10 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
         id: 'trade_wanderer',
         label: { zh: '查看散商的货物', en: 'Browse the tinker’s pack' },
         staminaCost: 0,
-        resolve: () => ({
+        effect: {
           narrative: { zh: '散商解下竹篓绳结，摆出几样实用补给。', en: 'The tinker unlaces his pack for trade.' },
           openTradeNpcId: 'wanderer_peddler',
-        }),
+        },
       },
       {
         id: 'rob_wanderer',
@@ -878,10 +878,10 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
         label: { zh: '以礼相待，请求交易霜铁重器', en: 'Show respect and request trade' },
         hint: { zh: '若曾杀害霜裔或声誉过低将被拒绝', en: 'Refused if you carry Frostborn killing aura' },
         staminaCost: 0,
-        resolve: () => ({
+        effect: {
           narrative: { zh: '霜裔战士审视了你的双手，缓缓开口回应。', en: 'The Frostborn inspects your hands before replying.' },
           openTradeNpcId: 'frost_scout',
-        }),
+        },
       },
       {
         id: 'challenge_frost_scout',
@@ -921,10 +921,10 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
         id: 'trade_fungoid',
         label: { zh: '与菌裔交换菌药与植物', en: 'Trade with the Fungoid Gatherer' },
         staminaCost: 0,
-        resolve: () => ({
+        effect: {
           narrative: { zh: '菌裔轻轻点头，摊开苔藓布上的货物。', en: 'The fungoid nods silently and displays its wares.' },
           openTradeNpcId: 'fungoid_forager',
-        }),
+        },
       },
       {
         id: 'slay_fungoid',
@@ -964,10 +964,10 @@ const RAW_LEGACY_GAME_EVENTS: GameEvent[] = [
         id: 'trade_darkkin_drifter',
         label: { zh: '与暗裔流民做笔交易', en: 'Trade with the Darkkin Drifter' },
         staminaCost: 0,
-        resolve: () => ({
+        effect: {
           narrative: { zh: '暗裔掀开半边黑纱，无声地指向摊开的奇异物品。', en: 'The drifter parts its veil and gestures to dark wares.' },
           openTradeNpcId: 'darkkin_drifter',
-        }),
+        },
       },
       {
         id: 'attack_darkkin_drifter',

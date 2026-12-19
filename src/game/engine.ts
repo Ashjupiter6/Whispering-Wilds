@@ -26,8 +26,8 @@ import {
   type CombatTurnCallbacks,
 } from './combat.ts';
 import { GAME_EVENTS_MAP } from './data/events.ts';
-import { enterEvent, recordEventResolution } from './eventProgress.ts';
-import { evaluateChoiceAvailability } from './events/conditions.ts';
+import { enterEvent, recordEventResolution, recoverOpenShop } from './eventProgress.ts';
+import { evaluateChoiceAvailability, evaluateEventChoice } from './events/conditions.ts';
 import { resolveChoiceEffect } from './events/resolver.ts';
 import { selectNextEvent } from './events/selector.ts';
 import {
@@ -55,6 +55,8 @@ export { buildOutcomeDeltaBadges } from './outcomeBadges.ts';
 import {
   NPCS_CATALOG,
   buildNpcTradeSession,
+  currentEncounterShop,
+  snapshotShop,
   isUniqueNpcSlain,
   tradeBelongsToRun,
   resolveNpcDisplayName,
@@ -602,6 +604,15 @@ function canRecoverInField(state: GameState, world?: WorldHistory): boolean {
 }
 
 function canBuyRecovery(state: GameState, world?: WorldHistory): boolean {
+  if (!state.trade) {
+    const shop = currentEncounterShop(state);
+    if (!shop) return false;
+    const entry = GAME_EVENTS_MAP[shop.eventId]?.choices.find(c => c.id === shop.choiceId);
+    if (!entry) return false;
+    const availability = evaluateChoiceAvailability(entry, state, world);
+    if (!availability.visible || availability.disabledReason) return false;
+    state = { ...state, trade: buildNpcTradeSession(shop.npcId, state, world) };
+  }
   const trade = state.trade;
   if (!trade || trade.refusedReason || !tradeBelongsToRun(state, world)) return false;
   if (trade.firstItemDiscountActive && (!world || getConsumableCaravanDiscountGen(world, state.generation) === null)) {
@@ -689,7 +700,10 @@ export function canPerformAnyStaminaAction(state: GameState, world?: WorldHistor
 
   const ev = GAME_EVENTS_MAP[state.currentEventId];
   if (ev) {
+    const shop = currentEncounterShop(state);
     for (const ch of ev.choices) {
+      // 重新查看库存不是推进剧情的行动。能否实际购得补给由 canBuyRecovery 判断。
+      if (ch.id === shop?.choiceId) continue;
       const av = evaluateChoiceAvailability(ch, state, world);
       if (av.visible && !av.disabledReason) return true;
     }
@@ -2227,6 +2241,7 @@ export function moveToMapNode(
     turn: nextTurn,
     currentNodeId: targetNodeId,
     trade: null,
+    encounterShop: undefined,
     tradeRevision: (state.tradeRevision ?? 0) + 1,
     wildsCall: nextWildsCall,
     weather: nextWeather,
@@ -2598,6 +2613,10 @@ export function buyFromTradeSessionWithWorld(
 
   const npcId = state.trade.npcId;
   const fac = state.trade.faction;
+  const shop = currentEncounterShop(state);
+  if (shop) {
+    next = { ...next, encounterShop: { ...shop, remaining: { ...shop.remaining, [itemId]: offer.stock - 1 } } };
+  }
   const relBonus = 3;
 
   let nextWorld = world;
@@ -2688,7 +2707,8 @@ export function sellItemToTradeSession(state: GameState, instanceId: string, wor
 
 export function closeTradeSession(state: GameState): GameState {
   if (!canAct(state) || !state.trade) return state;
-  return { ...state, trade: null, tradeRevision: (state.tradeRevision ?? 0) + 1 };
+  const encounterShop = state.encounterShop ?? recoverOpenShop(state);
+  return { ...state, encounterShop, trade: null, tradeRevision: (state.tradeRevision ?? 0) + 1 };
 }
 
 /**
@@ -2707,14 +2727,18 @@ export function resolveEventChoice(
   if (!event) return { state, world };
 
   // 必须先验证原始请求，过期点击不能消费黑浆果或触发另一个选项。
-  const choices = event.choices.map((choice) => ({
-    choice,
-    ...evaluateChoiceAvailability(choice, state, world),
-  }));
-  const legal = choices.filter((entry) => entry.visible && !entry.disabledReason);
+  const choices = event.choices.map(choice => evaluateEventChoice(choice, state, world));
+  const legal = choices.filter(({ availability }) => availability.visible && !availability.disabledReason);
   const requested = legal.find((entry) => entry.choice.id === choiceId);
   if (!requested) {
-    return { state, world, error: choices.find((entry) => entry.choice.id === choiceId)?.disabledReason };
+    return { state, world, error: choices.find((entry) => entry.choice.id === choiceId)?.availability.disabledReason };
+  }
+  const shop = currentEncounterShop(state);
+  // 重新查看本次遭遇的商店是面板操作，不消耗黑浆果，也不再次结算交易事件。
+  if (shop?.choiceId === choiceId) {
+    const target = resolveChoiceEffect(event, requested.choice, state, world, rng).openTradeNpcId;
+    if (target !== shop.npcId) return { state, world };
+    return { state: { ...state, trade: buildNpcTradeSession(shop.npcId, state, world) }, world };
   }
   const randomize = state.statuses.randomizeNextChoice;
   const { choice } = randomize ? legal[Math.floor(rng() * legal.length)] : requested;
@@ -2730,6 +2754,10 @@ export function resolveEventChoice(
   const res: EventResolution = resolveChoiceEffect(event, choice, next, world, rng);
   // 动态选项也必须在扣费和写入事件凭据前复核交易对象。
   if (res.openTradeNpcId && isUniqueNpcSlain(res.openTradeNpcId, next, world)) return { state, world };
+  // 请求其他选项时，黑浆果仍可能抽中已开过的商店。
+  if (shop && choice.id === shop.choiceId && res.openTradeNpcId === shop.npcId) {
+    return { state: { ...next, trade: buildNpcTradeSession(shop.npcId, next, world) }, world };
+  }
   const costErr = validateResolutionCosts(next, res);
   if (costErr) {
     return { state, world, error: costErr };
@@ -3155,6 +3183,7 @@ export function resolveEventChoice(
     next = {
       ...next,
       trade,
+      encounterShop: snapshotShop(next, trade, choice.id),
       lastOutcome: {
         narrative: res.narrative,
         badges: buildOutcomeDeltaBadges(state, next, badges),

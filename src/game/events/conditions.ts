@@ -1,7 +1,7 @@
 import { RESOURCE_CONFIG, WILDS_CALL_CONFIG } from '../config.ts';
 import { actionStaminaError, canAct } from '../actionRules.ts';
 import { ITEMS_CATALOG } from '../data/items.ts';
-import { isUniqueNpcSlain, NPCS_CATALOG, RACE_LABELS } from '../data/npcs.ts';
+import { currentEncounterShop, isUniqueNpcSlain, NPCS_CATALOG, RACE_LABELS } from '../data/npcs.ts';
 import { SPELLS_CATALOG } from '../data/spells.ts';
 import {
   alreadyResolved,
@@ -343,14 +343,31 @@ export function evaluateChoiceAvailability(
   state: GameState,
   world?: WorldHistory
 ): { visible: boolean; disabledReason?: LocalizedText } {
+  return evaluateEventChoice(choice, state, world).availability;
+}
+
+export function evaluateEventChoice(source: EventChoice, state: GameState, world?: WorldHistory) {
+  const variant = source.variant?.(state, world);
+  const choice = variant ? { ...source, ...variant, variant: undefined } : source;
+  const availability = variant === null
+    ? { visible: false }
+    : checkChoice(choice, state, world, source.condition?.pendingFeatureTag);
+  return { choice, availability };
+}
+
+function checkChoice(
+  choice: EventChoice, state: GameState, world?: WorldHistory, sourceTag?: PendingFeatureTag
+): { visible: boolean; disabledReason?: LocalizedText } {
   if (!canAct(state)) return { visible: false };
   const cond = choice.condition;
   const activeEvent = GAME_EVENTS_MAP[state.currentEventId];
-  const merchant = choice.effect?.openTradeNpcId;
+  const shop = currentEncounterShop(state);
+  const reopening = shop && shop.choiceId === choice.id;
+  const merchant = reopening ? shop.npcId : choice.effect?.openTradeNpcId;
   if (merchant && isUniqueNpcSlain(merchant, state, world)) return { visible: false };
 
   // Fail-Closed：未接入法术、未核实机制及待平衡特性绝不向玩家展示，且后端严格拦截
-  const pendingTag = choice.pendingFeatureTag ?? cond?.pendingFeatureTag ?? activeEvent?.pendingFeatureTag;
+  const pendingTag = choice.pendingFeatureTag ?? sourceTag ?? cond?.pendingFeatureTag ?? activeEvent?.pendingFeatureTag;
   if (pendingTag) {
     return {
       visible: false,
@@ -717,7 +734,9 @@ export function evaluateChoiceAvailability(
     };
   }
 
-  if (alreadyResolved(state, choice, world)) {
+  // 限次遭遇只允许重新查看已选商店，不重领事件奖励或开放其他分支。
+  if (alreadyResolved(state, choice, world) &&
+      !(reopening && state.eventRewardClaims[state.currentEventId] === choice.id)) {
     return { visible: true, disabledReason: { zh: '本周目已领取', en: 'Already claimed this run' } };
   }
 
@@ -763,10 +782,17 @@ export function getVisibleEventChoices(
     availability: { visible: boolean; disabledReason?: LocalizedText };
   }> = [];
   let displayIndex = 1;
-  for (const choice of event.choices) {
-    const availability = evaluateChoiceAvailability(choice, state, world);
+  const shop = currentEncounterShop(state);
+  for (const source of event.choices) {
+    const { choice, availability } = evaluateEventChoice(source, state, world);
     if (!availability.visible) continue;
-    result.push({ choice, displayIndex, availability });
+    const shown = shop?.eventId === event.id && shop.choiceId === choice.id
+      ? { ...choice, hint: {
+          zh: '查看本次交易的剩余库存，不补货，不推进回合',
+          en: 'View remaining stock. No restock or turn cost.',
+        } }
+      : choice;
+    result.push({ choice: shown, displayIndex, availability });
     displayIndex += 1;
   }
   return result;

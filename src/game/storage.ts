@@ -5,6 +5,7 @@ import {
   isAuthorizedMemoryFlag,
   isAuthorizedWorldFlag,
   isValidWorldEventClaim,
+  recoverOpenShop,
   restoreEventProgress,
 } from './eventProgress.ts';
 import {
@@ -16,7 +17,8 @@ import {
 } from './events/worldRelations.ts';
 import { canAct, isCaravanAssaultTarget } from './actionRules.ts';
 import { STATUS_CONFIG } from './config.ts';
-import { buildNpcTradeSession, NPCS_CATALOG, tradeBelongsToRun } from './data/npcs.ts';
+import { buildNpcTradeSession, currentEncounterShop, initialTradeStock, NPCS_CATALOG, tradeBelongsToRun } from './data/npcs.ts';
+import { getChoiceById } from './events/registry.ts';
 
 export const RUN_STORAGE_KEY = 'whispering_wilds_run_v01';
 export const WORLD_STORAGE_KEY = 'whispering_wilds_world_v01';
@@ -374,10 +376,29 @@ function validGrowthEntry(entry: unknown, counter: 'studies' | 'feeds'): boolean
     (entry.rewarded === undefined || typeof entry.rewarded === 'boolean');
 }
 
+function validEncounterShop(shop: unknown): boolean {
+  if (shop === undefined) return true;
+  if (!isPlainRecord(shop) || typeof shop.runId !== 'string' || !shop.runId ||
+      !Number.isSafeInteger(shop.generation) || !Number.isSafeInteger(shop.eventSeq) ||
+      (shop.eventSeq as number) < 0 || typeof shop.nodeId !== 'string' ||
+      typeof shop.npcId !== 'string' || !Object.hasOwn(NPCS_CATALOG, shop.npcId) ||
+      typeof shop.eventId !== 'string' || typeof shop.choiceId !== 'string' ||
+      !isPlainRecord(shop.remaining)) return false;
+  const npcId = shop.npcId;
+  const choice = getChoiceById(shop.eventId, shop.choiceId);
+  if (!choice || (!choice.resolve && choice.effect?.openTradeNpcId !== npcId)) return false;
+  return Object.entries(shop.remaining).every(([id, count]) => {
+    if (!Object.hasOwn(ITEMS_CATALOG, id) || typeof count !== 'number' || !Number.isSafeInteger(count)) return false;
+    const limit = initialTradeStock(npcId, id as keyof typeof ITEMS_CATALOG);
+    return limit > 0 && count >= 0 && count <= limit;
+  });
+}
+
 /** 兼容旧档缺项。读取信封和提交候选必须使用相同的标记校验。 */
 function validRunHistory(raw: Partial<Record<
-  'growth' | 'cursedBladeCapApplied' | 'hasToxicSpore' | 'combat' | 'currentEventId', unknown
+  'growth' | 'cursedBladeCapApplied' | 'hasToxicSpore' | 'combat' | 'currentEventId' | 'encounterShop', unknown
 >>): boolean {
+  if (!validEncounterShop(raw.encounterShop)) return false;
   const { growth, cursedBladeCapApplied, hasToxicSpore, combat } = raw;
   if (cursedBladeCapApplied !== undefined && typeof cursedBladeCapApplied !== 'boolean') return false;
   if (hasToxicSpore !== undefined && typeof hasToxicSpore !== 'boolean') return false;
@@ -778,12 +799,14 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
     restored.lastOutcome = { ...restored.lastOutcome, worldRemembered: false };
   }
   if (restored.trade && !tradeBelongsToRun(restored, world)) restored.trade = null;
+  if (restored.encounterShop && !currentEncounterShop(restored)) restored.encounterShop = undefined;
   // 只重算受伪造敌意影响的拒绝会话，绝不重置正常交易的库存。
   if (restored.trade?.refusedReason && Object.hasOwn(NPCS_CATALOG, restored.trade.npcId) &&
       !usedFlowersThisRun.includes('rafflesia') &&
       entries.some(entry => entry?.flag === 'rafflesia_hostile_all')) {
     restored.trade = buildNpcTradeSession(restored.trade.npcId, restored, world);
   }
+  if (restored.trade && !restored.encounterShop) restored.encounterShop = recoverOpenShop(restored);
   return restored;
 }
 
@@ -1205,13 +1228,25 @@ function hasSemanticRegression(
           (previous.growth.talkingMushroom.rewarded && !candidateState.growth?.talkingMushroom?.rewarded)) {
         return true;
       }
-      // 同一旅人每次遭遇最多开始一场战斗。胜利或撤退经 enterEvent 递增序号，
-      // 战斗回合、行囊操作和读档都不会递增。只有新遭遇才能重置施法记录。
+      // 只有真实推进到新遭遇才能刷新商店或重置战斗施法记录。读档、关店、战斗回合不递增遭遇序号。
+      const newEncounter = (candidateState.activeEventSeq ?? 0) > (previous.activeEventSeq ?? 0) &&
+        candidateState.turn > previous.turn;
+      const priorShop = currentEncounterShop(previous);
+      if (priorShop && !newEncounter) {
+        const shop = currentEncounterShop(candidateState);
+        if (!shop || shop.eventSeq !== priorShop.eventSeq || shop.eventId !== priorShop.eventId ||
+            shop.nodeId !== priorShop.nodeId || shop.npcId !== priorShop.npcId ||
+            shop.choiceId !== priorShop.choiceId ||
+            (candidateState.tradeRevision ?? 0) < (previous.tradeRevision ?? 0) ||
+            Object.entries(priorShop.remaining).some(([id, count]) => {
+              const remaining = shop.remaining[id as keyof typeof shop.remaining];
+              return remaining === undefined || remaining > count;
+            })) return true;
+        if (candidateState.trade && !tradeBelongsToRun(candidateState, candidateWorld)) return true;
+      }
       const prior = previous.combat;
       const current = candidateState.combat;
       if (prior && current) {
-        const newEncounter = (candidateState.activeEventSeq ?? 0) > (previous.activeEventSeq ?? 0) &&
-          candidateState.turn > previous.turn;
         if (!newEncounter && ((prior.initiatedByPlayerAssault === true) !== (current.initiatedByPlayerAssault === true) ||
             (prior.hasCastSpell && !current.hasCastSpell) ||
             (prior.shadowMeldFreeSpellUsed && !current.shadowMeldFreeSpellUsed))) return true;
@@ -1439,6 +1474,7 @@ function commitRunAndWorldCore(
     ...state,
     runId,
     trade: mode === 'NORMAL' ? state.trade : null,
+    encounterShop: mode === 'NORMAL' ? state.encounterShop : undefined,
     storageVersion: nextVersion,
     storageCommitId: commitId,
   };

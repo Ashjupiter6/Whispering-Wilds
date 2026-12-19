@@ -299,7 +299,7 @@ export const V030_CROSS_RUN_EVENTS: GameEvent[] = [
     choices: [
       {
         id: 'v3_xr_stranger_accept',
-        label: { zh: '坦然微笑，收下他一直替恩人lineage留存的谢礼', en: 'Accept the gratitude pack kept for your predecessor’s line' },
+        label: { zh: '坦然微笑，收下他为恩人的后代留存的谢礼', en: 'Accept the gratitude pack kept for your predecessor’s line' },
         hint: { zh: '全荒野限领一次 · +熟肉、+战地绷带、+10 金币、+10 理智', en: 'Once per world · +Cooked Meat, +Field Bandage, +10 Gold, +10 Sanity' },
         declaredMemoryFlags: ['v3_m_stranger_repaid'],
         declaredWorldFlags: ['v3_xr_stranger_repaid'],

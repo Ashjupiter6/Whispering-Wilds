@@ -1,5 +1,22 @@
-import type { GameEvent } from '../../types.ts';
+import { computeEffectiveStaminaCost } from '../../actionRules.ts';
+import { isUniqueNpcSlain } from '../../data/npcs.ts';
+import { SPELLS_CATALOG } from '../../data/spells.ts';
+import type { GameEvent, GameState, WorldHistory } from '../../types.ts';
 import { normalizeUnitRoll } from '../resolver.ts';
+
+function canErinGuide(state: GameState, world?: WorldHistory) {
+  return state.companion?.npcId === 'erin' && state.companion.ability === 'map_scout' &&
+    !isUniqueNpcSlain('erin', state, world);
+}
+
+function crossingCost(state: GameState, base: number) {
+  const amount = computeEffectiveStaminaCost(state, base);
+  const gain = amount > 0 && state.flowerLanguage.inversionActionsLeft > 0;
+  return {
+    zh: gain ? `恢复 ${amount} 体力` : `消耗 ${amount} 体力`,
+    en: `${gain ? '+' : amount ? '-' : ''}${amount} Stamina`,
+  };
+}
 
 /**
  * Batch 1 & 4: 生存危机与自然灾害事件包（共 12 个：Batch 1 交付 8 个，Batch 4 补齐 4 个）
@@ -30,9 +47,14 @@ export const V030_SURVIVAL_CRISIS_EVENTS: GameEvent[] = [
     choices: [
       {
         id: 'v3_cri_whiteout_erin_compass',
-        label: { zh: '依靠「裂纹罗盘」或艾琳辨向稳步穿出风阵', en: 'Navigate the whiteout using Compass or Erin' },
-        hint: { zh: '需裂纹罗盘或艾琳同行 · 消耗 5 体力 · 天气转为暴雪但无伤通过', en: 'Requires Compass or Erin · -5 Stamina · Weather -> Blizzard, zero harm' },
+        label: { zh: '依靠「裂纹罗盘」或艾琳辨向穿出风阵', en: 'Navigate with a Cracked Compass or Erin' },
         staminaCost: 5,
+        variant: (state, world) => {
+          if (canErinGuide(state, world)) return null;
+          const cost = crossingCost(state, 5);
+          return { hint: { zh: `需裂纹罗盘 · ${cost.zh} · 天气转暴雪，无伤通过`,
+            en: `Requires Cracked Compass · ${cost.en} · Blizzard, no damage` } };
+        },
         condition: {
           requiredItemsAny: ['cracked_compass'],
         },
@@ -47,8 +69,12 @@ export const V030_SURVIVAL_CRISIS_EVENTS: GameEvent[] = [
       {
         id: 'v3_cri_whiteout_erin_only',
         label: { zh: '让艾琳在前方引路穿出白毛风', en: 'Follow Erin through the blinding gale' },
-        hint: { zh: '需艾琳同行 · 消耗 4 体力 · +4 理智', en: 'Requires Erin · -4 Stamina · +4 Sanity' },
         staminaCost: 4,
+        variant: (state, world) => {
+          if (!canErinGuide(state, world)) return null;
+          const cost = crossingCost(state, 4);
+          return { hint: { zh: `艾琳引路 · ${cost.zh} · +4 理智`, en: `Follow Erin · ${cost.en} · +4 Sanity` } };
+        },
         condition: { requiredCompanionNpcId: 'erin', hiddenIfUnmet: true },
         effect: {
           narrative: {
@@ -619,9 +645,34 @@ export const V030_SURVIVAL_CRISIS_EVENTS: GameEvent[] = [
       {
         id: 'v3_cri_gale_ward',
         label: { zh: '高举「护林骨符」或「清明结界」顶风稳步穿过', en: 'Brace behind [Ward Charm] or [Lucid Ward] to push through' },
-        hint: { zh: '需护林骨符 · 消耗 4 体力 · 无伤度过并 +3 理智', en: 'Requires Ward Charm · -4 Stamina · Zero damage & +3 Sanity' },
         staminaCost: 4,
         condition: { requiredItemsAny: ['ward_charm'] },
+        variant: state => {
+          const cost = crossingCost(state, 4);
+          if (state.inventory.some(i => i.itemId === 'ward_charm' && i.quantity > 0)) {
+            return {
+              label: { zh: '高举「护林骨符」穿过风口', en: 'Brace behind the [Ward Charm]' },
+              hint: { zh: `${cost.zh} · 无伤度过并 +3 理智`, en: `${cost.en} · No damage & +3 Sanity` },
+            };
+          }
+          const manaCost = SPELLS_CATALOG.lucid_ward.manaCost;
+          return {
+            condition: { requiredSpellsAny: ['lucid_ward'] },
+            manaCost,
+            hint: {
+              zh: `${cost.zh} · 消耗 ${manaCost} 法力 · 无伤度过并 +3 理智`,
+              en: `${cost.en} · -${manaCost} Mana · No damage & +3 Sanity`,
+            },
+            effect: {
+              narrative: {
+                zh: '清明结界在你身前展开，碎冰沿着光幕滑向两侧。你安然穿过风口。',
+                en: 'Lucid Ward parts the sleet around you. You cross the pass unhurt.',
+              },
+              sanityDelta: 3,
+              setWeather: 'Blizzard',
+            },
+          };
+        },
         effect: {
           narrative: {
             zh: '护符在衣襟前发出淡淡青芒替你挡开了最狠的碎冰飞石，你压低重心顺利冲出风口。',

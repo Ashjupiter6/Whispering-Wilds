@@ -308,6 +308,18 @@ export interface TradeSession {
   caravanWantedSurcharge?: boolean;
 }
 
+/** 只保留当前遭遇的余量。价格、折扣和拒售原因在重新开店时复核。 */
+export interface EncounterShop {
+  runId: string;
+  generation: number;
+  nodeId: string;
+  eventId: string;
+  eventSeq: number;
+  npcId: string;
+  choiceId: string;
+  remaining: Partial<Record<ItemId, number>>;
+}
+
 export interface GrowthProgress {
   talkingMushroom: {
     feeds: number;
@@ -495,6 +507,9 @@ export interface EventChoice {
   /** 声明该选项合法产出的跨周目世界标记（同步进 WorldHistory.worldEventClaims） */
   declaredWorldFlags?: string[];
   condition?: EventChoiceCondition;
+  /** 同一选项按当前状态选用不同途径。返回 null 隐藏，展示和正式结算共用。 */
+  variant?: (state: GameState, world?: WorldHistory) =>
+    Partial<Pick<EventChoice, 'label' | 'hint' | 'condition' | 'manaCost' | 'effect'>> | null;
   /** 多选多时选完本项后不立刻跳走，而是记录已选并可继续选其他项 */
   stayInMultiEvent?: boolean;
   /** 纯数据声明式效果（与 resolve 至少提供其一） */
@@ -783,6 +798,7 @@ export interface GameState {
   /** 移动、关闭和成交后递增，防止返回原节点或挂回旧报价。 */
   tradeRevision?: number;
   trade: TradeSession | null;
+  encounterShop?: EncounterShop;
 
   /** 叙事记忆与结算 */
   worldMemory: MemoryRecord[];

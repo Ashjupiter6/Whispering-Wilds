@@ -1,5 +1,6 @@
 import { REPUTATION_CONFIG, WILDS_CALL_CONFIG } from '../config.ts';
 import type {
+  EncounterShop,
   EnemyDefinition,
   FactionId,
   GameState,
@@ -516,6 +517,29 @@ export function isUniqueNpcSlain(npcId: string, state: GameState, world?: WorldH
     (state.slainNpcIdsThisRun?.includes(npcId) === true || world?.slainUniqueNpcIds.includes(npcId) === true);
 }
 
+export function currentEncounterShop(state: GameState): EncounterShop | undefined {
+  const shop = state.encounterShop;
+  return shop && shop.runId === state.runId && shop.generation === state.generation &&
+    shop.nodeId === state.currentNodeId && shop.eventId === state.currentEventId &&
+    shop.eventSeq === (state.activeEventSeq ?? 1) ? shop : undefined;
+}
+
+export function snapshotShop(state: GameState, trade: TradeSession, choiceId: string): EncounterShop {
+  return {
+    runId: trade.runId, generation: trade.generation, nodeId: trade.nodeId,
+    eventId: state.currentEventId, eventSeq: state.activeEventSeq ?? 1, npcId: trade.npcId, choiceId,
+    remaining: Object.fromEntries(trade.offers.map(o => [o.itemId, o.stock])),
+  };
+}
+
+export function initialTradeStock(npcId: string, itemId: ItemId): number {
+  return tradeStockIds(npcId).includes(itemId) ? (ITEMS_CATALOG[itemId].stackable ? 2 : 1) : 0;
+}
+
+function tradeStockIds(npcId: string): ItemId[] {
+  return NPCS_CATALOG[npcId].baseStockIds ?? ['field_bandage', 'antidote', 'whetstone'];
+}
+
 /**
  * 动态生成 NPC 交易会话：商品池与价格随 NPC 身份、种族、阵营声誉、杀戮气息与荒野呼唤变化
  */
@@ -592,7 +616,8 @@ export function buildNpcTradeSession(
     }
   }
 
-  const baseList = npc.baseStockIds ?? ['field_bandage', 'antidote', 'whetstone'];
+  const baseList = tradeStockIds(npcId);
+  const shop = currentEncounterShop(state);
   const offers: TradeItemOffer[] = [];
 
   for (const itemId of baseList) {
@@ -617,7 +642,7 @@ export function buildNpcTradeSession(
       itemId,
       price,
       ...(originalPrice !== undefined ? { originalPrice } : {}),
-      stock: def.stackable ? 2 : 1,
+      stock: (shop?.npcId === npcId ? shop.remaining[itemId] : undefined) ?? initialTradeStock(npcId, itemId),
     });
   }
 
@@ -636,11 +661,14 @@ export function buildNpcTradeSession(
 /** 读档与交易入口共用。旧会话缺少来源时不能推定它属于当前节点。 */
 export function tradeBelongsToRun(state: GameState, world?: WorldHistory): boolean {
   const trade = state.trade;
+  const shop = currentEncounterShop(state);
   return !!trade && !state.combat && !!state.runId && trade.runId === state.runId &&
     trade.generation === state.generation && trade.nodeId === state.currentNodeId &&
+    (!state.encounterShop || shop?.npcId === trade.npcId) &&
     Number.isSafeInteger(trade.revision) && trade.revision >= 0 && trade.revision === (state.tradeRevision ?? 0) &&
     Object.hasOwn(NPCS_CATALOG, trade.npcId) && Array.isArray(trade.offers) &&
     trade.offers.every(offer => offer && Object.hasOwn(ITEMS_CATALOG, offer.itemId) &&
-      Number.isSafeInteger(offer.price) && offer.price > 0 && Number.isSafeInteger(offer.stock) && offer.stock >= 0) &&
+      Number.isSafeInteger(offer.price) && offer.price > 0 && Number.isSafeInteger(offer.stock) && offer.stock >= 0 &&
+      (!shop || (shop.remaining[offer.itemId] ?? initialTradeStock(trade.npcId, offer.itemId)) === offer.stock)) &&
     (!world || world.generation === state.generation) && !isUniqueNpcSlain(trade.npcId, state, world);
 }

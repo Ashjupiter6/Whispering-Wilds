@@ -561,7 +561,7 @@ export const V030_FORAGING_EVENTS: GameEvent[] = [
     baseWeight: 1,
     title: { zh: '黑土裂隙里的琥珀块根窝', en: 'Amber-Soiled Tuber Hollow' },
     description: {
-      zh: '废墟墙根塌出一个温热黑土坑，底下盘结着成串饱满塊根，甚至夹杂着几枚微苦却极为提神的黑浆果。',
+      zh: '废墟墙根塌出一个温热黑土坑，底下盘结着成串饱满的块根，甚至夹杂着几枚微苦却极为提神的黑浆果。',
       en: 'A collapsed wall exposes dark thawed earth knotted with plump tubers and a few uncannily sweet dark berries.',
     },
     category: 'random',

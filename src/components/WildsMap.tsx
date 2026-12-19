@@ -2,6 +2,7 @@ import { X, Compass, Search, Moon, Skull, Lock, AlertTriangle } from 'lucide-rea
 import { RESOURCE_CONFIG } from '../game/config.ts';
 import { MAP_NODES, MAP_NODE_LIST } from '../game/data/map.ts';
 import { computeEffectiveStaminaCost } from '../game/engine.ts';
+import { RichProse } from './SceneArtwork.tsx';
 import type { GameState, Language, LastOutcome, WorldHistory } from '../game/types.ts';
 
 interface WildsMapProps {
@@ -221,7 +222,7 @@ export function WildsMap({
             className="mt-3 rounded-[4px] border border-[#241911]/18 bg-[#ebe0c5]/90 px-3 py-2.5 text-xs text-[#2f2218]"
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="leading-relaxed">{mapOutcome.narrative[lang]}</p>
+              <p className="leading-relaxed"><RichProse text={mapOutcome.narrative[lang]} /></p>
               {onDismissOutcome && (
                 <button
                   type="button"
@@ -325,7 +326,8 @@ export function WildsMap({
                 >
                   <span>{target.name[lang]}</span>
                   <span className="text-[10px] text-[#65503e]">
-                    ({isBacktrack ? (lang === 'zh' ? '折返' : 'Back') : `呼唤${target.depthWildsCall}`})
+                    ({isBacktrack ? (lang === 'zh' ? '折返' : 'Back') :
+                      lang === 'zh' ? `呼唤${target.depthWildsCall}` : `Wilds Call ${target.depthWildsCall}`})
                   </span>
                   {hasCorpse && <Skull className="h-3 w-3 text-[#8f2424]" />}
                 </button>
