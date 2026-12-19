@@ -6,12 +6,13 @@ import { ITEMS_CATALOG } from '../game/data/items.ts';
 import { MAP_NODES } from '../game/data/map.ts';
 import { FACTION_LABELS, NPCS_CATALOG, RACE_LABELS } from '../game/data/npcs.ts';
 import { SPELLS_CATALOG } from '../game/data/spells.ts';
+import { explorationSpellAvailability } from '../game/engine.ts';
 import {
   buildCrossRunRelationSummary,
   type CrossRunRelationEntry,
   type CrossRunRelationSummary,
 } from '../game/crossRunSummary.ts';
-import type { FactionId, GameState, Language, WorldHistory } from '../game/types.ts';
+import type { FactionId, GameState, Language, SpellId, WorldHistory } from '../game/types.ts';
 import { combatSpellText } from './combatSpellText.ts';
 
 export {
@@ -25,6 +26,7 @@ interface CharacterTabProps {
   state: GameState;
   world: WorldHistory;
   onDismissCompanion: () => void;
+  onCastExplorationSpell?: (spellId: SpellId) => void;
 }
 
 export function CharacterTab({
@@ -32,6 +34,7 @@ export function CharacterTab({
   state,
   world,
   onDismissCompanion,
+  onCastExplorationSpell,
 }: CharacterTabProps) {
   const preview = computePhysicalDamagePreview(state);
   const satBand = getSatietyMultiplier(state.satiety);
@@ -139,6 +142,8 @@ export function CharacterTab({
               const spell = SPELLS_CATALOG[spellId];
               const { cost, description } = combatSpellText(state, spell, lang);
               const sanitySign = spell.sanityDeltaOnCast >= 0 ? `+${spell.sanityDeltaOnCast}` : `${spell.sanityDeltaOnCast}`;
+              const isExploration = Boolean(spell.explorationEffect);
+              const expAvail = isExploration ? explorationSpellAvailability(state, spellId) : null;
               return (
                 <div
                   key={spellId}
@@ -148,7 +153,7 @@ export function CharacterTab({
                     <span>{spell.name[lang]}</span>
                     <span className="font-ledger text-[10.5px]">
                       {lang === 'zh'
-                        ? `战时 ${cost} · 理智 ${sanitySign}`
+                        ? `${isExploration ? '非战' : '战时'} ${cost} · 理智 ${sanitySign}`
                         : `${cost} · Sanity ${sanitySign}`}
                     </span>
                   </div>
@@ -160,6 +165,19 @@ export function CharacterTab({
                     </div>
                   )}
                   <p className="mt-1 text-[11px] leading-snug text-[#3d4d59]">{description}</p>
+                  {isExploration && onCastExplorationSpell && expAvail && (
+                    <button
+                      type="button"
+                      disabled={!expAvail.canCast}
+                      title={expAvail.disabledReason?.[lang]}
+                      onClick={() => onCastExplorationSpell(spellId)}
+                      className="mt-2 rounded-[3px] border border-[#2d5a7b]/35 bg-[#dce8ef] px-2.5 py-1 font-ledger text-[11px] font-semibold text-[#1d3f57] hover:bg-[#cde0eb] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {expAvail.canCast
+                        ? (lang === 'zh' ? '施放探索法术' : 'Cast Exploration Spell')
+                        : (expAvail.disabledReason?.[lang] ?? (lang === 'zh' ? '暂不可施放' : 'Unavailable'))}
+                    </button>
+                  )}
                 </div>
               );
             })}

@@ -772,11 +772,11 @@ test('P0-隔离验证：仅解除 6 个 balance:pending，其余 27 个未批准
   assert.equal(LEGACY_GAME_EVENTS.length + ARC_MYCELIUM_EVENTS.length + ARC_RAVEN_TRADE_EVENTS.length, 32);
   assert.ok(GAME_EVENTS.length >= 32);
   assert.equal(LEGACY_GAME_EVENTS.length, 24);
-  // V0.3.2 基线 49 + Phase 1 (21) + Phase 2 Batch 1 (8) + Phase 2 Batch 2 (6 武器 + 6 法卷) = 90 件
-  assert.equal(Object.keys(ITEMS_CATALOG).length, 90);
-  // V0.3.2 基线 5 + Phase 2 Batch 1 (4) + Phase 2 Batch 2 (6) = 15 个
-  assert.equal(Object.keys(SPELLS_CATALOG).length, 15);
-  // V0.3.2 基线 14 + Phase 2 Batch 1 (4) + Phase 2 Batch 2 (6) = 24 种
+  // V0.3.2 基线 49 + Phase 1 (21) + Phase 2 Batch 1 (8) + Batch 2 (12) + Batch 3 (4 法卷) = 94 件
+  assert.equal(Object.keys(ITEMS_CATALOG).length, 94);
+  // V0.3.2 基线 5 + Phase 2 Batch 1 (4) + Batch 2 (6) + Batch 3 (4 探索/经济法术) = 19 个
+  assert.equal(Object.keys(SPELLS_CATALOG).length, 19);
+  // V0.3.2 基线 14 + Phase 2 Batch 1 (4) + Batch 2 (6) = 24 种
   assert.equal(Object.keys(ENEMIES_CATALOG).length, 24);
   assert.deepEqual(validateEventRegistry(), []);
 

@@ -5,6 +5,7 @@ import {
   COMPANION_CONFIG,
   CORPSE_CONFIG,
   EARLY_INVESTIGATION_NODE_IDS,
+  EXPLORATION_SPELL_CONFIG,
   FOREST_EDGE_INVESTIGATION_NODE_IDS,
   MID_INVESTIGATION_NODE_IDS,
   NODE_INVESTIGATION_MATERIAL_POOLS,
@@ -57,7 +58,7 @@ import {
   type FieldCraftRecipe,
   type FoodEffectDefinition,
 } from './data/items.ts';
-import { MAP_NODES } from './data/map.ts';
+import { MAP_NODES, MAP_NODE_LIST } from './data/map.ts';
 import { buildOutcomeDeltaBadges } from './outcomeBadges.ts';
 export { buildOutcomeDeltaBadges } from './outcomeBadges.ts';
 import {
@@ -452,6 +453,12 @@ export function createNewRun(
     activeEventSeq: 1,
     combat: null,
     trade: null,
+    explorationSpellEffects: {
+      wildsBlessingMovesLeft: 0,
+      abundanceActive: false,
+      alchemyFreeCraftActive: false,
+      charmTradeDiscountActive: false,
+    },
     worldMemory: [],
     lastOutcome: null,
     lastHighlightedFlag: null,
@@ -2016,21 +2023,31 @@ export function getEffectiveCraftStaminaCost(
   state: GameState,
   recipe: CraftRecipe,
   cookMethod: 'torch' | 'stamina' = 'torch'
-): { rawCost: number; effectiveCost: number; freeByShelter: boolean } {
+): { rawCost: number; effectiveCost: number; freeByShelter: boolean; freeByAlchemySpell?: boolean } {
   if (recipe.station === 'cooking') {
     const raw = cookMethod === 'stamina' ? STATUS_CONFIG.cookStaminaCost : 0;
     return {
       rawCost: raw,
       effectiveCost: computeEffectiveStaminaCost(state, raw),
       freeByShelter: false,
+      freeByAlchemySpell: false,
     };
   }
   const freeByShelter = Boolean(recipe.freeStaminaAtCampOrCabin && FREE_ALCHEMY_NODE_IDS.has(state.currentNodeId));
-  const raw = freeByShelter ? 0 : (recipe.staminaCost ?? 0);
+  const baseRaw = freeByShelter ? 0 : (recipe.staminaCost ?? 0);
+  const freeByAlchemySpell = Boolean(
+    recipe.station === 'alchemy' &&
+      !freeByShelter &&
+      baseRaw > 0 &&
+      !isSoloShadowMeld(state) &&
+      state.explorationSpellEffects?.alchemyFreeCraftActive
+  );
+  const raw = freeByAlchemySpell ? 0 : baseRaw;
   return {
     rawCost: raw,
     effectiveCost: computeEffectiveStaminaCost(state, raw),
     freeByShelter,
+    freeByAlchemySpell,
   };
 }
 
@@ -2047,12 +2064,17 @@ export function previewCraftRecipe(
   rawStaminaCost: number;
   effectiveStaminaCost: number;
   freeByShelter: boolean;
+  freeByAlchemySpell: boolean;
   fireCost: number;
   error?: LocalizedText;
 } {
   const cookMethod = options?.cookMethod ?? 'torch';
-  const { rawCost: rawStaminaCost, effectiveCost: effectiveStaminaCost, freeByShelter } =
-    getEffectiveCraftStaminaCost(state, recipe, cookMethod);
+  const {
+    rawCost: rawStaminaCost,
+    effectiveCost: effectiveStaminaCost,
+    freeByShelter,
+    freeByAlchemySpell = false,
+  } = getEffectiveCraftStaminaCost(state, recipe, cookMethod);
   const fireCost =
     recipe.station === 'cooking' && cookMethod === 'stamina'
       ? 0
@@ -2074,6 +2096,7 @@ export function previewCraftRecipe(
     rawStaminaCost,
     effectiveStaminaCost,
     freeByShelter,
+    freeByAlchemySpell,
     fireCost,
     error,
   });
@@ -2149,6 +2172,7 @@ export function previewCraftRecipe(
     rawStaminaCost,
     effectiveStaminaCost,
     freeByShelter,
+    freeByAlchemySpell,
     fireCost,
     error: undefined,
   };
@@ -2165,18 +2189,29 @@ function attemptCraftUnifiedNonCooking(
   const qty = recipe.resultQuantity ?? 1;
   // rng 仅用于产物实例初始化（Rev 2.1 D8），不参与成功判定、扣料与产量
   const granted = grantItemToState(plan.state, recipe.result, qty, rng);
-  const next = granted.state;
+  let next = granted.state;
+  if (plan.freeByAlchemySpell && next.explorationSpellEffects?.alchemyFreeCraftActive) {
+    next = {
+      ...next,
+      explorationSpellEffects: {
+        ...next.explorationSpellEffects,
+        alchemyFreeCraftActive: false,
+      },
+    };
+  }
   const outDef = ITEMS_CATALOG[granted.grantedIds[0]];
   const verbZh = recipe.station === 'alchemy' ? '你调和材料，炼成了' : '你将材料整备锻合，制成了';
   const verbEn = recipe.station === 'alchemy' ? 'Brewed' : 'Crafted';
+  const alchemyNoteZh = plan.freeByAlchemySpell ? '（【炼金术】免除本次炼金体力）' : '';
+  const alchemyNoteEn = plan.freeByAlchemySpell ? ' ([Alchemy] waived stamina cost)' : '';
 
   return {
     state: {
       ...next,
       lastOutcome: {
         narrative: {
-          zh: `${verbZh}[[${outDef.name.zh}]]${qty > 1 ? ` ×${qty}` : ''}。`,
-          en: `${verbEn} [[${outDef.name.en}]]${qty > 1 ? ` ×${qty}` : ''}.`,
+          zh: `${verbZh}[[${outDef.name.zh}]]${qty > 1 ? ` ×${qty}` : ''}${alchemyNoteZh}。`,
+          en: `${verbEn} [[${outDef.name.en}]]${qty > 1 ? ` ×${qty}` : ''}${alchemyNoteEn}.`,
         },
         badges: [{ kind: 'item', label: { zh: `+${outDef.name.zh}`, en: `+${outDef.name.en}` }, tone: 'positive' }],
         worldRemembered: false,
@@ -2618,6 +2653,18 @@ export function moveToMapNode(
   }
 
   let next = applyStaminaSpend(state, RESOURCE_CONFIG.moveStaminaCost, true);
+  // 荒野祝福：仅在真实有效移动且非独行融入暗影免体时消耗 1 次
+  if (!isSoloShadowMeld(state) && (next.explorationSpellEffects?.wildsBlessingMovesLeft ?? 0) > 0) {
+    next = {
+      ...next,
+      explorationSpellEffects: {
+        wildsBlessingMovesLeft: Math.max(0, next.explorationSpellEffects!.wildsBlessingMovesLeft - 1),
+        abundanceActive: next.explorationSpellEffects?.abundanceActive ?? false,
+        alchemyFreeCraftActive: next.explorationSpellEffects?.alchemyFreeCraftActive ?? false,
+        charmTradeDiscountActive: next.explorationSpellEffects?.charmTradeDiscountActive ?? false,
+      },
+    };
+  }
   const nextTurn = next.turn + 1;
   const nextWildsCall = Math.min(
     WILDS_CALL_CONFIG.maxWildsCall,
@@ -2791,6 +2838,25 @@ export function investigateCurrentNode(
     next = { ...next, gold: next.gold + 5 };
     gainMsgZh = `你在雪砾下翻出 5 枚旧金币，并顺手采集到[[${matDef.name.zh}]]。`;
     gainMsgEn = `You uncover 5 old coins beneath the frost and gather [[${matDef.name.en}]].`;
+  }
+
+  // 丰饶探索法术：下次有效节点调查额外获得 1 份普通浆果（重复/失败调查不会到达此处）
+  if (next.explorationSpellEffects?.abundanceActive) {
+    const berryPool = EXPLORATION_SPELL_CONFIG.abundanceCommonBerryPool;
+    const bonusBerry = berryPool[Math.floor(normalizeUnitRoll(rng) * berryPool.length)];
+    const bonusGrant = grantItemToState(next, bonusBerry, 1, rng);
+    next = {
+      ...bonusGrant.state,
+      explorationSpellEffects: {
+        wildsBlessingMovesLeft: next.explorationSpellEffects.wildsBlessingMovesLeft ?? 0,
+        abundanceActive: false,
+        alchemyFreeCraftActive: next.explorationSpellEffects.alchemyFreeCraftActive ?? false,
+        charmTradeDiscountActive: next.explorationSpellEffects.charmTradeDiscountActive ?? false,
+      },
+    };
+    const bDef = ITEMS_CATALOG[bonusGrant.grantedIds[0]];
+    gainMsgZh += ` 【丰饶】催生枝叶，额外采获[[${bDef.name.zh}]]！`;
+    gainMsgEn += ` [Abundance] yields an extra [[${bDef.name.en}]]!`;
   }
 
   const ticked = applyActionTick(next, rng);
@@ -3012,6 +3078,17 @@ export function buyFromTradeSessionWithWorld(
     }
   }
 
+  if (state.trade.charmDiscountActive && !state.explorationSpellEffects?.charmTradeDiscountActive) {
+    return {
+      state,
+      ...(world ? { world } : {}),
+      error: {
+        zh: '魅力法术折扣已消耗或失效，请重新核验交易价格',
+        en: 'Charm spell discount is no longer active',
+      },
+    };
+  }
+
   let next = { ...state, gold: state.gold - offer.price };
   const granted = grantItemToState(next, itemId, 1, rng);
   next = granted.state;
@@ -3049,6 +3126,31 @@ export function buyFromTradeSessionWithWorld(
     updatedTrade = {
       ...rebuilt,
       firstItemDiscountActive: false,
+      offers: rebuilt.offers.map((o) => ({
+        ...o,
+        stock: stockById.get(o.itemId) ?? o.stock,
+      })),
+    };
+  } else if (state.trade.charmDiscountActive) {
+    // 魅力法术首件九折：购入首件后立即消费魅力效果并恢复后续商品价格
+    next = {
+      ...next,
+      explorationSpellEffects: {
+        wildsBlessingMovesLeft: next.explorationSpellEffects?.wildsBlessingMovesLeft ?? 0,
+        abundanceActive: next.explorationSpellEffects?.abundanceActive ?? false,
+        alchemyFreeCraftActive: next.explorationSpellEffects?.alchemyFreeCraftActive ?? false,
+        charmTradeDiscountActive: false,
+      },
+    };
+    const rebuilt = buildNpcTradeSession(npcId, {
+      ...next,
+      npcRelations: { ...next.npcRelations, [npcId]: (next.npcRelations[npcId] ?? 0) + relBonus },
+      factionReputations: { ...next.factionReputations, [fac]: (next.factionReputations[fac] ?? 0) + 1 },
+    }, nextWorld);
+    const stockById = new Map(updatedTrade.offers.map((o) => [o.itemId, o.stock]));
+    updatedTrade = {
+      ...rebuilt,
+      charmDiscountActive: false,
       offers: rebuilt.offers.map((o) => ({
         ...o,
         stock: stockById.get(o.itemId) ?? o.stock,
@@ -3681,6 +3783,161 @@ export function performCombatAttack(
     };
   }
   return finalizeDeathCheck(next, res.world, { zh: '死于荒野厮杀', en: 'Killed in battle' }, rng);
+}
+
+/**
+ * V0.4.0 Phase 2 Batch 3：非战斗探索/经济法术可用性校验（禁止无收益重复施放刷新）
+ */
+export function explorationSpellAvailability(
+  state: GameState,
+  spellId: SpellId
+): { canCast: boolean; disabledReason?: LocalizedText } {
+  const spell = SPELLS_CATALOG[spellId];
+  if (!spell || !spell.explorationEffect || !spell.usableOutOfCombat) {
+    return {
+      canCast: false,
+      disabledReason: { zh: '该法术不可在非战斗探索界面施放', en: 'Cannot cast this spell out of combat' },
+    };
+  }
+  if (!canAct(state)) {
+    return { canCast: false, disabledReason: { zh: '当前无法行动', en: 'Cannot act right now' } };
+  }
+  if (state.combat) {
+    return {
+      canCast: false,
+      disabledReason: { zh: '战斗中无法施放探索/经济法术', en: 'Cannot cast exploration spells in combat' },
+    };
+  }
+  if (!state.knownSpells.includes(spellId)) {
+    return { canCast: false, disabledReason: { zh: '尚未掌握该法术', en: 'Spell not learned' } };
+  }
+  const fx = state.explorationSpellEffects;
+  if (spell.explorationEffect === 'wilds_blessing') {
+    if ((fx?.wildsBlessingMovesLeft ?? 0) > 0) {
+      return {
+        canCast: false,
+        disabledReason: {
+          zh: `荒野祝福生效中（余 ${fx!.wildsBlessingMovesLeft} 次），禁止重复施放刷新`,
+          en: `Wilds Blessing active (${fx!.wildsBlessingMovesLeft} moves left); cannot refresh`,
+        },
+      };
+    }
+    const curNode = MAP_NODES[state.currentNodeId];
+    if (!curNode || curNode.connections.length === 0) {
+      return { canCast: false, disabledReason: { zh: '当前位置无可达移动目标', en: 'No connected destination' } };
+    }
+  } else if (spell.explorationEffect === 'abundance') {
+    if (fx?.abundanceActive) {
+      return {
+        canCast: false,
+        disabledReason: { zh: '丰饶已生效，禁止重复施放', en: 'Abundance is already active' },
+      };
+    }
+    if (state.investigatedNodeIds.length >= MAP_NODE_LIST.length) {
+      return {
+        canCast: false,
+        disabledReason: { zh: '全图节点已调查完毕，丰饶无收益', en: 'All nodes already investigated' },
+      };
+    }
+  } else if (spell.explorationEffect === 'alchemy') {
+    if (fx?.alchemyFreeCraftActive) {
+      return {
+        canCast: false,
+        disabledReason: { zh: '炼金术已生效，禁止重复施放', en: 'Alchemy is already active' },
+      };
+    }
+  } else if (spell.explorationEffect === 'charm') {
+    if (fx?.charmTradeDiscountActive) {
+      return {
+        canCast: false,
+        disabledReason: { zh: '魅力已生效，禁止重复施放', en: 'Charm is already active' },
+      };
+    }
+  }
+  if (state.mana < spell.manaCost) {
+    return {
+      canCast: false,
+      disabledReason: { zh: `法力不足（需要 ${spell.manaCost}）`, en: `Need ${spell.manaCost} Mana` },
+    };
+  }
+  return { canCast: true };
+}
+
+/**
+ * V0.4.0 Phase 2 Batch 3：非战斗探索/经济法术施放入口（荒野祝福/丰饶/炼金术/魅力）
+ */
+export function castExplorationSpell(
+  state: GameState,
+  world: WorldHistory,
+  spellId: SpellId,
+  rng: () => number = Math.random
+): { state: GameState; world: WorldHistory; error?: LocalizedText } {
+  const stopped = interruptedAction(state, world, rng);
+  if (stopped) return stopped;
+  const avail = explorationSpellAvailability(state, spellId);
+  if (!avail.canCast) {
+    return { state, world, error: avail.disabledReason };
+  }
+  const spell = SPELLS_CATALOG[spellId];
+  const prevFx = state.explorationSpellEffects ?? {
+    wildsBlessingMovesLeft: 0,
+    abundanceActive: false,
+    alchemyFreeCraftActive: false,
+    charmTradeDiscountActive: false,
+  };
+  let next: GameState = {
+    ...state,
+    mana: Math.max(0, state.mana - spell.manaCost),
+    explorationSpellEffects: { ...prevFx },
+  };
+  next = applySanityDelta(next, spell.sanityDeltaOnCast);
+
+  let msgZh = '';
+  let msgEn = '';
+  if (spell.explorationEffect === 'wilds_blessing') {
+    next.explorationSpellEffects!.wildsBlessingMovesLeft = EXPLORATION_SPELL_CONFIG.wildsBlessingMoves;
+    msgZh = `你施放【荒野祝福】：接下来 ${EXPLORATION_SPELL_CONFIG.wildsBlessingMoves} 次有效移动体力消耗 -${EXPLORATION_SPELL_CONFIG.wildsBlessingMoveDiscount}（最低 0）。`;
+    msgEn = `Cast [Wilds Blessing]: next ${EXPLORATION_SPELL_CONFIG.wildsBlessingMoves} valid moves cost -${EXPLORATION_SPELL_CONFIG.wildsBlessingMoveDiscount} Stamina (min 0).`;
+  } else if (spell.explorationEffect === 'abundance') {
+    next.explorationSpellEffects!.abundanceActive = true;
+    msgZh = '你施放【丰饶】：下一次有效节点调查将额外获得 1 份普通浆果。';
+    msgEn = 'Cast [Abundance]: your next valid node investigation will yield +1 extra common berry.';
+  } else if (spell.explorationEffect === 'alchemy') {
+    next.explorationSpellEffects!.alchemyFreeCraftActive = true;
+    msgZh = '你施放【炼金术】：下一次需耗体力的成功炼金将免除体力消耗（不免材料）。';
+    msgEn = 'Cast [Alchemy]: your next stamina-costing successful alchemy brew will cost 0 Stamina.';
+  } else if (spell.explorationEffect === 'charm') {
+    next.explorationSpellEffects!.charmTradeDiscountActive = true;
+    msgZh = '你施放【魅力】：下一次非敌对交易首件商品享九折（与现有折扣择优不叠加，不绕过通缉/销账）。';
+    msgEn = 'Cast [Charm]: 10% off the first item in your next non-hostile trade (uses best discount without stacking).';
+    // 若当前已打开非敌对交易会话，即时重算报价并保留库存
+    if (next.trade && !next.trade.refusedReason && tradeBelongsToRun(next, world)) {
+      const rebuilt = buildNpcTradeSession(next.trade.npcId, next, world);
+      const stockById = new Map(next.trade.offers.map((o) => [o.itemId, o.stock]));
+      next = {
+        ...next,
+        trade: {
+          ...rebuilt,
+          offers: rebuilt.offers.map((o) => ({
+            ...o,
+            stock: stockById.get(o.itemId) ?? o.stock,
+          })),
+        },
+      };
+    }
+  }
+
+  next = {
+    ...next,
+    lastOutcome: {
+      narrative: { zh: msgZh, en: msgEn },
+      badges: buildOutcomeDeltaBadges(state, next),
+      worldRemembered: false,
+      wasDamage: false,
+      turnStamp: next.turn,
+    },
+  };
+  return { state: next, world };
 }
 
 export function performCombatSpell(

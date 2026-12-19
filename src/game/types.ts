@@ -98,6 +98,11 @@ export type SupplyItemId =
   | 'tome_you_are_pig'
   | 'tome_blizzard'
   | 'tome_blade_dance'
+  // V0.4.0 Phase 2 Batch 3 新增 4 本探索/经济法卷
+  | 'tome_wilds_blessing'
+  | 'tome_abundance'
+  | 'tome_alchemy'
+  | 'tome_charm'
   // V0.4.0 新增 10 种材料（含强化涂层）
   | 'pine_resin'
   | 'tough_vine'
@@ -161,7 +166,12 @@ export type SpellId =
   | 'shadow'
   | 'you_are_pig'
   | 'blizzard'
-  | 'blade_dance';
+  | 'blade_dance'
+  // V0.4.0 Phase 2 Batch 3 新增 4 个探索/经济法术
+  | 'wilds_blessing'
+  | 'abundance'
+  | 'alchemy'
+  | 'charm';
 
 export interface ItemDefinition {
   id: ItemId;
@@ -439,8 +449,22 @@ export interface TradeSession {
   offers: TradeItemOffer[];
   /** 是否触发跨周目商路首件折扣 */
   firstItemDiscountActive?: boolean;
+  /** V0.4.0 Phase 2 Batch 3 魅力法术首件九折标记（与现有折扣择优不叠加） */
+  charmDiscountActive?: boolean;
   /** 是否处于商队通缉加价状态 */
   caravanWantedSurcharge?: boolean;
+}
+
+/** V0.4.0 Phase 2 Batch 3 非战斗探索/经济法术持久状态（读档保留、防无收益刷新） */
+export interface ExplorationSpellEffects {
+  /** 荒野祝福：接下来 N 次有效移动体力消耗 -4（最低 0，上限 3） */
+  wildsBlessingMovesLeft: number;
+  /** 丰饶：下次有效节点调查额外获得 1 份普通浆果 */
+  abundanceActive: boolean;
+  /** 炼金术：下一次原本需耗体力的成功炼金免体力（免费营地/猎屋炼金不消耗） */
+  alchemyFreeCraftActive: boolean;
+  /** 魅力：下一次非敌对交易首件商品九折（与现有折扣择优不叠加；不绕过通缉与销账） */
+  charmTradeDiscountActive: boolean;
 }
 
 export interface GrowthProgress {
@@ -924,6 +948,8 @@ export interface GameState {
     npcId: string;
     purchased: Partial<Record<ItemId, number>>;
   };
+  /** V0.4.0 Phase 2 Batch 3 非战斗探索/经济法术持久状态 */
+  explorationSpellEffects?: ExplorationSpellEffects;
   trade: TradeSession | null;
 
   /** 叙事记忆与结算 */

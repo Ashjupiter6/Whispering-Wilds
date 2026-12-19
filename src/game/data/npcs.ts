@@ -1,4 +1,4 @@
-import { REPUTATION_CONFIG, WILDS_CALL_CONFIG } from '../config.ts';
+import { EXPLORATION_SPELL_CONFIG, REPUTATION_CONFIG, WILDS_CALL_CONFIG } from '../config.ts';
 import type {
   EnemyDefinition,
   FactionId,
@@ -812,6 +812,7 @@ export function buildNpcTradeSession(
 
   let priceFactor = basePriceFactor;
   let firstItemDiscountActive = false;
+  let charmDiscountActive = false;
   let caravanWantedSurcharge = false;
   if (world && (npcId === 'wanderer_peddler' || npcId === 'marrow')) {
     if (isCaravanWanted(world)) {
@@ -821,6 +822,16 @@ export function buildNpcTradeSession(
       firstItemDiscountActive = true;
       priceFactor *= REPUTATION_CONFIG.friendlyPriceFactor;
     }
+  }
+  // 魅力法术首件九折：非敌对且未遭通缉时生效；与现有更优折扣（商路八五折/友好声誉八五折）择优不叠加，且不白白消耗魅力
+  if (
+    !caravanWantedSurcharge &&
+    !firstItemDiscountActive &&
+    basePriceFactor >= EXPLORATION_SPELL_CONFIG.charmTradePriceFactor &&
+    state.explorationSpellEffects?.charmTradeDiscountActive
+  ) {
+    charmDiscountActive = true;
+    priceFactor *= EXPLORATION_SPELL_CONFIG.charmTradePriceFactor;
   }
 
   const baseList = npc.baseStockIds ?? ['field_bandage', 'antidote', 'whetstone'];
@@ -869,7 +880,7 @@ export function buildNpcTradeSession(
     }
     const price = Math.max(2, Math.round(def.basePrice * priceFactor));
     const originalPrice =
-      firstItemDiscountActive || caravanWantedSurcharge
+      firstItemDiscountActive || charmDiscountActive || caravanWantedSurcharge
         ? Math.max(2, Math.round(def.basePrice * basePriceFactor))
         : undefined;
     const baseStock = def.stackable ? 2 : 1;
@@ -891,6 +902,7 @@ export function buildNpcTradeSession(
     faction: npc.faction,
     offers,
     ...(firstItemDiscountActive ? { firstItemDiscountActive: true } : {}),
+    ...(charmDiscountActive ? { charmDiscountActive: true } : {}),
     ...(caravanWantedSurcharge ? { caravanWantedSurcharge: true } : {}),
   };
 }

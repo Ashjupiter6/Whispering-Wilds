@@ -90,6 +90,22 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
             </div>
           )}
 
+          {trade.charmDiscountActive && !trade.firstItemDiscountActive && !trade.caravanWantedSurcharge && (
+            <div
+              role="status"
+              className="rounded-[4px] border border-[#2d5a7b]/35 bg-[#eef4f8] px-3 py-2 text-xs text-[#1d3f57]"
+            >
+              <div className="font-display font-bold">
+                {lang === 'zh' ? '法术「魅力」 · 首件商品 9 折' : 'Spell [Charm] · 10% Off First Item'}
+              </div>
+              <p className="mt-0.5 text-[11px]">
+                {lang === 'zh'
+                  ? '仅对本次非敌对交易首件商品生效（与更优折扣择优不叠加；不绕过通缉与销账）。'
+                  : 'Applies once to your first item in this non-hostile trade (non-stacking; respects Wanted & clearance).'}
+              </p>
+            </div>
+          )}
+
           <div>
             <div className="mb-1.5 font-ledger text-[11px] font-semibold text-[#65503e]">
               {lang === 'zh' ? '对方出售（商品随种族、声誉与荒野呼唤变化）：' : 'Merchant Wares:'}

@@ -16,7 +16,7 @@ import {
   validateWorldRelations,
 } from './events/worldRelations.ts';
 import { canAct, isCaravanAssaultTarget } from './actionRules.ts';
-import { POTION_BUFF_CATALOG, STATUS_CONFIG } from './config.ts';
+import { EXPLORATION_SPELL_CONFIG, POTION_BUFF_CATALOG, STATUS_CONFIG } from './config.ts';
 import { buildNpcTradeSession, NPCS_CATALOG, tradeBelongsToRun } from './data/npcs.ts';
 
 export const RUN_STORAGE_KEY = 'whispering_wilds_run_v01';
@@ -907,12 +907,28 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
     };
   }
 
+  // V0.4.0 Phase 2 Batch 3 探索及经济法术持久状态归一化（兼容旧档缺省）
+  const rawExpFx = state.explorationSpellEffects;
+  const normalizedExplorationSpellEffects: NonNullable<GameState['explorationSpellEffects']> = {
+    wildsBlessingMovesLeft:
+      rawExpFx &&
+      typeof rawExpFx.wildsBlessingMovesLeft === 'number' &&
+      Number.isInteger(rawExpFx.wildsBlessingMovesLeft) &&
+      rawExpFx.wildsBlessingMovesLeft >= 0
+        ? Math.min(EXPLORATION_SPELL_CONFIG.wildsBlessingMoves, rawExpFx.wildsBlessingMovesLeft)
+        : 0,
+    abundanceActive: Boolean(rawExpFx?.abundanceActive === true),
+    alchemyFreeCraftActive: Boolean(rawExpFx?.alchemyFreeCraftActive === true),
+    charmTradeDiscountActive: Boolean(rawExpFx?.charmTradeDiscountActive === true),
+  };
+
   const restored: GameState = {
     ...state,
     inventory: normalizedInventory,
     modifiers: normalizedModifiers,
     combat: normalizedCombat,
     encounterTradePurchases: normalizedEncounterPurchases,
+    explorationSpellEffects: normalizedExplorationSpellEffects,
     worldMemory,
     lastHighlightedFlag,
   };
@@ -921,6 +937,20 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
     restored.lastOutcome = { ...restored.lastOutcome, worldRemembered: false };
   }
   if (restored.trade && !tradeBelongsToRun(restored, world)) restored.trade = null;
+  // 若交易会话声称带魅力九折但角色状态无魅力激活，重建报价防止伪造白嫖（保留库存）
+  if (
+    restored.trade &&
+    restored.trade.charmDiscountActive &&
+    !normalizedExplorationSpellEffects.charmTradeDiscountActive &&
+    Object.hasOwn(NPCS_CATALOG, restored.trade.npcId)
+  ) {
+    const stockById = new Map(restored.trade.offers.map((o) => [o.itemId, o.stock]));
+    const rebuilt = buildNpcTradeSession(restored.trade.npcId, restored, world);
+    restored.trade = {
+      ...rebuilt,
+      offers: rebuilt.offers.map((o) => ({ ...o, stock: stockById.get(o.itemId) ?? o.stock })),
+    };
+  }
   // 只重算受伪造敌意影响的拒绝会话，绝不重置正常交易的库存。
   if (restored.trade?.refusedReason && Object.hasOwn(NPCS_CATALOG, restored.trade.npcId) &&
       !usedFlowersThisRun.includes('rafflesia') &&

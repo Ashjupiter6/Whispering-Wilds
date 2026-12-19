@@ -423,6 +423,14 @@ export const TRADE_CONFIG = {
   brokenDurabilitySellFloorFactor: 0.20,
 } as const;
 
+/** V0.4.0 Phase 2 Batch 3 探索及经济法术集中参数 */
+export const EXPLORATION_SPELL_CONFIG = {
+  wildsBlessingMoves: 3,
+  wildsBlessingMoveDiscount: 4,
+  abundanceCommonBerryPool: ['red_berry', 'yellow_berry', 'blue_berry'] as const,
+  charmTradePriceFactor: 0.9,
+} as const;
+
 /**
  * 阵营与声誉配置
  */
