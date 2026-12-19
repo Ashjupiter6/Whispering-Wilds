@@ -15,9 +15,9 @@ import { GAME_EVENTS, validateEventRegistry } from '../src/game/events/registry.
 import type { GameState, InventoryItem } from '../src/game/types.ts';
 import { deathCause, fixedRoll, newSession } from './v011-fixtures.ts';
 
-test('V0.4.0 Batch 5: 152事件注册零错误且27项未批准隔离继续严格Fail-Closed', () => {
-  assert.equal(GAME_EVENTS.length, 152);
-  assert.equal(GAME_EVENTS.flatMap((e) => e.choices).length, 442);
+test('V0.4.0 Batch 5: 163事件(152+Phase2首批11)注册零错误且27项未批准隔离继续严格Fail-Closed', () => {
+  assert.equal(GAME_EVENTS.length, 163);
+  assert.equal(GAME_EVENTS.flatMap((e) => e.choices).length, 475);
   assert.deepEqual(validateEventRegistry(), []);
 
   const pending = GAME_EVENTS.flatMap((e) =>

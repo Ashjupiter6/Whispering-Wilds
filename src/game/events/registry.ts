@@ -17,6 +17,7 @@ import { V030_SANITY_EVENTS } from './packs/v030Sanity.ts';
 import { V030_STORY_CHAIN_EVENTS } from './packs/v030StoryChains.ts';
 import { V030_SURVIVAL_CRISIS_EVENTS } from './packs/v030SurvivalCrises.ts';
 import { V030_VERY_RARE_EVENTS } from './packs/v030VeryRare.ts';
+import { V040_PHASE2_BATCH1_EVENTS } from './packs/v040Phase2Batch1.ts';
 
 export interface MemoryFlagSource {
   eventId: string;
@@ -58,6 +59,7 @@ const BASE_EVENTS: readonly GameEvent[] = [
   ...V030_CROSS_RUN_EVENTS,
   ...V030_STORY_CHAIN_EVENTS,
   ...V030_VERY_RARE_EVENTS,
+  ...V040_PHASE2_BATCH1_EVENTS,
 ];
 
 export const GAME_EVENTS: GameEvent[] = [...BASE_EVENTS];

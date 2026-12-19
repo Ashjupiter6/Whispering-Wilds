@@ -401,6 +401,8 @@ export const NODE_INVESTIGATION_MATERIAL_POOLS = {
 } as const;
 
 export const EARLY_INVESTIGATION_NODE_IDS = new Set(['camp_edge', 'pine_trail', 'mist_hollow', 'bone_cairn']);
+/** Phase 2 Batch 1：林缘首次调查候选（可拾得朽木棍） */
+export const FOREST_EDGE_INVESTIGATION_NODE_IDS = new Set(['camp_edge', 'pine_trail']);
 export const MID_INVESTIGATION_NODE_IDS = new Set(['hunter_cabin', 'fungal_bog', 'old_altar']);
 
 export const TRADE_CONFIG = {

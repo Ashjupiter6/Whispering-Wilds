@@ -201,10 +201,18 @@ test('V0.3.2-B3-T4 旧档水合兼容且重复读档幂等：不重复扣减理�
 
 test('V0.3.2-B3 事件注册及 27 项隔离身份、可见性和直接提交', () => {
   assert.deepEqual(validateEventRegistry(), [], '事件注册表静态校验必须零错误');
-  assert.equal(GAME_EVENTS.length, 152);
-  const eventIds = GAME_EVENTS.map(event => event.id).sort();
-  assert.equal(createHash('sha256').update(JSON.stringify(eventIds)).digest('hex'),
-    '3b2671b547570453aca5ae41f250323e84fdffb124485b274a5d9caf04e23a2f');
+  // 原 V0.3.2 基线 152 事件 ID 指纹保持 100% 不变 + Phase 2 Batch 1 新增 11 个自然入口事件 = 163
+  assert.equal(GAME_EVENTS.length, 163);
+  const baselineEventIds = GAME_EVENTS.filter((event) => event.arc !== 'phase2_proto')
+    .map((event) => event.id)
+    .sort();
+  assert.equal(baselineEventIds.length, 152);
+  assert.equal(
+    createHash('sha256').update(JSON.stringify(baselineEventIds)).digest('hex'),
+    '3b2671b547570453aca5ae41f250323e84fdffb124485b274a5d9caf04e23a2f'
+  );
+  const phase2Ids = GAME_EVENTS.filter((event) => event.arc === 'phase2_proto').map((event) => event.id);
+  assert.equal(phase2Ids.length, 11);
   const { state, world } = newSession();
   const pending: string[][] = [];
   for (const event of GAME_EVENTS) {

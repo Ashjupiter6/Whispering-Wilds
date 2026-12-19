@@ -5,6 +5,7 @@ import {
   COMPANION_CONFIG,
   CORPSE_CONFIG,
   EARLY_INVESTIGATION_NODE_IDS,
+  FOREST_EDGE_INVESTIGATION_NODE_IDS,
   MID_INVESTIGATION_NODE_IDS,
   NODE_INVESTIGATION_MATERIAL_POOLS,
   POTION_RULES,
@@ -2717,6 +2718,9 @@ export function investigateCurrentNode(
   }
 
   let next = applyStaminaSpend(state, RESOURCE_CONFIG.investigateStaminaCost);
+  const isFirstForestEdgeInvestigation =
+    FOREST_EDGE_INVESTIGATION_NODE_IDS.has(state.currentNodeId) &&
+    !state.investigatedNodeIds.some((id) => FOREST_EDGE_INVESTIGATION_NODE_IDS.has(id));
   const nextTurn = next.turn + 1;
   next = {
     ...next,
@@ -2734,7 +2738,9 @@ export function investigateCurrentNode(
   let gainMsgEn = '';
   let nextWorld = world;
   if (next.sanity >= RESOURCE_CONFIG.highSanityThreshold) {
-    const findPool: ItemId[] = ['red_berry', 'whetstone', 'field_bandage', 'blue_berry'];
+    const findPool: ItemId[] = isFirstForestEdgeInvestigation
+      ? ['red_berry', 'whetstone', 'field_bandage', 'blue_berry', 'rotten_club']
+      : ['red_berry', 'whetstone', 'field_bandage', 'blue_berry'];
     const found = findPool[Math.floor(normalizeUnitRoll(rng) * findPool.length)];
     const foundMat = matPool[Math.floor(normalizeUnitRoll(rng) * matPool.length)];
     next = grantItemToState(next, found, 1, rng).state;
