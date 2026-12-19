@@ -12,6 +12,7 @@ import {
   attemptCombatRetreat,
   attemptCraftRecipe,
   buyFromTradeSessionWithWorld,
+  castExplorationSpell,
   checkCombatContinuation,
   closeTradeSession,
   cookFoodWithMethod,
@@ -987,6 +988,12 @@ export default function App() {
                 world={world}
                 onDismissCompanion={() => {
                   if (!freezeActions) commitCharacterChange(dismissCompanion(state));
+                }}
+                onCastExplorationSpell={(spellId) => {
+                  if (!freezeActions) {
+                    const res = castExplorationSpell(state, world, spellId);
+                    void applyEngineResult(res);
+                  }
                 }}
               />
             ) : (

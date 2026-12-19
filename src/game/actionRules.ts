@@ -1,4 +1,9 @@
-import { BLESSING_CURSE_PARAMS, COMPANION_CONFIG, POTION_RULES } from './config.ts';
+import {
+  BLESSING_CURSE_PARAMS,
+  COMPANION_CONFIG,
+  EXPLORATION_SPELL_CONFIG,
+  POTION_RULES,
+} from './config.ts';
 import type { GameState, LocalizedText } from './types.ts';
 
 export function canAct(state: GameState): boolean {
@@ -24,7 +29,7 @@ export function isSoloShadowMeld(state: GameState): boolean {
 }
 
 /**
- * 统一体力消耗计算（处理轻盈、乏力、测绘师折扣、假花「颠倒」与暗裔「融入暗影」）
+ * 统一体力消耗计算（处理轻盈、乏力、测绘师折扣、静林露、荒野祝福、假花「颠倒」与暗裔「融入暗影」）
  */
 export function computeEffectiveStaminaCost(
   state: GameState,
@@ -47,7 +52,12 @@ export function computeEffectiveStaminaCost(
   if (state.modifiers.some((m) => m.id === 'lethargy')) {
     cost *= BLESSING_CURSE_PARAMS.lethargyStaminaFactor;
   }
-  return Math.max(1, Math.round(cost));
+  let resolved = Math.max(1, Math.round(cost));
+  // 荒野祝福：接下来 3 次有效移动体力消耗 -4，最低 0
+  if (isMove && (state.explorationSpellEffects?.wildsBlessingMovesLeft ?? 0) > 0) {
+    resolved = Math.max(0, resolved - EXPLORATION_SPELL_CONFIG.wildsBlessingMoveDiscount);
+  }
+  return resolved;
 }
 
 export function actionStaminaError(state: GameState, rawCost: number): LocalizedText | undefined {

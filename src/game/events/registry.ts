@@ -19,6 +19,7 @@ import { V030_SURVIVAL_CRISIS_EVENTS } from './packs/v030SurvivalCrises.ts';
 import { V030_VERY_RARE_EVENTS } from './packs/v030VeryRare.ts';
 import { V040_PHASE2_BATCH1_EVENTS } from './packs/v040Phase2Batch1.ts';
 import { V040_PHASE2_BATCH2_EVENTS } from './packs/v040Phase2Batch2.ts';
+import { V040_PHASE2_BATCH3_EVENTS } from './packs/v040Phase2Batch3.ts';
 
 export interface MemoryFlagSource {
   eventId: string;
@@ -33,14 +34,8 @@ export interface WorldFlagSource {
   isOncePerWorld: boolean;
 }
 
-const UNINTEGRATED_SPELL_IDS = new Set([
-  'wilds_blessing',
-  'abundance',
-  'alchemy',
-  // blizzard / blade_dance / fireblast / you_are_pig / reverse_technique / shadow 已分别在 Phase 2 Batch 1-2 注册；
-  // 既有 Batch 2 事件中对应的 pendingFeatureTag 隔离项全部保持不解封
-  'charm',
-]);
+// 全部原规划 10 个未实装法术均已接入正式法术目录；既有 Batch 2 的 27 项隔离仍按 pendingFeatureTag 保持冻结待裁定
+const UNINTEGRATED_SPELL_IDS = new Set<string>([]);
 
 const BASE_EVENTS: readonly GameEvent[] = [
   ...LEGACY_GAME_EVENTS,
@@ -58,6 +53,7 @@ const BASE_EVENTS: readonly GameEvent[] = [
   ...V030_VERY_RARE_EVENTS,
   ...V040_PHASE2_BATCH1_EVENTS,
   ...V040_PHASE2_BATCH2_EVENTS,
+  ...V040_PHASE2_BATCH3_EVENTS,
 ];
 
 export const GAME_EVENTS: GameEvent[] = [...BASE_EVENTS];

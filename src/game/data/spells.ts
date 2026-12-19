@@ -37,6 +37,8 @@ export interface SpellDefinition {
   requiresUsableWeapon?: boolean;
   /** V0.4.0 Phase 2 Batch 2 每场战斗限施放一次 */
   oncePerCombat?: boolean;
+  /** V0.4.0 Phase 2 Batch 3 非战斗探索/经济法术效果类型 */
+  explorationEffect?: 'wilds_blessing' | 'abundance' | 'alchemy' | 'charm';
   usableInCombat: boolean;
   /** 是否可在非战斗探索事件或环境微操中调用（无独立野外自由施法面板） */
   usableOutOfCombat: boolean;
@@ -256,5 +258,57 @@ export const SPELLS_CATALOG: Record<SpellId, SpellDefinition> = {
     requiresUsableWeapon: true,
     usableInCombat: true,
     usableOutOfCombat: false,
+  },
+  wilds_blessing: {
+    id: 'wilds_blessing',
+    name: { zh: '荒野祝福', en: 'Wilds Blessing' },
+    description: {
+      zh: '【探索法术】接下来 3 次有效移动体力消耗 -4（最低 0；生效中禁止重复刷新），消耗 12 法力、3 理智。',
+      en: '[Exploration] Next 3 valid moves cost -4 Stamina (min 0; cannot refresh while active). Costs 12 Mana, -3 Sanity.',
+    },
+    manaCost: 12,
+    sanityDeltaOnCast: -3,
+    explorationEffect: 'wilds_blessing',
+    usableInCombat: false,
+    usableOutOfCombat: true,
+  },
+  abundance: {
+    id: 'abundance',
+    name: { zh: '丰饶', en: 'Abundance' },
+    description: {
+      zh: '【探索法术】下次有效节点调查额外获得 1 份普通浆果（失败/重复调查不消耗，生效中禁止重复施放），消耗 10 法力、2 理智。',
+      en: '[Exploration] Next valid node investigation yields +1 extra common berry (not consumed on failed/repeat checks). Costs 10 Mana, -2 Sanity.',
+    },
+    manaCost: 10,
+    sanityDeltaOnCast: -2,
+    explorationEffect: 'abundance',
+    usableInCombat: false,
+    usableOutOfCombat: true,
+  },
+  alchemy: {
+    id: 'alchemy',
+    name: { zh: '炼金术', en: 'Alchemy' },
+    description: {
+      zh: '【经济法术】下一次原本需耗体力的成功炼金免体力（不免材料，免费营地/猎屋炼金不消耗），消耗 8 法力、2 理智。',
+      en: '[Utility] Next stamina-costing successful alchemy brew costs 0 Stamina (materials still required; free camp/cabin brews do not consume it). Costs 8 Mana, -2 Sanity.',
+    },
+    manaCost: 8,
+    sanityDeltaOnCast: -2,
+    explorationEffect: 'alchemy',
+    usableInCombat: false,
+    usableOutOfCombat: true,
+  },
+  charm: {
+    id: 'charm',
+    name: { zh: '魅力', en: 'Charm' },
+    description: {
+      zh: '【经济法术】下一次非敌对交易首件商品九折（与现有折扣择优不叠加，不得绕过通缉或降低销账费），消耗 10 法力、3 理智。',
+      en: '[Trade] 10% off the first item in your next non-hostile trade (uses best discount without stacking; blocked by Wanted and never lowers clearance fees). Costs 10 Mana, -3 Sanity.',
+    },
+    manaCost: 10,
+    sanityDeltaOnCast: -3,
+    explorationEffect: 'charm',
+    usableInCombat: false,
+    usableOutOfCombat: true,
   },
 };

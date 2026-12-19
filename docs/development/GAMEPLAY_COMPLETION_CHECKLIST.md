@@ -146,15 +146,15 @@
 | 既有 5 法术（余烬弹 / 霜针术 / 低语缝合 / 清明结界 / 深渊凝视） | VERIFIED | `src/game/data/spells.ts` | 学习法卷、战斗独立伤害/治疗/冻结、事件施法均已验证 |
 | 乏力 (`weaken`) / 强力 (`empower`) / 屏障 (`barrier`) / 爆炎 (`fireblast`) | IMPLEMENTED | `src/game/data/spells.ts`, `src/game/data/items.ts`, `src/game/combat.ts`, `src/game/events/packs/v040Phase2Batch1.ts` | Phase 2 Batch 1 数值已批准，单测/实机路径通过；E01 `e01_melt_with_fireblast` 保持隔离；待真实浏览器验收 |
 | 反转术式 (`reverse_technique`) / 暗蚀 (`dark_erosion`) / 影子 (`shadow`) / 你是猪 (`you_are_pig`) / 暴风雪 (`blizzard`) / 刀刃之舞 (`blade_dance`) | IMPLEMENTED | `src/game/data/spells.ts`, `src/game/data/items.ts`, `src/game/combat.ts`, `src/game/events/packs/v040Phase2Batch2.ts` | Phase 2 Batch 2 已落地（满血无流血拒用/低理智加伤/闪避反击/普通禁反击/非首领冻结/3×6 无武器击杀）与自然入口；既有 27 项隔离均未解封；待真实浏览器验收 |
-| 荒野祝福 / 丰饶 / 炼金术 / 魅力 | BLOCKED | 未注册 | 待后续探索/经济法术批次推进；仍保留在 `UNINTEGRATED_SPELL_IDS` 隔离名单 |
+| 荒野祝福 (`wilds_blessing`) / 丰饶 (`abundance`) / 炼金术 (`alchemy`) / 魅力 (`charm`) | IMPLEMENTED | `src/game/data/spells.ts`, `src/game/data/items.ts`, `src/game/actionRules.ts`, `src/game/engine.ts`, `src/game/data/npcs.ts`, `src/game/storage.ts`, `src/game/events/packs/v040Phase2Batch3.ts` | Phase 2 Batch 3 已落地 4 法术、4 法卷、4 自然学习入口、角色页非战施法与交易魅力横幅、防无收益刷新与 V0.1/V2 读档兼容；`UNINTEGRATED_SPELL_IDS` 已清零；待真实浏览器验收后升格 `VERIFIED` |
 | 龙吟四海 | BLOCKED | 未注册 | 受终局冻结约束，暂不解封 |
 
-### 5. 现有 27 项隔离依赖核查清单（暂未解封）
+### 5. 现有 27 项隔离依赖核查清单（暂未解封；详表见 [EVENT_UNBLOCK_DECISION_TABLE.md](EVENT_UNBLOCK_DECISION_TABLE.md)）
 
 | 分类 | 数量 | 选项 ID 与核查说明 |
 | --- | ---: | --- |
-| 实体依赖已满足，待负责人拍板事件数值/规则后可解封 | 18 | `e01_scrape_resin`、`e01_melt_with_fireblast`（须排除树心）、`e01_extract_life_essence`、`e03_cast_you_are_pig`、`e03_feed_life_essence`、`e05_buy_rare_goods`、`e06_buy_cage_pillbug`、`e06_buy_cage_imp`（不含未注册暗影焰）、`e06_raid_caravan`、`e07_cut_vines`、`e07_purify_reverse_technique`（须裁定反转术式是否作剧情净化恶咒）、`e07_purify_life_essence`、`e11_buy_wax_crate`、`e12_dig_demon_flower`、`e12_soothe_thorn_whip`、`e13_grudge_ambush`（须联动渡鸦记仇源）、`e13_sign_early_checkout_shadow`（待定返利额度）、`e13_sign_early_checkout_low_sanity`（待定返利额度） |
-| 仍缺未注册实体/冻结依赖，继续硬阻塞 | 9 | `e01_melt_with_torch`（缺树心）、`e03_scold_back_low_sanity`（缺特殊状态）、`e05_pawn_memory`（缺灵魂碎片）、`e05_probe_with_charm`（缺魅力）、`e05_rob_pile`（缺渡鸦 BOSS）、`e07_betray_loot`（缺灵魂与恶咒）、`e07_kael_companion_assist`（凯德 E07 剧情待定）、`e11_inspect_with_charm`（缺魅力）、`e13_buy_obituary_slip`（缺讣告物品定义） |
+| 实体依赖已满足，待负责人统一裁定事件数值/规则后可解封（原 18 项 + Batch 3 魅力 2 项） | 20 | `e01_scrape_resin`、`e01_melt_with_fireblast`（须排除树心）、`e01_extract_life_essence`、`e03_cast_you_are_pig`、`e03_feed_life_essence`、`e05_buy_rare_goods`、`e05_probe_with_charm`（Batch 3 新增满足）、`e06_buy_cage_pillbug`、`e06_buy_cage_imp`（不含未注册暗影焰）、`e06_raid_caravan`、`e07_cut_vines`、`e07_purify_reverse_technique`（须裁定反转术式是否作剧情止血/净化）、`e07_purify_life_essence`、`e11_buy_wax_crate`、`e11_inspect_with_charm`（Batch 3 新增满足）、`e12_dig_demon_flower`、`e12_soothe_thorn_whip`、`e13_grudge_ambush`（须联动渡鸦记仇源）、`e13_sign_early_checkout_shadow`（待定返利与营地消费入口）、`e13_sign_early_checkout_low_sanity`（待定返利与营地消费入口） |
+| 仍缺未注册实体/冻结依赖，继续硬阻塞 | 7 | `e01_melt_with_torch`（缺树心）、`e03_scold_back_low_sanity`（缺特殊状态）、`e05_pawn_memory`（缺灵魂碎片）、`e05_rob_pile`（缺渡鸦 BOSS）、`e07_betray_loot`（缺灵魂与恶咒）、`e07_kael_companion_assist`（凯德 E07 剧情待定）、`e13_buy_obituary_slip`（缺灵魂与讣告物品定义） |
 
 ### 4. NPC、阵营、事件与终局
 
