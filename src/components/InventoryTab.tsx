@@ -16,6 +16,7 @@ import { ITEMS_CATALOG } from '../game/data/items.ts';
 import { supplyUseError } from '../game/engine.ts';
 import { getUiCopy } from '../game/i18n.ts';
 import type { FlowerId, GameState, Language } from '../game/types.ts';
+import { CraftingTab } from './CraftingTab.tsx';
 import { InkSectionHeader } from './InkPrimitives.tsx';
 
 type SatchelFilter = 'all' | 'weapon' | 'food' | 'flower' | 'other';
@@ -29,6 +30,9 @@ interface InventoryTabProps {
   onEnhanceWeapon: (instanceId: string) => void;
   onCoatWeapon?: (instanceId: string) => void;
   onDiscardItem: (instanceId: string) => void;
+  onCook?: (recipeId: string, method: 'torch' | 'stamina') => void;
+  onCraft?: (recipeId: string) => void;
+  showEmbeddedCrafting?: boolean;
 }
 
 export function InventoryTab({
@@ -40,6 +44,9 @@ export function InventoryTab({
   onEnhanceWeapon,
   onCoatWeapon,
   onDiscardItem,
+  onCook,
+  onCraft,
+  showEmbeddedCrafting = true,
 }: InventoryTabProps) {
   const copy = getUiCopy(lang);
   const [filter, setFilter] = useState<SatchelFilter>('all');
@@ -528,6 +535,17 @@ export function InventoryTab({
             })}
           </div>
         </section>
+      )}
+
+      {showEmbeddedCrafting && (
+        <div className="border-t border-[#c9a66b]/20 pt-3">
+          <CraftingTab
+            lang={lang}
+            state={state}
+            onCook={onCook ?? (() => {})}
+            onCraft={onCraft ?? (() => {})}
+          />
+        </div>
       )}
     </div>
   );

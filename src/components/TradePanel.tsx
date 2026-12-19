@@ -6,7 +6,7 @@ import type { GameState, ItemId, Language, WorldHistory } from '../game/types.ts
 interface TradePanelProps {
   lang: Language;
   state: GameState;
-  world: WorldHistory;
+  world?: WorldHistory;
   onBuy: (itemId: ItemId) => void;
   onSell: (instanceId: string) => void;
   onClose: () => void;
@@ -143,8 +143,8 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
                       {hasPriceDiff && (
                         <span className="font-ledger text-[11px] text-[#847d72] line-through">
                           {lang === 'zh'
-                            ? `${offer.originalPrice}金`
-                            : `${offer.originalPrice}G`}
+                            ? `原价 ${offer.originalPrice} 金币`
+                            : `Orig ${offer.originalPrice}G`}
                         </span>
                       )}
                       <button
@@ -203,7 +203,7 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
                         onClick={() => onSell(it.instanceId)}
                         className="shrink-0 rounded-[2px] border border-[#c9a66b]/35 bg-[#25211b] px-2.5 py-1 font-ledger text-[11px] font-medium text-[#e0c389] hover:bg-[#c9a66b] hover:text-[#1c1812] cursor-pointer transition-colors"
                       >
-                        +{sellPrice} {lang === 'zh' ? '金币' : 'G'}
+                        +{sellPrice} {lang === 'zh' ? '金币出售' : 'Gold'}
                       </button>
                     </div>
                   );

@@ -1310,6 +1310,7 @@ export default function App() {
                     <InventoryTab
                       lang={lang}
                       state={state}
+                      showEmbeddedCrafting={false}
                       onUseItem={(id) => void handleUseItem(id)}
                       onEquipWeapon={(id) => {
                         if (!freezeActions) void commitCharacterChange(equipWeapon(state, id));

@@ -11,7 +11,7 @@ import {
   type CrossRunRelationEntry,
   type CrossRunRelationSummary,
 } from '../game/crossRunSummary.ts';
-import type { FactionId, GameState, Language, SpellId } from '../game/types.ts';
+import type { FactionId, GameState, Language, SpellId, WorldHistory } from '../game/types.ts';
 import { combatSpellText } from './combatSpellText.ts';
 import { InkSectionHeader } from './InkPrimitives.tsx';
 
@@ -25,6 +25,7 @@ export {
 interface CharacterTabProps {
   lang: Language;
   state: GameState;
+  world?: WorldHistory;
   onDismissCompanion: () => void;
   onCastExplorationSpell?: (spellId: SpellId) => void;
 }
@@ -32,9 +33,11 @@ interface CharacterTabProps {
 export function CharacterTab({
   lang,
   state,
+  world,
   onDismissCompanion,
   onCastExplorationSpell,
 }: CharacterTabProps) {
+  const relationSummary = world ? buildCrossRunRelationSummary(world, state.generation) : null;
   const preview = computePhysicalDamagePreview(state);
   const satBand = getSatietyMultiplier(state.satiety);
   const weapon = getEquippedWeapon(state);
@@ -376,6 +379,54 @@ export function CharacterTab({
           </p>
         )}
       </section>
+
+      {/* Optional read-only cross-run world summary when world prop is passed */}
+      {relationSummary &&
+        (relationSummary.entries.length > 0 ||
+          relationSummary.worldMarks.length > 0 ||
+          relationSummary.caravanTrustCount > 0 ||
+          relationSummary.caravanWanted ||
+          relationSummary.ravenGrudge) && (
+          <section className="flex flex-col gap-2">
+            <h3 className="flex items-center gap-1.5 border-b border-[#c9a66b]/20 pb-1.5 font-display text-sm font-semibold text-[#e0c389]">
+              <Sparkles className="h-4 w-4 text-[#c9a66b]" />
+              <span>
+                {lang === 'zh'
+                  ? '跨周目关系、馈赠与世界印记'
+                  : 'Cross-Run Relations, Boons & World Echoes'}
+              </span>
+            </h3>
+            <div className="flex flex-col gap-2 rounded-[2px] border border-[#f3ede0]/12 bg-[#1a1815] p-3.5 text-xs">
+              {relationSummary.entries.length > 0 && (
+                <ul className="flex flex-col gap-1">
+                  {relationSummary.entries.map((entry) => (
+                    <li
+                      key={`${entry.kind}-${entry.generation}`}
+                      className={
+                        entry.status === 'consumed'
+                          ? 'text-[#7a746a]'
+                          : entry.status === 'active_now'
+                            ? 'font-medium text-[#e0c389]'
+                            : 'text-[#d6d0c4]'
+                      }
+                    >
+                      · {entry.label[lang]}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {relationSummary.worldMarks.length > 0 && (
+                <ul className="flex flex-col gap-1 border-t border-[#f3ede0]/10 pt-2">
+                  {relationSummary.worldMarks.map((mark) => (
+                    <li key={mark.flag} className="text-[#d4c3e8]">
+                      ✦ {mark.label[lang]}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+        )}
     </div>
   );
 }
