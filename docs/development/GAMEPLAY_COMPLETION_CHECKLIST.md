@@ -6,6 +6,8 @@
 
 ---
 
+> 集成复核见[独立审计报告](V040_PHASE1_INTEGRATION_AUDIT.md)。本清单的基线与第二阶段依赖仅记录第一阶段开发时的状态。
+
 ## 零、真实开发基线审计快照
 
 ### 1. Git、Worktree 与工作区核对
@@ -81,7 +83,7 @@
 
 | 功能项 | 状态 | 代码位置 | 依赖关系 | 测试文件 | 剩余问题 |
 | --- | --- | --- | --- | --- | --- |
-| 敌人新增材料/药水掉落池（保留 V0.3.2 分级概率 70%/85%/100% 与显式 RNG） | VERIFIED | `src/game/data/npcs.ts`, `src/game/combat.ts` | Batch 1 物品注册 | `tests/v040-batch3-drops-gathering.test.ts`, `tests/v032-batch4-economy-loot.test.ts` | 无 |
+| 敌人新增材料与药水独立掷点，保留原池概率和新增物品在混合池中的实际掉率 | VERIFIED | `src/game/data/npcs.ts`, `src/game/combat.ts` | Batch 1 物品注册 | `tests/v040-batch3-drops-gathering.test.ts`, `tests/v032-batch4-economy-loot.test.ts` | 无 |
 | 巨鹿方案 A：`boss_giant_elk`（唯一 NPC `giant_elk`）首次击败与 `elk_meat` 并行保底掉 1 件 `giant_elk_antler` 并写 `boss_giant_elk_first_antler_claimed` | VERIFIED | `src/game/combat.ts`, `src/game/eventProgress.ts`, `src/game/crossRunSummary.ts`, `src/game/config.ts` | `WorldHistory.worldFlags`, `slainUniqueNpcIds` | `tests/v040-batch3-drops-gathering.test.ts` | 不重生、不实现 35% 非唯一巨兽分支 |
 | 分层节点调查采集（L0–L1 / L2 / L3–L5 材料分布，每局每节点限 1 次） | VERIFIED | `src/game/engine.ts`, `src/game/config.ts` | `investigatedNodeIds` | `tests/v040-batch3-drops-gathering.test.ts` | 保留尼克斯低理智调查加成 |
 
@@ -90,7 +92,7 @@
 | 功能项 | 状态 | 代码位置 | 依赖关系 | 测试文件 | 剩余问题 |
 | --- | --- | --- | --- | --- | --- |
 | 商人基础/高级材料与药水库存、派系特产与 `wildsCall >= 30/35` 门控、堆叠物限购 2 件 | VERIFIED | `src/game/data/npcs.ts` | Batch 1–3，确保 3 种生肉绝不入库 | `tests/v040-batch4-trade-merchants.test.ts`, `tests/v040-batch2-crafting.test.ts` | 无 |
-| 修复/防堵同一次遭遇关闭后重复开启交易刷新限购库存漏洞 | VERIFIED | `src/game/engine.ts`, `src/game/types.ts`, `src/game/data/npcs.ts`, `src/game/eventProgress.ts` | `encounterTradePurchases` 按 `activeEventSeq + npcId` 隔离 | `tests/v040-batch4-trade-merchants.test.ts` | Batch 6 补齐存读归一化与防回退 |
+| 修复/防堵同一次遭遇关闭后重复开启交易刷新限购库存漏洞 | VERIFIED | `src/game/engine.ts`, `src/game/types.ts`, `src/game/data/npcs.ts`, `src/game/eventProgress.ts` | 同场库存采用 `encounterShop.remaining`，旧已购数仅在读档时换算 | `tests/v040-batch4-trade-merchants.test.ts`、`tests/v040-integration-trade.test.ts`、`tests/v032-qa-shop.test.ts` | 已验证两个父版本的开关店存档 |
 
 ### Batch 5：跨周目事件与世界关系
 

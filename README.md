@@ -2,7 +2,9 @@
 
 一款黑暗奇幻文字冒险与荒野生存 Roguelite。你从余烬营地出发，在雪林、菌毯湿地和断崖之间寻找通往守望塔的路。旅人只有一次生命。下一位旅人会带着自己的身份与声誉，走进前人测绘过、也可能改变过的荒野。
 
-**当前版本 V0.3.2**，取自 [`APP_VERSION`](src/game/config.ts)。本地 `main` 已通过 26 个文件的 307 项测试、类型检查和生产构建。详见[变更记录](CHANGELOG.md)与[工程状态](docs/PROJECT_STATUS.md)。
+**当前版本 V0.3.2**，取自 [`APP_VERSION`](src/game/config.ts)。本地 `main` 已快进至 `9c7bce5`，QA 验收通过 344 项测试。详见[变更记录](CHANGELOG.md)与[工程状态](docs/PROJECT_STATUS.md)。
+
+本工作树是 **V0.4.0 第一阶段集成候选**，尚未合入主线。行囊提供 25 个配方，战斗每回合最多使用一件药品。同次遭遇重开商店保留余量。新增材料和药水独立掉落。436 项测试、类型检查、生产构建和浏览器专项均通过。详见[集成审计](docs/development/V040_PHASE1_INTEGRATION_AUDIT.md)。
 
 ## 怎样开始一局
 
@@ -48,6 +50,7 @@ npm run dev
 | 存档专项 | `node --experimental-strip-types --test tests/v011-persistence-audit.test.ts tests/v031-storage.test.ts` | 并发、故障注入、身份校验、旧档与恢复 |
 | 玩法专项 | `node --experimental-strip-types --test tests/v031-gameplay.test.ts tests/v031-core-loop.test.ts` | 脱困、交易周期、毒孢、锻造、A1/B1/C1 闭环 |
 | 经济与掉落 | `node --test "tests/v032-batch4-*.test.ts"` | 单件报价、交易存活校验、14 种敌人分级与概率边界 |
+| 第一阶段集成回归 | `node --test "tests/v040-integration-*.test.ts"` | 库存迁移、独立掉落、实际制作、药品、战斗出口与跨代 |
 | 商队通缉 | `node --test tests/v031-core-loop.test.ts tests/v032-batch3-cross-run-events.test.ts tests/v032-caravan-clearance.test.ts` | 主动袭杀、跨代溢价、两种销账入口与读档 |
 | 事件专项 | `node --experimental-strip-types --test tests/v030-events-expansion.test.ts` | 注册、条件、剧情链、延迟触发、固定种子抽样 |
 | 前端构建 | `npm run build` | Vite 输出到 `dist/`，插件另行复制 `src/assets/` |

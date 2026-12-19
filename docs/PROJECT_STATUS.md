@@ -1,5 +1,13 @@
 # 项目交接与工程状态
 
+## 当前交接 · 第一阶段待合入审核 · 2026-12-19
+
+本地 `main` 已从 `6ea17b0` 快进至 `9c7bce5`。独立分支 `integration/v040-phase1` 通过 `e16f01c` 合并 `a89a75e`，随后在 `cb80d40` 完成审计修补。第一阶段未合入主线，应用版本仍为 V0.3.2。下方保留两条开发分支各自的历史记录。
+
+- 集成验收通过 38 份文件、436 项测试，TypeScript 检查和生产构建均退出 0。隔离 Chrome 已验证库存、刷新、危机选项、药物、涂层和制作。152 个事件、442 个选项及 27 项隔离身份与主线一致。
+- 交易以 `encounterShop.remaining` 为准。后续合并仅保留 `encounterTradePurchases` 的读档迁移。掉落模拟须分别处理原随机池与 `supplementalLoot`，保留必掉物和巨鹿首次奖励。
+- [审计报告](development/V040_PHASE1_INTEGRATION_AUDIT.md)列出概率、缺陷、全部隔离依据与验证边界。Rev 2.1 的两份未提交草稿仍在原仓，未纳入本分支。第二阶段工作树独立推进。
+
 ## V0.4.0 生存与制作系统开发分支（`feat/v040-gameplay-completion`）· 2026-12-19
 
 **Phase 1 全部 6 批次已落地并通过验证（尚未合入 `main`、尚未发布）。** 从 `main` `6ea17b0` 切出独立开发分支，完整实现已批准的 [V0.4.0 生存物资与制作系统规格（Rev 2.1）](design/v040-survival-crafting-spec.md)，开发完成度清单见 [GAMEPLAY_COMPLETION_CHECKLIST.md](development/GAMEPLAY_COMPLETION_CHECKLIST.md)。
