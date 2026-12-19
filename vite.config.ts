@@ -28,6 +28,30 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (id.includes('react-dom') || id.includes('react')) {
+                return 'react-vendor';
+              }
+              if (id.includes('lucide-react')) {
+                return 'lucide-icons';
+              }
+              return 'vendor';
+            }
+            if (id.includes('/src/game/events/') || id.includes('\\src\\game\\events\\')) {
+              return 'game-events';
+            }
+            if (id.includes('/src/game/data/') || id.includes('\\src\\game\\data\\')) {
+              return 'game-data';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

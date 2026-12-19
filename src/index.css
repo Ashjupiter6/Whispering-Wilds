@@ -2,37 +2,76 @@
 
 @layer base {
   :root {
-    --wood-bg: #120d0a;
-    --wood-deep: #0b0806;
-    --parchment: #f4ead2;
-    --parchment-raised: #f8f0dc;
-    --parchment-well: #e9dcbe;
-    --parchment-press: #e2d2ae;
-    --ink: #241911;
-    --ink-muted: #65503e;
-    --ink-faint: rgba(36, 25, 17, 0.16);
-    --amber: #a85412;
-    --amber-dark: #853e0a;
-    --moss: #285935;
-    --crimson: #8f2424;
+    /* V0.5.0 Ink-Wash Core Palette */
+    --ink-void: #12110f;
+    --ink-surface: #181613;
+    --ink-panel: #1f1c18;
+    --ink-elevated: #27231e;
+    --ink-border: rgba(201, 166, 107, 0.22);
+    --ink-border-subtle: rgba(243, 237, 224, 0.12);
+
+    /* Mist Gray */
+    --mist-light: #d6d0c4;
+    --mist-mid: #9d9689;
+    --mist-dim: #6f695f;
+    --mist-fog: rgba(214, 208, 196, 0.14);
+
+    /* Rice-Paper & Parchment */
+    --paper-light: #f6f1e6;
+    --paper-base: #efe7d6;
+    --paper-aged: #e5d8be;
+    --paper-deep: #d6c5a3;
+    --paper-ink: #1e1b17;
+    --paper-ink-muted: #5b5347;
+    --paper-ink-faint: rgba(30, 27, 23, 0.16);
+
+    /* Pale Gold Accent */
+    --gold-bright: #e0c389;
+    --gold-base: #c9a66b;
+    --gold-muted: #9e7e46;
+    --gold-ink: #1c1812;
+
+    /* Functional Vital Tones (restrained ink pigments) */
+    --vital-hp: #b54a3d;
+    --vital-stamina: #8e9669;
+    --vital-satiety: #c99d4c;
+    --vital-sanity: #7a9cb0;
+    --vital-mana: #9b82b8;
+    --seal-crimson: #9a342a;
+
+    /* Legacy token aliases for safe interoperability */
+    --ink: var(--paper-ink);
+    --ink-muted: var(--paper-ink-muted);
+    --ink-faint: var(--paper-ink-faint);
+    --parchment: var(--paper-base);
+    --amber: var(--gold-muted);
+    --crimson: var(--seal-crimson);
+  }
+
+  html,
+  body {
+    font-family: "Noto Serif SC", "Songti SC", "STSong", "Lora", Georgia, serif;
+    background-color: var(--ink-void);
+    color: var(--paper-light);
+    min-height: 100dvh;
+    overflow-x: hidden;
   }
 
   body {
-    font-family: "Lora", "Noto Serif SC", Georgia, serif;
-    background-color: var(--wood-bg);
     background-image:
-      radial-gradient(ellipse at 50% 0%, rgba(168, 84, 18, 0.14) 0%, transparent 55%),
-      radial-gradient(ellipse at 50% 100%, rgba(10, 6, 4, 0.85) 0%, #120d0a 72%);
-    min-height: 100dvh;
+      radial-gradient(ellipse at 20% 0%, rgba(201, 166, 107, 0.06) 0%, transparent 48%),
+      radial-gradient(ellipse at 85% 100%, rgba(214, 208, 196, 0.04) 0%, transparent 52%),
+      linear-gradient(180deg, #151310 0%, #100f0d 100%);
   }
 }
 
 .font-display {
-  font-family: "Fraunces", "Noto Serif SC", Georgia, serif;
+  font-family: "Noto Serif SC", "Fraunces", "Songti SC", "STSong", Georgia, serif;
+  letter-spacing: 0.04em;
 }
 
 .font-prose {
-  font-family: "Lora", "Noto Serif SC", Georgia, serif;
+  font-family: "Noto Serif SC", "Lora", "Songti SC", "STSong", Georgia, serif;
 }
 
 .font-ledger {
@@ -40,78 +79,206 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 温暖羊皮纸质感 */
-.parchment-sheet {
-  background-color: #f4ead2;
+/* Ink-wash primary shell */
+.ink-stage {
+  background-color: var(--ink-surface);
   background-image:
-    radial-gradient(circle at 18% 12%, rgba(255, 252, 240, 0.55) 0%, transparent 45%),
-    radial-gradient(circle at 86% 88%, rgba(168, 124, 68, 0.16) 0%, transparent 50%),
-    linear-gradient(180deg, rgba(255, 250, 238, 0.45) 0%, rgba(226, 207, 170, 0.22) 100%);
+    radial-gradient(circle at 25% 18%, rgba(243, 237, 224, 0.03) 0%, transparent 45%),
+    radial-gradient(circle at 80% 85%, rgba(201, 166, 107, 0.035) 0%, transparent 50%);
+  border: 1px solid var(--ink-border);
   box-shadow:
-    0 24px 64px rgba(0, 0, 0, 0.65),
-    0 0 0 1px rgba(244, 234, 210, 0.14),
-    inset 0 0 28px rgba(133, 94, 48, 0.18);
-  transition: box-shadow 350ms ease, filter 350ms ease;
+    0 24px 64px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(243, 237, 224, 0.06);
+  transition: box-shadow 320ms ease, border-color 320ms ease;
 }
 
-/* 低理智视觉反馈：纸缘晦暗晕影与幽微寒调 */
-.parchment-sheet-low-sanity {
+/* Low-sanity subtle mist-violet vignette */
+.ink-stage-low-sanity {
+  border-color: rgba(155, 130, 184, 0.34);
   box-shadow:
-    0 24px 68px rgba(12, 8, 22, 0.8),
-    0 0 0 1px rgba(110, 74, 138, 0.28),
-    inset 0 0 54px rgba(42, 24, 52, 0.34);
-  filter: contrast(1.03) saturate(0.92);
+    0 24px 68px rgba(10, 8, 18, 0.85),
+    inset 0 0 64px rgba(74, 58, 98, 0.24);
 }
 
-.woodcut-plate {
-  mix-blend-mode: multiply;
-  filter: contrast(1.04) sepia(0.06);
+/* Aged Parchment Map Sheet (Right 40% Panel & Modal) */
+.parchment-map-sheet {
+  position: relative;
+  background-color: var(--paper-base);
+  color: var(--paper-ink);
+  background-image:
+    radial-gradient(circle at 18% 14%, rgba(255, 252, 244, 0.72) 0%, transparent 46%),
+    radial-gradient(circle at 84% 88%, rgba(168, 138, 90, 0.24) 0%, transparent 52%),
+    radial-gradient(circle at 72% 24%, rgba(92, 84, 72, 0.14) 0%, transparent 42%),
+    linear-gradient(180deg, rgba(248, 243, 231, 0.6) 0%, rgba(224, 209, 180, 0.38) 100%);
+  border: 1px solid rgba(118, 94, 58, 0.45);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.55),
+    inset 0 0 34px rgba(108, 84, 48, 0.26),
+    inset 0 0 0 1px rgba(255, 250, 240, 0.45);
+}
+
+/* Rice-paper reading card for light panels (e.g. Chronicle slips, details) */
+.rice-paper-card {
+  background-color: var(--paper-light);
+  color: var(--paper-ink);
+  background-image:
+    radial-gradient(circle at 14% 12%, rgba(255, 253, 247, 0.7) 0%, transparent 45%),
+    linear-gradient(180deg, rgba(246, 241, 230, 0.96) 0%, rgba(235, 226, 208, 0.96) 100%);
+  border: 1px solid rgba(132, 110, 74, 0.34);
+  box-shadow: inset 0 0 22px rgba(132, 108, 72, 0.12);
+}
+
+/* Ink-wash surface panel (dark rice-charcoal) */
+.ink-panel {
+  background-color: var(--ink-panel);
+  border: 1px solid var(--ink-border-subtle);
+  box-shadow: inset 0 1px 0 rgba(243, 237, 224, 0.04);
+}
+
+/* Concept-art pale-gold active/hover choice ribbon */
+.ink-choice-row {
+  position: relative;
+  border-top: 1px solid rgba(201, 166, 107, 0.22);
+  border-bottom: 1px solid rgba(201, 166, 107, 0.14);
+  background: linear-gradient(90deg, rgba(28, 25, 21, 0.72) 0%, rgba(24, 22, 19, 0.42) 100%);
+  color: var(--paper-light);
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 160ms ease;
+}
+
+.ink-choice-row:hover:not(:disabled),
+.ink-choice-row:focus-visible:not(:disabled),
+.ink-choice-row-featured:not(:disabled) {
+  background: linear-gradient(90deg, #dfc389 0%, #c8a464 56%, #b68e4d 100%);
+  border-color: #e9d29f;
+  color: var(--gold-ink);
+  box-shadow:
+    0 4px 18px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 248, 228, 0.55);
+}
+
+.ink-choice-row:hover:not(:disabled) .ink-choice-cost,
+.ink-choice-row:focus-visible:not(:disabled) .ink-choice-cost,
+.ink-choice-row-featured:not(:disabled) .ink-choice-cost {
+  color: #2b2113;
+}
+
+.ink-choice-row:hover:not(:disabled) .ink-choice-diamond,
+.ink-choice-row:focus-visible:not(:disabled) .ink-choice-diamond,
+.ink-choice-row-featured:not(:disabled) .ink-choice-diamond {
+  background-color: #231d15;
+  border-color: #231d15;
+  color: #ecd4a2;
+}
+
+/* Ink-wash illustration bottom & side fade into dark ink canvas */
+.ink-scene-mask {
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.88) 58%, rgba(0, 0, 0, 0.18) 88%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.88) 58%, rgba(0, 0, 0, 0.18) 88%, rgba(0, 0, 0, 0) 100%);
+}
+
+/* Subtle ink-wash grayscale/sepia treatment for photographic scenes */
+.ink-wash-plate {
+  filter: grayscale(0.76) contrast(1.08) brightness(0.84) sepia(0.14);
+}
+
+/* Ornamental hairline divider */
+.ink-hairline {
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(201, 166, 107, 0.38) 20%, rgba(201, 166, 107, 0.38) 80%, transparent 100%);
+}
+
+/* Animations */
+@keyframes inkFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mistDrift {
+  0%, 100% {
+    transform: translateX(0px);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateX(10px);
+    opacity: 0.52;
+  }
 }
 
 @keyframes hitShake {
   0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-4px); }
-  45% { transform: translateX(4px); }
-  70% { transform: translateX(-2px); }
-}
-
-@keyframes memoryGlow {
-  0% { opacity: 0.72; transform: translateY(-1px); }
-  50% { opacity: 1; transform: translateY(0); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes cardReveal {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  25% { transform: translateX(-3px); }
+  55% { transform: translateX(3px); }
+  80% { transform: translateX(-1px); }
 }
 
 @keyframes lowSanityPulse {
-  0%, 100% { opacity: 0.85; }
+  0%, 100% { opacity: 0.82; }
   50% { opacity: 1; }
 }
 
+.animate-ink-reveal {
+  animation: inkFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-mist-drift {
+  animation: mistDrift 12s ease-in-out infinite;
+}
+
 .animate-hit-shake {
-  animation: hitShake 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.animate-memory-echo {
-  animation: memoryGlow 200ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.animate-card-reveal {
-  animation: cardReveal 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: hitShake 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .animate-sanity-whisper {
-  animation: lowSanityPulse 2.6s ease-in-out infinite;
+  animation: lowSanityPulse 3s ease-in-out infinite;
 }
 
+/* Reduced-motion support (system preference OR in-app Settings toggle) */
 @media (prefers-reduced-motion: reduce) {
+  .animate-ink-reveal,
+  .animate-mist-drift,
   .animate-hit-shake,
-  .animate-memory-echo,
-  .animate-card-reveal,
   .animate-sanity-whisper {
     animation: none !important;
   }
+  * {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+[data-reduced-motion="true"] .animate-ink-reveal,
+[data-reduced-motion="true"] .animate-mist-drift,
+[data-reduced-motion="true"] .animate-hit-shake,
+[data-reduced-motion="true"] .animate-sanity-whisper {
+  animation: none !important;
+}
+
+[data-reduced-motion="true"] * {
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Subtle custom scrollbars matching ink-wash palette */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(18, 17, 15, 0.6);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(201, 166, 107, 0.28);
+  border-radius: 2px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(201, 166, 107, 0.48);
 }
