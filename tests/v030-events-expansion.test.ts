@@ -31,6 +31,7 @@ import { V030_SURVIVAL_CRISIS_EVENTS } from '../src/game/events/packs/v030Surviv
 import { V030_VERY_RARE_EVENTS } from '../src/game/events/packs/v030VeryRare.ts';
 import { V040_PHASE2_BATCH1_EVENTS } from '../src/game/events/packs/v040Phase2Batch1.ts';
 import { V040_PHASE2_BATCH2_EVENTS } from '../src/game/events/packs/v040Phase2Batch2.ts';
+import { V040_PHASE2_BATCH3_EVENTS } from '../src/game/events/packs/v040Phase2Batch3.ts';
 import { validateEventRegistry } from '../src/game/events/registry.ts';
 import { selectNextEvent } from '../src/game/events/selector.ts';
 import { applyCaravanRelationAction } from '../src/game/events/worldRelations.ts';
@@ -84,14 +85,15 @@ beforeEach((context) => {
   });
 });
 
-test('V0.3.0-01 注册完整性、总数(152+11+18=181)、10大分类配额与营地零侵入', () => {
+test('V0.3.0-01 注册完整性、总数(152+11+18+4=185)、10大分类配额与营地零侵入', () => {
   assert.equal(LEGACY_GAME_EVENTS.length, 24);
   assert.equal(ARC_MYCELIUM_EVENTS.length, 4);
   assert.equal(ARC_RAVEN_TRADE_EVENTS.length, 4);
   assert.equal(ALL_V030_EVENTS.length, 120);
   assert.equal(V040_PHASE2_BATCH1_EVENTS.length, 11);
   assert.equal(V040_PHASE2_BATCH2_EVENTS.length, 18);
-  assert.equal(GAME_EVENTS.length, 181);
+  assert.equal(V040_PHASE2_BATCH3_EVENTS.length, 4);
+  assert.equal(GAME_EVENTS.length, 185);
   assert.deepEqual(validateEventRegistry(), []);
 
   const expectedQuotas: Record<V3EventCategory, number> = {
