@@ -1,0 +1,148 @@
+# Whispering Wilds — 核心玩法完成度清单（Gameplay Completion Checklist）
+
+> **建立日期**：2026-12-19
+> **基线提交**：`main` `6ea17b0`（`APP_VERSION = 'V0.3.2'`），已建独立开发分支 `feat/v040-gameplay-completion`
+> **状态口径**：`NOT STARTED`（未开始）· `IN PROGRESS`（进行中）· `IMPLEMENTED`（已实现待全量验收）· `VERIFIED`（已实现且通过对应回归测试与构建）· `BLOCKED`（依赖未批准数值/冻结项/设计待定，禁止擅自臆造）
+
+---
+
+## 零、真实开发基线审计快照
+
+### 1. Git、Worktree 与工作区核对
+
+| 项 | 实际观测结果 |
+| --- | --- |
+| 基线分支 / HEAD | `main` @ `6ea17b0`（领先 `origin/main` `3b7f5e7` 13 个提交） |
+| 当前开发分支 | `feat/v040-gameplay-completion`（从 `6ea17b0` 切出） |
+| 保留未暂存设计稿 | `docs/design/README.md`、`docs/design/v040-survival-crafting-spec.md`（V0.4.0 Rev 2.1 终审修订版，保留原样不覆盖） |
+| 既有 Worktree（只读保留） | `fix/v032-batch2-1` (`08832ce`)、`fix/v032-batch4` (`5ebaf88`)、`integration/v032` (`52de5f1`)、**`fix/v032-browser-qa` (`6ea17b0`，含 Codex 未提交的 V0.3.2 浏览器 QA 修复与 `tests/v032-qa-*.test.ts`)** |
+| 基线检查 | `npm run lint` (`tsc --noEmit`) **0 错误**；`npm test` **26 文件 307/307 通过**；`npm run build` **通过**；`validateEventRegistry()` 返回 **`[]`** |
+
+### 2. 生产注册表基线统计（`6ea17b0`）
+
+| 目录 | 数量 | 源码位置 |
+| --- | ---: | --- |
+| 事件 / 选项 / 隔离项 | 152 / 442 / 27 | `src/game/events/registry.ts`、`src/game/events/packs/` |
+| 物品总计 | 49 | `src/game/data/items.ts`（食物 21、花卉 7、武器 5、药品 4、工具 2、材料 3、遗物 2、法卷 5） |
+| 制作配方 | 5 | `src/game/data/items.ts`（烹饪 3：`COOKING_RECIPES`；锻造 2：`FIELD_CRAFT_RECIPES`） |
+| 法术 | 5 | `src/game/data/spells.ts`（`ember_bolt`/`frost_needle`/`whisper_mend`/`lucid_ward`/`abyssal_gaze`） |
+| 敌人 | 14 | `src/game/data/npcs.ts`（普通 4、精英 3、首领 1、唯一 NPC 6） |
+| NPC | 11 | `src/game/data/npcs.ts`（唯一 7、非唯一 4；巨鹿兼具唯一 NPC `giant_elk` 与首领 `boss_giant_elk`） |
+| 出身 / 地图节点 | 5 / 14 | `src/game/data/origins.ts`、`src/game/data/map.ts` |
+
+### 3. 已识别的设计与现状差异 / 待协调事项
+
+| 编号 | 类别 | 现状与差异 | 处理策略 |
+| --- | --- | --- | --- |
+| G-01 | 交易库存漏洞 | `npc_marrow_encounter` 同遭遇关闭 `TradePanel` 后重开 `open_marrow_trade` 会重建会话刷新限购库存（Codex 已在 `fix/v032-browser-qa` 并行修复 `tests/v032-qa-shop.test.ts`） | Batch 4 中核对并在不破坏兼容的前提下确保同遭遇不刷新限购库存 |
+| G-02 | V0.3.2 浏览器 QA 缺陷 | 英文地图 `(呼唤10)`、英文战斗面板 `(耐久)`、地图调查原始 `[[物品]]` 标记、`v030SurvivalCrises.ts` 两处双条件遗漏、`lineage`/`塊根` 文案（Codex 在 `fix/v032-browser-qa` 并行处理） | 不覆盖并行分支；待合并时避免冲突 |
+| G-03 | Batch 2 27 项隔离 | 14 项 `item:unregistered`、5 项 `enemy:unregistered`、6 项 `spell:*`、1 项 `status:unregistered`、1 项 `companion:kael_e07` | Batch 5 仅审慎核查**全部依赖与平衡已批准**的 `item:unregistered`；任何含未定价格/未批准敌怪/法术/状态的选项继续隔离 |
+| G-04 | 终局材料与二期内容 | `tree_heart`/`nightmare_matter`/`soul_fragment`/螳螂神组件及二期大量敌怪/武器/法术仍处 `BLOCKER A/D` 冻结态 | 全部标记为 `BLOCKED`，等待负责人批准正式数值与规则后再解封 |
+
+---
+
+## 一、已有核心系统基线（V0.3.2）
+
+| 模块 | 状态 | 代码位置 | 依赖关系 | 测试文件 | 剩余问题 |
+| --- | --- | --- | --- | --- | --- |
+| 探索、移动、调查、休整、五维资源、荒野呼唤 | VERIFIED | `src/game/engine.ts`, `src/game/actionRules.ts`, `src/game/config.ts`, `src/game/data/map.ts` | `types.ts`, `origins.ts` | `tests/v01-acceptance.test.ts`, `tests/v021-core-rules.test.ts`, `tests/v031-gameplay.test.ts`, `tests/v031-core-loop.test.ts` | 地图调查横幅富文本与 EN 深度标签见 G-02 |
+| 纯文字回合制战斗、法术、Shadow Meld、咒刃 | VERIFIED | `src/game/combat.ts`, `src/game/data/spells.ts`, `src/components/CombatPanel.tsx` | `actionRules.ts`, `items.ts`, `npcs.ts` | `tests/v021-r01-combat.test.ts`, `tests/v032-batch1-p0-fixes.test.ts`, `tests/v032-batch2-combat-survival.test.ts`, `tests/v032-batch21-combat.test.ts` | V0.4.0 需接入战斗药水限次、三计时域与涂层 |
+| 武器耐久、修复、强化与线性售卖折价 | VERIFIED | `src/game/data/items.ts`, `src/game/engine.ts`, `src/components/TradePanel.tsx` | `config.ts`, `combat.ts` | `tests/v032-batch4-trade.test.ts`, `tests/v032-batch4-economy-loot.test.ts` | 无高危缺陷 |
+| 跨代遗体继承、唯一 NPC 永久死亡、商队通缉与双销账 | VERIFIED | `src/game/engine.ts`, `src/game/events/worldRelations.ts`, `src/game/eventProgress.ts` | `storage.ts`, `events/packs/*` | `tests/v032-batch3-cross-run-events.test.ts`, `tests/v032-caravan-clearance.test.ts` | 无高危缺陷 |
+| V0.1 裸 JSON 兼容、V2 双信封、Web Locks 与并发冲突保护 | VERIFIED | `src/game/storage.ts`, `src/App.tsx` | `types.ts`, `eventProgress.ts` | `tests/v011-persistence-audit.test.ts`, `tests/v031-storage.test.ts` | V0.4.0 需补齐新字段归一化与防回退 |
+
+---
+
+## 二、第一阶段：V0.4.0 生存与制作系统（依据已批准 Rev 2.1 规格）
+
+### Batch 1：材料与药水
+
+| 功能项 | 状态 | 代码位置 | 依赖关系 | 测试文件 | 剩余问题 |
+| --- | --- | --- | --- | --- | --- |
+| 10 种新增材料注册（`pine_resin` 等 9 材料 + `reinforced_coating`） | NOT STARTED | `src/game/types.ts`, `src/game/data/items.ts` | 保留既有 3 材料 ID | `tests/v040-batch1-potions-coating.test.ts`（待建） | 待实施 |
+| 11 种新增药水注册（合计 15 件 `medicine` 物品） | NOT STARTED | `src/game/types.ts`, `src/game/data/items.ts`, `src/game/config.ts` | 保留既有 4 药品 ID | `tests/v040-batch1-potions-coating.test.ts`（待建） | 待实施 |
+| 统一药水使用接口、即时效果与空耗拦截（含强效宁神独立刷新 `invigoratedSanityGuardActions`、净化随机清 1 诅咒） | NOT STARTED | `src/game/engine.ts`, `src/game/config.ts` | `applySanityDelta`, `supplyUseError`, `useSupplyItem` | `tests/v040-batch1-potions-coating.test.ts`（待建） | 待实施 |
+| 三类独立互斥计时域（`exploration_action` / `combat_round` / `combat_encounter`）与 `settleCombatExitModifiers` 唯一出口收敛 | NOT STARTED | `src/game/types.ts`, `src/game/combat.ts`, `src/game/engine.ts` | `applyActionTick`, `finalizeCombatVictory`, `attemptCombatRetreat`, `finalizeDeathCheck` | `tests/v040-batch1-potions-coating.test.ts`（待建） | 严守 Rev 2.1 D1/D3/D4 出口边界 |
+| 战斗内每回合最多 1 瓶药水（不消耗战斗回合） | NOT STARTED | `src/game/combat.ts`, `src/game/engine.ts`, `src/components/InventoryTab.tsx` | `CombatState.medicineUsedThisRound` | `tests/v040-batch1-potions-coating.test.ts`（待建） | 待实施 |
+| 同类药水增益不叠加/刷新规则、50% 百分比减伤上限与最低 1 伤保护 | NOT STARTED | `src/game/config.ts`, `src/game/engine.ts`, `src/game/combat.ts` | `BLESSING_CURSE_PARAMS`, `POTION_RULES` | `tests/v040-batch1-potions-coating.test.ts`（待建） | 待实施 |
+| 血犬血清特殊机制（HP ≤ 4 拦截、×1.25 物理伤害、每回合限 1 次 +2 HP 吸血、致死截断） | NOT STARTED | `src/game/combat.ts`, `src/game/engine.ts` | `CombatState.bloodhoundHealTriggeredThisRound` | `tests/v040-batch1-potions-coating.test.ts`（待建） | 待实施 |
+| 强化涂层（`applyCoatingToWeapon`、禁重涂、原位保留实例、`coatedWeaponInstanceIdsThisCombat` 换装按实例扣减） | NOT STARTED | `src/game/types.ts`, `src/game/combat.ts`, `src/game/engine.ts`, `src/components/InventoryTab.tsx`, `src/App.tsx` | `InventoryItem` 涂层字段、`CombatState` | `tests/v040-batch1-potions-coating.test.ts`（待建） | 待实施 |
+
+### Batch 2：统一制作系统（25 个配方）
+
+| 功能项 | 状态 | 代码位置 | 依赖关系 | 测试文件 | 剩余问题 |
+| --- | --- | --- | --- | --- | --- |
+| 统一配方注册表 `CRAFT_RECIPES`（烹饪 3 + 锻造整备 8 + 炼金 14 = 25） | NOT STARTED | `src/game/types.ts`, `src/game/data/items.ts` | Batch 1 全部新增材料与药水；保留 `COOKING_RECIPES` 与 `FIELD_CRAFT_RECIPES` 兼容导出 | `tests/v040-batch2-crafting.test.ts`（待建） | 待实施 |
+| 统一接口 `attemptCraftRecipe` + 预览 `previewCraftRecipe`（确定性、失败零副作用、营地/猎屋炼金免体、野外扣体、火源优先级、不可堆叠择优、战斗封锁） | NOT STARTED | `src/game/engine.ts` | `consumeBestCandidateInstance`, `pickFireSourceInstance`, `actionStaminaError` | `tests/v040-batch2-crafting.test.ts`（待建） | 保留 `attemptCraftFieldRecipe`/`cookFoodWithMethod` 兼容转发 |
+| 全量 25 配方经济套利不变量与生肉库存守卫验证 | NOT STARTED | `src/game/data/items.ts`, `src/game/data/npcs.ts` | Rev 2.1 D2 经济口径 | `tests/v040-batch2-crafting.test.ts`（待建） | 待实施 |
+| 行囊页三工站基础制作控件与涂层按钮（不做视觉重构） | NOT STARTED | `src/components/InventoryTab.tsx`, `src/App.tsx` | `attemptCraftRecipe`, `applyCoatingToWeapon` | `tests/v040-batch2-crafting.test.ts`（待建） | 保留纯文字界面风格 |
+
+### Batch 3：材料获取与掉落
+
+| 功能项 | 状态 | 代码位置 | 依赖关系 | 测试文件 | 剩余问题 |
+| --- | --- | --- | --- | --- | --- |
+| 敌人新增材料/药水掉落池（保留 V0.3.2 分级概率 70%/85%/100% 与显式 RNG） | NOT STARTED | `src/game/data/npcs.ts`, `src/game/combat.ts` | Batch 1 物品注册 | `tests/v040-batch3-drops-gathering.test.ts`（待建） | 严禁重新引入 `turn % length` |
+| 巨鹿方案 A：`boss_giant_elk`（唯一 NPC `giant_elk`）首次击败与 `elk_meat` 并行保底掉 1 件 `giant_elk_antler` 并写 `boss_giant_elk_first_antler_claimed` | NOT STARTED | `src/game/combat.ts`, `src/game/engine.ts`, `src/game/storage.ts` | `WorldHistory.worldFlags`, `slainUniqueNpcIds` | `tests/v040-batch3-drops-gathering.test.ts`（待建） | 不重生、不实现 35% 非唯一巨兽分支 |
+| 分层节点调查采集（L0–L1 / L2 / L3–L5 材料分布，每局每节点限 1 次） | NOT STARTED | `src/game/engine.ts`, `src/game/data/map.ts` | `investigatedNodeIds` | `tests/v040-batch3-drops-gathering.test.ts`（待建） | 保留尼克斯低理智调查加成 |
+
+### Batch 4：商人和交易
+
+| 功能项 | 状态 | 代码位置 | 依赖关系 | 测试文件 | 剩余问题 |
+| --- | --- | --- | --- | --- | --- |
+| 商人基础/高级材料与药水库存、派系特产与 `wildsCall >= 30/35` 门控、堆叠物限购 2 件 | NOT STARTED | `src/game/data/npcs.ts` | Batch 1–3，确保 3 种生肉绝不入库 | `tests/v040-batch4-trade-merchants.test.ts`（待建） | 校验通缉 2× 与首件 85 折叠加规则 |
+| 修复/防堵同一次遭遇关闭后重复开启交易刷新限购库存漏洞 | NOT STARTED | `src/game/engine.ts`, `src/game/types.ts`, `src/game/data/npcs.ts` | 与 `TradeSession` / `activeEventSeq` 对齐 | `tests/v040-batch4-trade-merchants.test.ts`（待建） | 核对 G-01，兼容已有测试 |
+
+### Batch 5：跨周目事件与世界关系
+
+| 功能项 | 状态 | 代码位置 | 依赖关系 | 测试文件 | 剩余问题 |
+| --- | --- | --- | --- | --- | --- |
+| 核查 152 事件、27 项隔离、蘑菇/渡鸦事件链、延迟事件、世界标记与永久死亡 | NOT STARTED | `src/game/events/packs/arcMycelium.ts`, `src/game/events/packs/arcRavenTrade.ts`, `src/game/events/registry.ts`, `src/game/events/worldRelations.ts` | Batch 1–4；仅解封全部依赖与批准数值闭合的 `item:unregistered` | `tests/v040-batch5-events-relations.test.ts`（待建） | 严守 152 事件总量与无关 `pendingFeatureTag` 隔离 |
+
+### Batch 6：存档兼容与整合收尾
+
+| 功能项 | 状态 | 代码位置 | 依赖关系 | 测试文件 | 剩余问题 |
+| --- | --- | --- | --- | --- | --- |
+| V0.1 裸 JSON / V2 双信封兼容、`TimedModifier.durationUnit` 归一化、武器涂层实例保存与遗体继承、旧战斗存档回合字段初始化与终局清理、`boss_giant_elk_first_antler_claimed` 防回退、多标签页冲突保护 | NOT STARTED | `src/game/storage.ts`, `src/game/engine.ts` | Batch 1–5，零 Schema 破坏 | `tests/v040-batch6-storage-integration.test.ts`（待建） | 完成后同步维护文档与清单 |
+
+---
+
+## 三、第二阶段：设计档案全量内容核查（冻结状态审计）
+
+> 下列清单对照仓库生产代码（`src/game/data/`）与设计档案（`docs/design/random-events-v021-revision.md`、`v022-balance-baseline.md`、`v040-survival-crafting-spec.md`）逐项核实。**标为 `BLOCKED` 的对象尚无已批准权威数值/组件规格或受 `BLOCKER A/D` 冻结，未获负责人批准前严禁擅自解封或臆造数值。**
+
+### 1. 敌人生态
+
+| 目标名称 | 分级 | 状态 | 代码位置 / 现状 | 依赖与阻断说明 |
+| --- | --- | --- | --- | --- |
+| 野猪 | 普通 | VERIFIED | `src/game/data/npcs.ts` (`wild_boar`) | 已注册、有必掉 `boar_meat`，Batch 3 追加 `boar_hide` |
+| 雪人 | 普通/精英 | VERIFIED | `src/game/data/npcs.ts` (`hunting_yeti`, 精英) | 已注册、必掉 `yeti_meat` + 延迟狩猎链，Batch 3 追加 `frost_core`/`bone_material` |
+| 会说话/说脏话的蘑菇 | 唯一 NPC/精英 | VERIFIED | `src/game/data/npcs.ts` (`talking_mushroom` / `enemy_npc_mushroom`) | 已注册成长链与战斗，E03 菌圈已接入 |
+| 巨鹿 | BOSS / 唯一 NPC | VERIFIED（V0.4.0 扩展中） | `src/game/data/npcs.ts` (`giant_elk` / `boss_giant_elk`) | 方案 A 保持唯一不重生，Batch 3 接入首掉 `giant_elk_antler` |
+| 鸟群 / 骷髅剑士 / 猴子 / 暗裔小鬼 | 普通 | BLOCKED | 未注册 | 无已批准属性/掉落表；关联 E05/E06/E08/E13/E14 隔离项 |
+| 暗裔剑魔 / 血犬 / 螳螂神 / 西瓜虫 / 荆棘丛 / 野猪王 / 雪王 | 精英 | BLOCKED | 未注册 | 无已批准属性/特殊机制/掉落表；螳螂神受 `BLOCKER D` 冻结 |
+| 渡鸦 / 暗影大人 / 树人 / 最终 BOSS | BOSS | BLOCKED | 未注册 | 无已批准 BOSS 数值、阶段与终局掉落；树人/树心受 `BLOCKER D` 冻结 |
+| 全知头骨 | 稀有敌人 | BLOCKED | 未注册 | 关联未注册事件 E17，即死概率与精英奖励未定稿 |
+
+### 2. 武器系统
+
+| 目标名称 | 状态 | 代码位置 / 现状 | 依赖与阻断说明 |
+| --- | --- | --- | --- |
+| 咒刃 (`cursed_blade`) | VERIFIED | `src/game/data/items.ts` | 成长事件、零体耗、击杀回理智、理智上限惩罚已闭环 |
+| 火把 (`pine_torch`) | VERIFIED（工具/火源） | `src/game/data/items.ts` | 已注册为 `tool` 兼火源（5 耐久）；是否作武器未批准 |
+| 既有武器（`rusty_dagger` / `hunter_spear` / `ember_blade` / `frost_axe`） | VERIFIED | `src/game/data/items.ts` | 耐久、强化、修复、折价已闭环；Batch 2 增加后三者配方 |
+| 朽木棍 / 黑檀木棒 / 荆鞭 / 骇人骨棒 / 骨刺 / 猎刃 / 鹿角战刃 / 噬魂鞭笞者 / 雪王肾结石 / 仪式匕首 / 手术刀 / 螳螂神双刃 / 泣血 / 暗仪刺刀 / 生命 | BLOCKED | 未注册 | 均无已批准基础攻/耐久/价格/特殊词条；其中螳螂神双刃、生命等明确受 `BLOCKER D` 与 V0.4.0 终局冻结约束 |
+
+### 3. 法术系统
+
+| 目标名称 | 状态 | 代码位置 / 现状 | 依赖与阻断说明 |
+| --- | --- | --- | --- |
+| 既有 5 法术（余烬弹 / 霜针术 / 低语缝合 / 清明结界 / 深渊凝视） | VERIFIED | `src/game/data/spells.ts` | 学习法卷、战斗独立伤害/治疗/冻结、事件施法均已验证 |
+| 暴风雪 / 荒野祝福 / 丰饶 / 刀刃之舞 / 炼金术 | BLOCKED | 未注册 | `random-events-v021-revision.md` §1.2 有部分已知约束，但仍缺完整战斗接入规格、群体目标/休息工站依赖与负责人放行（`BLOCKER A`） |
+| 乏力 / 强力 / 反转术式 / 暗蚀 / 影子 / 你是猪 / 爆炎 / 屏障 / 魅力 / 龙吟四海 | BLOCKED | 未注册 | `random-events-v021-revision.md` §1.2 & §6 明确标注权威成本与效果尚未核实，禁止臆造（`BLOCKER A`） |
+
+### 4. NPC、阵营、事件与终局
+
+| 目标项 | 状态 | 代码位置 / 现状 | 依赖与阻断说明 |
+| --- | --- | --- | --- |
+| 5 大阵营声誉、7 唯一 NPC（艾琳/林/凯德/马罗/尼克斯/巨菇/巨鹿）与 4 非唯一行商/派系商人、商队通缉双销账 | VERIFIED | `src/game/data/npcs.ts`, `src/game/events/worldRelations.ts` | 已形成声誉、同行、杀戮气息、通缉与永久死亡闭环 |
+| 无名医师（E04/E19）、渡鸦（E05/E13 完整链）、暗影大人（E16）、隐藏阵营、E02/E08–E10/E14–E22、新结局与最终 BOSS | BLOCKED | E05/E13 仅部分接入；其余 14 个原稿编号未注册 | 受 `BLOCKER A/D`、未注册敌怪/法术/终局材料及 `v022-balance-baseline.md` 待定槽位阻断，须待负责人逐项定稿解封 |
