@@ -3729,18 +3729,21 @@ export function attemptCombatRetreat(
 
   let next = applyStaminaSpend(state, COMBAT_CONFIG.retreatStaminaCost);
   const enemyName = state.combat.enemyName;
+  const lostMonkeyGold = Math.max(0, state.combat.monkeyStolenGold ?? 0);
   next = settleCombatExitModifiers(next);
   next = { ...next, combat: null, turn: next.turn + 1 };
   const ticked = applyActionTick(next, rng);
   next = ticked.state;
   if (next.hp <= 0) return finalizeDeathCheck(next, world, actionDeath, rng);
 
+  const lostGoldZh = lostMonkeyGold > 0 ? `（未能追回被猴子藏起的 ${lostMonkeyGold} 金币）` : '';
+  const lostGoldEn = lostMonkeyGold > 0 ? ` (lost ${lostMonkeyGold} Gold stashed by the monkey)` : '';
   next = {
     ...enterNextEvent(next, world, rng),
     lastOutcome: {
       narrative: {
-        zh: `你甩开【${enemyName.zh}】撤出战场，喘息着退回安全距离。`,
-        en: `You disengage from [${enemyName.en}] and catch your breath.`,
+        zh: `你甩开【${enemyName.zh}】撤出战场，喘息着退回安全距离${lostGoldZh}。`,
+        en: `You disengage from [${enemyName.en}] and catch your breath${lostGoldEn}.`,
       },
       badges: [{ kind: 'stamina', label: { zh: `撤退 ${change} 体力`, en: `Retreat ${change}` }, tone: 'neutral' }],
       worldRemembered: false,

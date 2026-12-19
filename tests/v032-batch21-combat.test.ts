@@ -60,7 +60,8 @@ for (const durability of [1, 2]) {
 }
 
 test('B2.1 五种法术首施保留正法力，换法术后差一点拦截、足额扣费', () => {
-  const ids = Object.keys(SPELLS_CATALOG) as SpellId[];
+  // 覆盖 V0.3.2 原 5 种基础战斗法术；Phase 2 新增的条件限制/每战限一次法术另由 Phase 2 回归覆盖
+  const ids: SpellId[] = ['ember_bolt', 'frost_needle', 'whisper_mend', 'lucid_ward', 'abyssal_gaze'];
   for (const first of ids) {
     const { state, world } = battle(ids, 20);
     assert.equal(state.combat.hasCastSpell, false);

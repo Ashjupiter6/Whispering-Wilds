@@ -60,7 +60,14 @@ export type WeaponId =
   | 'rotten_club'
   | 'bone_spike'
   | 'hunter_blade'
-  | 'thorn_whip';
+  | 'thorn_whip'
+  // V0.4.0 Phase 2 Batch 2 新增 6 把武器
+  | 'grim_bone_club'
+  | 'snow_king_stone'
+  | 'ritual_dagger'
+  | 'scalpel'
+  | 'weeping_blood'
+  | 'dark_ritual_bayonet';
 
 export type SupplyItemId =
   | 'antidote'
@@ -84,6 +91,13 @@ export type SupplyItemId =
   | 'tome_empower'
   | 'tome_barrier'
   | 'tome_fireblast'
+  // V0.4.0 Phase 2 Batch 2 新增 6 本法卷
+  | 'tome_reverse_technique'
+  | 'tome_dark_erosion'
+  | 'tome_shadow'
+  | 'tome_you_are_pig'
+  | 'tome_blizzard'
+  | 'tome_blade_dance'
   // V0.4.0 新增 10 种材料（含强化涂层）
   | 'pine_resin'
   | 'tough_vine'
@@ -140,7 +154,14 @@ export type SpellId =
   | 'weaken'
   | 'empower'
   | 'barrier'
-  | 'fireblast';
+  | 'fireblast'
+  // V0.4.0 Phase 2 Batch 2 新增 6 个法术
+  | 'reverse_technique'
+  | 'dark_erosion'
+  | 'shadow'
+  | 'you_are_pig'
+  | 'blizzard'
+  | 'blade_dance';
 
 export interface ItemDefinition {
   id: ItemId;
@@ -331,6 +352,8 @@ export interface EnemyDefinition {
   guaranteedDrop?: ItemId;
   /** V0.4.0 Phase 2 独立材料掉落判定（不占用普通/精英装备补给槽随机数） */
   bonusMaterialDrop?: { itemId: ItemId; chance: number };
+  /** V0.4.0 Phase 2 Batch 2 暗裔无视防御标记（穿透护林骨符/铁皮/庇护/霜髓/持械减伤，绝不穿透鬼魅/影子/屏障/乏力） */
+  ignoresDefense?: boolean;
   escapeAllowed: boolean;
 }
 
@@ -378,6 +401,18 @@ export interface CombatState {
   enemyBurnedThisRound?: boolean;
   /** V0.4.0 Phase 2 按武器实例追踪本场普攻计数（换装与读档不重置） */
   weaponHitCountsByInstanceId?: Record<string, number>;
+  /** V0.4.0 Phase 2 Batch 2 猴子首次反击藏起的金币数（胜利归还、撤退损失） */
+  monkeyStolenGold?: number;
+  /** V0.4.0 Phase 2 Batch 2 野猪王是否已触发首次半血狂怒 */
+  boarKingEnrageTriggered?: boolean;
+  /** V0.4.0 Phase 2 Batch 2 野猪王下次反击额外攻击加成（触发后清零） */
+  boarKingNextCounterBonus?: number;
+  /** V0.4.0 Phase 2 Batch 2 「影子」法术待触发的下一次反击完全闪避标记 */
+  shadowDodgePending?: boolean;
+  /** V0.4.0 Phase 2 Batch 2 「你是猪」使普通敌人本轮无法反击标记（回合推进重置） */
+  enemySkipCounterThisRound?: boolean;
+  /** V0.4.0 Phase 2 Batch 2 本场战斗已消耗的「每战限一次」法术 ID 列表 */
+  usedOncePerCombatSpellIds?: SpellId[];
   /** 标记本场战斗由玩家主动袭杀/劫掠 NPC 发起（用于区分主动袭杀与自卫反击） */
   initiatedByPlayerAssault?: boolean;
   logs: LocalizedText[];

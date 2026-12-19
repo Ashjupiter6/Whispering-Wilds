@@ -133,6 +133,19 @@ export const COMBAT_CONFIG = {
   empowerBonusDamage: 5,
   empowerStrikeCount: 3,
   barrierTotalAbsorb: 12,
+  /** V0.4.0 Phase 2 Batch 2 敌人/武器/法术提案数值常量 */
+  monkeyFirstCounterStealGold: 3,
+  darkkinImpCounterSanityLoss: 2,
+  darkkinBladeFiendEvery3rdSanityLoss: 4,
+  boarKingEnrageCounterAtkBonus: 3,
+  snowKingEvery3rdStaminaLoss: 6,
+  grimBoneClubFirstHitBonus: 3,
+  grimBoneClubFirstHitSanityLoss: 2,
+  ritualDaggerFirstHitManaGain: 4,
+  ritualDaggerFirstHitHpCost: 2,
+  scalpelFullHpBonus: 3,
+  weepingBloodLowHpBonus: 3,
+  darkRitualBayonetLowSanityBonus: 3,
 } as const;
 
 /**

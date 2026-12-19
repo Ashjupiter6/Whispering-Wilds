@@ -19,6 +19,24 @@ export interface SpellDefinition {
   barrierAbsorb?: number;
   /** V0.4.0 Phase 2 是否造成火属性伤害（阻止树人当回合回血） */
   isFireDamage?: boolean;
+  /** V0.4.0 Phase 2 Batch 2 是否解除流血 */
+  curesBleeding?: boolean;
+  /** V0.4.0 Phase 2 Batch 2 满血且无流血时拒用（如反转术式） */
+  rejectIfFullHpAndNoBleed?: boolean;
+  /** V0.4.0 Phase 2 Batch 2 低理智额外伤害（如暗蚀：理智 < 35 时 +4） */
+  lowSanityBonusDamage?: { threshold: number; bonus: number };
+  /** V0.4.0 Phase 2 Batch 2 躲开下一次反击（如影子） */
+  dodgeNextCounter?: boolean;
+  /** V0.4.0 Phase 2 Batch 2 使普通敌人本轮无法反击（如你是猪） */
+  skipNormalEnemyCounterThisRound?: boolean;
+  /** V0.4.0 Phase 2 Batch 2 冻结非首领敌人回合数（如暴风雪） */
+  freezeNonBossTurns?: number;
+  /** V0.4.0 Phase 2 Batch 2 多段独立法术伤害（如刀刃之舞 3×6，不触发武器击杀） */
+  multiHitSpellDamage?: { hits: number; perHit: number };
+  /** V0.4.0 Phase 2 Batch 2 需当前装备可用武器方可施放 */
+  requiresUsableWeapon?: boolean;
+  /** V0.4.0 Phase 2 Batch 2 每场战斗限施放一次 */
+  oncePerCombat?: boolean;
   usableInCombat: boolean;
   /** 是否可在非战斗探索事件或环境微操中调用（无独立野外自由施法面板） */
   usableOutOfCombat: boolean;
@@ -148,6 +166,94 @@ export const SPELLS_CATALOG: Record<SpellId, SpellDefinition> = {
     sanityDeltaOnCast: -3,
     baseDamage: 20,
     isFireDamage: true,
+    usableInCombat: true,
+    usableOutOfCombat: false,
+  },
+  reverse_technique: {
+    id: 'reverse_technique',
+    name: { zh: '反转术式', en: 'Reverse Technique' },
+    description: {
+      zh: '逆转创伤：恢复 16 点生命并解除流血（满血且无流血时拒用），消耗 14 法力、5 理智。',
+      en: 'Restores +16 HP and cures Bleeding (blocked at full HP without Bleeding). Costs 14 Mana, -5 Sanity.',
+    },
+    manaCost: 14,
+    sanityDeltaOnCast: -5,
+    healHp: 16,
+    curesBleeding: true,
+    rejectIfFullHpAndNoBleed: true,
+    usableInCombat: true,
+    usableOutOfCombat: false,
+  },
+  dark_erosion: {
+    id: 'dark_erosion',
+    name: { zh: '暗蚀', en: 'Dark Erosion' },
+    description: {
+      zh: '引动暗裔蚀流造成 18 点独立法术伤害（理智低于 35 时额外 +4 伤），消耗 10 法力、7 理智。',
+      en: 'Deals 18 independent spell damage (+4 bonus if Sanity < 35). Costs 10 Mana, -7 Sanity.',
+    },
+    manaCost: 10,
+    sanityDeltaOnCast: -7,
+    baseDamage: 18,
+    lowSanityBonusDamage: { threshold: 35, bonus: 4 },
+    usableInCombat: true,
+    usableOutOfCombat: false,
+  },
+  shadow: {
+    id: 'shadow',
+    name: { zh: '影子', en: 'Shadow' },
+    description: {
+      zh: '遁入暗影：造成 6 点独立法术伤害并完全躲开下一次敌人反击（每战限一次），消耗 9 法力、3 理智。',
+      en: 'Deals 6 spell damage and completely dodges the next enemy counterattack (once per combat). Costs 9 Mana, -3 Sanity.',
+    },
+    manaCost: 9,
+    sanityDeltaOnCast: -3,
+    baseDamage: 6,
+    dodgeNextCounter: true,
+    oncePerCombat: true,
+    usableInCombat: true,
+    usableOutOfCombat: false,
+  },
+  you_are_pig: {
+    id: 'you_are_pig',
+    name: { zh: '你是猪', en: 'You Are Pig' },
+    description: {
+      zh: '荒诞变形咒：造成 9 点法术伤害并使普通敌人本轮无法反击（每战限一次），消耗 8 法力、2 理智。',
+      en: 'Deals 9 spell damage and prevents normal-tier enemies from countering this round (once per combat). Costs 8 Mana, -2 Sanity.',
+    },
+    manaCost: 8,
+    sanityDeltaOnCast: -2,
+    baseDamage: 9,
+    skipNormalEnemyCounterThisRound: true,
+    oncePerCombat: true,
+    usableInCombat: true,
+    usableOutOfCombat: false,
+  },
+  blizzard: {
+    id: 'blizzard',
+    name: { zh: '暴风雪', en: 'Blizzard' },
+    description: {
+      zh: '卷起极寒暴雪造成 18 点法术伤害，并冻结非首领敌人 1 回合（每战限一次），消耗 16 法力、5 理智。',
+      en: 'Deals 18 spell damage and freezes non-boss enemies for 1 round (once per combat). Costs 16 Mana, -5 Sanity.',
+    },
+    manaCost: 16,
+    sanityDeltaOnCast: -5,
+    baseDamage: 18,
+    freezeNonBossTurns: 1,
+    oncePerCombat: true,
+    usableInCombat: true,
+    usableOutOfCombat: false,
+  },
+  blade_dance: {
+    id: 'blade_dance',
+    name: { zh: '刀刃之舞', en: 'Blade Dance' },
+    description: {
+      zh: '【需持可用武器】驱使兵刃旋斩造成 3×6 点独立法术伤害（不耗耐久、不触发武器击杀），消耗 13 法力、4 理智。',
+      en: '[Requires Usable Weapon] Deals 3×6 independent spell damage (no durability loss, no weapon-kill trigger). Costs 13 Mana, -4 Sanity.',
+    },
+    manaCost: 13,
+    sanityDeltaOnCast: -4,
+    multiHitSpellDamage: { hits: 3, perHit: 6 },
+    requiresUsableWeapon: true,
     usableInCombat: true,
     usableOutOfCombat: false,
   },

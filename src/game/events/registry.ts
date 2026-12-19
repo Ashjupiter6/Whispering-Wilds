@@ -33,16 +33,12 @@ export interface WorldFlagSource {
 }
 
 const UNINTEGRATED_SPELL_IDS = new Set([
-  'blizzard',
   'wilds_blessing',
   'abundance',
   'alchemy',
-  'blade_dance',
-  // fireblast 已在 V0.4.0 Phase 2 Batch 1 正式注册；E01 对应选项仍保持 pendingFeatureTag: 'spell:fireblast' 隔离
-  'you_are_pig',
+  // blizzard / blade_dance / fireblast / you_are_pig / reverse_technique / shadow 已分别在 Phase 2 Batch 1-2 注册；
+  // 既有 Batch 2 事件中对应的 pendingFeatureTag 隔离项全部保持不解封
   'charm',
-  'reverse_technique',
-  'shadow',
 ]);
 
 const BASE_EVENTS: readonly GameEvent[] = [

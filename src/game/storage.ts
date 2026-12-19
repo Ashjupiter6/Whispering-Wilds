@@ -1,5 +1,6 @@
 import type { GameState, UnknownCorpse, WorldEventClaim, WorldHistory } from './types.ts';
 import { ITEMS_CATALOG } from './data/items.ts';
+import { SPELLS_CATALOG } from './data/spells.ts';
 import {
   isAuthorizedCompletedWorldEvent,
   isAuthorizedMemoryFlag,
@@ -822,6 +823,17 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
     }
     const safeNonNegInt = (val: unknown): number =>
       typeof val === 'number' && Number.isInteger(val) && val >= 0 ? val : 0;
+    const rawUsedSpells = Array.isArray(normalizedCombat.usedOncePerCombatSpellIds)
+      ? normalizedCombat.usedOncePerCombatSpellIds
+      : [];
+    const cleanUsedSpells = Array.from(
+      new Set(
+        rawUsedSpells.filter(
+          (id): id is keyof typeof SPELLS_CATALOG =>
+            typeof id === 'string' && Object.hasOwn(SPELLS_CATALOG, id)
+        )
+      )
+    );
     normalizedCombat = {
       ...normalizedCombat,
       medicineUsedThisRound:
@@ -851,6 +863,21 @@ function restoreActiveRun(saved: GameState, world: WorldHistory): GameState {
           ? normalizedCombat.enemyBurnedThisRound
           : false,
       weaponHitCountsByInstanceId: cleanHitCounts,
+      monkeyStolenGold: safeNonNegInt(normalizedCombat.monkeyStolenGold),
+      boarKingEnrageTriggered:
+        typeof normalizedCombat.boarKingEnrageTriggered === 'boolean'
+          ? normalizedCombat.boarKingEnrageTriggered
+          : false,
+      boarKingNextCounterBonus: safeNonNegInt(normalizedCombat.boarKingNextCounterBonus),
+      shadowDodgePending:
+        typeof normalizedCombat.shadowDodgePending === 'boolean'
+          ? normalizedCombat.shadowDodgePending
+          : false,
+      enemySkipCounterThisRound:
+        typeof normalizedCombat.enemySkipCounterThisRound === 'boolean'
+          ? normalizedCombat.enemySkipCounterThisRound
+          : false,
+      usedOncePerCombatSpellIds: cleanUsedSpells,
     };
   }
 
@@ -1343,8 +1370,15 @@ function hasSemanticRegression(
           if (
             (prior.enemyFirstPhysicalGuardUsed && !current.enemyFirstPhysicalGuardUsed) ||
             (prior.enemySpecialTriggered && !current.enemySpecialTriggered) ||
-            (current.enemyCounterCount ?? 0) < (prior.enemyCounterCount ?? 0)
+            (prior.boarKingEnrageTriggered && !current.boarKingEnrageTriggered) ||
+            (current.enemyCounterCount ?? 0) < (prior.enemyCounterCount ?? 0) ||
+            (current.monkeyStolenGold ?? 0) < (prior.monkeyStolenGold ?? 0)
           ) {
+            return true;
+          }
+          const priorOnceSpells = prior.usedOncePerCombatSpellIds ?? [];
+          const currentOnceSpells = current.usedOncePerCombatSpellIds ?? [];
+          if (priorOnceSpells.some((id) => !currentOnceSpells.includes(id))) {
             return true;
           }
           const priorHits = prior.weaponHitCountsByInstanceId ?? {};

@@ -10,11 +10,19 @@ export function combatSpellText(state: GameState, spell: SpellDefinition, lang: 
   if (mana === spell.manaCost) return { cost, description: spell.description[lang] };
 
   const effects: string[] = [];
-  if (spell.baseDamage) {
+  if (spell.multiHitSpellDamage) {
+    const { hits, perHit } = spell.multiHitSpellDamage;
+    effects.push(zh ? `${hits}×${perHit} 法术伤害` : `${hits}×${perHit} spell damage`);
+  } else if (spell.baseDamage) {
+    const bonus =
+      spell.lowSanityBonusDamage && state.sanity < spell.lowSanityBonusDamage.threshold
+        ? spell.lowSanityBonusDamage.bonus
+        : 0;
+    const total = spell.baseDamage + bonus;
     effects.push(
       zh
-        ? `${spell.isFireDamage ? '火焰伤害' : '伤害'} ${spell.baseDamage}`
-        : `${spell.baseDamage} ${spell.isFireDamage ? 'fire ' : ''}damage`
+        ? `${spell.isFireDamage ? '火焰伤害' : '伤害'} ${total}`
+        : `${total} ${spell.isFireDamage ? 'fire ' : ''}damage`
     );
   }
   if (spell.weakenEnemyCounters) {
@@ -32,11 +40,21 @@ export function combatSpellText(state: GameState, spell: SpellDefinition, lang: 
   if (spell.barrierAbsorb) {
     effects.push(zh ? `抵挡 ${spell.barrierAbsorb} 反击伤` : `Absorb ${spell.barrierAbsorb} counter DMG`);
   }
+  if (spell.dodgeNextCounter) {
+    effects.push(zh ? '躲开下次反击' : 'Dodge next counter');
+  }
+  if (spell.skipNormalEnemyCounterThisRound) {
+    effects.push(zh ? '普通敌人本轮禁反击' : 'Normal foe skips counter');
+  }
   if (spell.freezeTurns) {
     const turns = spell.freezeTurns;
     effects.push(zh ? `冻结 ${turns} 回合` : `Freeze for ${turns} ${turns === 1 ? 'round' : 'rounds'}`);
   }
+  if (spell.freezeNonBossTurns) {
+    effects.push(zh ? `冻结非首领 ${spell.freezeNonBossTurns} 回合` : `Freeze non-boss ${spell.freezeNonBossTurns}r`);
+  }
   if (spell.healHp) effects.push(zh ? `生命 +${spell.healHp}` : `HP +${spell.healHp}`);
+  if (spell.curesBleeding) effects.push(zh ? '解除流血' : 'Cure Bleeding');
   if (spell.healStamina) effects.push(zh ? `体力 +${spell.healStamina}` : `Stamina +${spell.healStamina}`);
   const delta = spell.sanityDeltaOnCast;
   if (delta !== 0) {
