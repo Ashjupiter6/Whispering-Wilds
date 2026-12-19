@@ -190,21 +190,43 @@ async function startServer(): Promise<void> {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '24kb' }));
 
+  const STATS_RATE_LIMIT_WINDOW_MS = 60_000;
+  const STATS_RATE_LIMIT_MAX = 60;
+  const statsIpHits = new Map<string, number[]>();
+
   app.get('/api/stats', (_req, res) => {
     res.json(memoryStats);
   });
 
-  app.post('/api/stats', rateLimitMiddleware, (req, res) => {
+  app.post('/api/stats', (req, res) => {
     const eventType = req.body?.event;
+    if (eventType !== 'start' && eventType !== 'evacuate') {
+      res.status(400).json({ error: 'Invalid stat event.' });
+      return;
+    }
+    // 统计上报使用独立软限流：超限时优雅降级返回 200（不计数、不刷盘、不产生浏览器 429 报错）
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    const recent = (statsIpHits.get(ip) ?? []).filter((t) => now - t < STATS_RATE_LIMIT_WINDOW_MS);
+    if (recent.length >= STATS_RATE_LIMIT_MAX) {
+      res.status(200).json({ ...memoryStats, rateLimited: true });
+      return;
+    }
+    recent.push(now);
+    statsIpHits.set(ip, recent);
+    if (statsIpHits.size > 1000) {
+      for (const [key, list] of statsIpHits.entries()) {
+        const kept = list.filter((t) => now - t < STATS_RATE_LIMIT_WINDOW_MS);
+        if (kept.length === 0) statsIpHits.delete(key);
+        else statsIpHits.set(key, kept);
+      }
+    }
     if (eventType === 'start') {
       memoryStats.expeditionsStarted += 1;
       persistStatsToDisk();
-    } else if (eventType === 'evacuate') {
+    } else {
       memoryStats.survivorsEvacuated += 1;
       persistStatsToDisk();
-    } else {
-      res.status(400).json({ error: 'Invalid stat event.' });
-      return;
     }
     res.json(memoryStats);
   });

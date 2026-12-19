@@ -278,14 +278,30 @@ export default function App() {
     };
   }, []);
 
+  const lastStartStatReportAtRef = useRef(0);
+  const statBackoffUntilRef = useRef(0);
+
   const reportPublicStat = useCallback((event: 'start' | 'evacuate') => {
+    const now = Date.now();
+    if (now < statBackoffUntilRef.current) return;
+    if (event === 'start' && now - lastStartStatReportAtRef.current < 5_000) return;
+    if (event === 'start') lastStartStatReportAtRef.current = now;
     fetch('/api/stats', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ event }),
     })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: PublicStats | null) => {
+      .then((r) => {
+        if (r.status === 429) {
+          statBackoffUntilRef.current = Date.now() + 60_000;
+          return null;
+        }
+        return r.ok ? r.json() : null;
+      })
+      .then((d: (PublicStats & { rateLimited?: boolean }) | null) => {
+        if (d?.rateLimited) {
+          statBackoffUntilRef.current = Date.now() + 60_000;
+        }
         if (d && typeof d.expeditionsStarted === 'number') setPublicStats(d);
       })
       .catch(() => {});
@@ -546,6 +562,25 @@ export default function App() {
     state.storageCommitId,
     state.storageVersion,
   ]);
+
+  /** 结局后点击「继承世界历史·第 N 代启程」先回到标题页预览并允许切换出身，再开启新周目（不破坏跨代遗产） */
+  const handleReturnToTitleAfterEnding = useCallback(async () => {
+    if (isPersistingRef.current || pendingTerminal) return;
+    invalidatePendingChronicle();
+    wildsAudio.playClick();
+    evacuationReportedRef.current = false;
+    setActionToast(null);
+    setMapOutcome(null);
+    setActiveTab('story');
+    const latestSnap = await loadStorageSnapshotAsync();
+    setSnapshot(latestSnap);
+    setWorld(latestSnap.world);
+    setSavedRunPreview(latestSnap.status === 'OK' ? latestSnap.activeRun : null);
+    const suggestedOrigin = pickOriginForGeneration(latestSnap.world.generation);
+    const nextIdx = Math.max(0, CHARACTER_ORIGINS.findIndex((o) => o.id === suggestedOrigin.id));
+    setOriginIndex(nextIdx);
+    setState(createNewRun(latestSnap.world, CHARACTER_ORIGINS[nextIdx].id, 'TITLE'));
+  }, [invalidatePendingChronicle, pendingTerminal]);
 
   const handleResume = useCallback(async () => {
     if (isPersistingRef.current) return;
@@ -941,7 +976,7 @@ export default function App() {
                 chronicleLoading={chronicleLoading}
                 chronicleError={chronicleError}
                 onRetryChronicle={() => fetchChronicle(state, lang)}
-                onPlayAgain={handleStartNew}
+                onPlayAgain={handleReturnToTitleAfterEnding}
               />
             ) : activeTab === 'map' ? (
               <WildsMap
