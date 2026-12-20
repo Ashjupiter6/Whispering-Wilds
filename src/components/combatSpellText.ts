@@ -1,4 +1,4 @@
-import { combatSpellSanityDelta, getEffectiveCombatSpellManaCost } from '../game/combat.ts';
+import { combatSpellSanityDelta, getEffectiveCombatSpellManaCost, previewDirectSpellDamage } from '../game/combat.ts';
 import { applySanityDelta } from '../game/engine.ts';
 import type { SpellDefinition } from '../game/data/spells.ts';
 import type { GameState, Language } from '../game/types.ts';
@@ -21,18 +21,14 @@ export function combatSpellText(state: GameState, spell: SpellDefinition, lang: 
   const cost = zh ? `${mana} 法力` : `${mana} MP`;
   const delta = applySanityDelta(state, combatSpellSanityDelta(state, spell)).sanity - state.sanity;
   const free = mana < spell.manaCost;
-  if (!free && delta === spell.sanityDeltaOnCast) return { cost, delta, description: spell.description[lang] };
+  if (!free && !spell.lowSanityBonusDamage && delta === spell.sanityDeltaOnCast) return { cost, delta, description: spell.description[lang] };
 
   const effects: string[] = [];
   if (spell.multiHitSpellDamage) {
     const { hits, perHit } = spell.multiHitSpellDamage;
     effects.push(zh ? `${hits}×${perHit} 法术伤害` : `${hits}×${perHit} spell damage`);
   } else if (spell.baseDamage) {
-    const bonus =
-      spell.lowSanityBonusDamage && state.sanity < spell.lowSanityBonusDamage.threshold
-        ? spell.lowSanityBonusDamage.bonus
-        : 0;
-    const total = spell.baseDamage + bonus;
+    const { totalSpellDamage: total } = previewDirectSpellDamage(state.sanity, spell);
     effects.push(
       zh
         ? `${spell.isFireDamage ? '火焰伤害' : '伤害'} ${total}`

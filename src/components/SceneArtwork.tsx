@@ -72,7 +72,7 @@ export function SceneArtwork({
 
   if (portrait) {
     return (
-      <div className="relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-[2px] border border-[#c9a66b]/35 bg-[#1b1814]">
+      <div className="relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-[2px] border border-gold-base/35 bg-[#1b1814]">
         {!failed ? (
           <img
             src={src}
@@ -84,7 +84,7 @@ export function SceneArtwork({
             className="ink-wash-plate h-full w-full object-cover"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-[#211d18] text-[#9d9689]">
+          <div className="flex h-full w-full items-center justify-center bg-[#211d18] text-mist-mid">
             <User className="h-6 w-6" aria-hidden="true" />
           </div>
         )}
@@ -101,7 +101,7 @@ export function SceneArtwork({
   return (
     <div
       className={`relative w-full overflow-hidden bg-[#151310] ${
-        hero ? '' : 'rounded-[2px] border border-[#c9a66b]/20'
+        hero ? '' : 'rounded-[2px] border border-gold-base/20'
       } ${heightClass}`}
     >
       {!failed ? (
@@ -136,17 +136,17 @@ export function SceneArtwork({
           />
         </>
       ) : (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-[#201d19] to-[#181613] text-[#9d9689] px-4 text-center">
+        <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-[#201d19] to-ink-surface text-mist-mid px-4 text-center">
           {artKey === 'blizzard' ? (
-            <Snowflake className="h-7 w-7 text-[#d6d0c4]/65" aria-hidden="true" />
+            <Snowflake className="h-7 w-7 text-mist-light/65" aria-hidden="true" />
           ) : artKey === 'fog' ? (
-            <CloudFog className="h-7 w-7 text-[#d6d0c4]/65" aria-hidden="true" />
+            <CloudFog className="h-7 w-7 text-mist-light/65" aria-hidden="true" />
           ) : artKey === 'beacon' ? (
-            <Flame className="h-7 w-7 text-[#c9a66b]" aria-hidden="true" />
+            <Flame className="h-7 w-7 text-gold-base" aria-hidden="true" />
           ) : (
-            <Compass className="h-7 w-7 text-[#c9a66b]" aria-hidden="true" />
+            <Compass className="h-7 w-7 text-gold-base" aria-hidden="true" />
           )}
-          <span className="font-prose text-xs text-[#9d9689]">{altText}</span>
+          <span className="font-prose text-xs text-mist-mid">{altText}</span>
         </div>
       )}
     </div>
@@ -167,7 +167,7 @@ export function RichProse({
   const highlightClass =
     tone === 'light'
       ? 'font-semibold text-[#8c672c]'
-      : 'font-semibold text-[#e0c389]';
+      : 'font-semibold text-gold-bright';
 
   return (
     <>

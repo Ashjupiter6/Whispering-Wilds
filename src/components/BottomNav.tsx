@@ -47,9 +47,9 @@ export function BottomNav({
   return (
     <nav
       aria-label={lang === 'zh' ? '主导航' : 'Primary Navigation'}
-      className="sticky bottom-0 z-30 border-t border-[#c9a66b]/26 bg-[#141311]/98 px-1 shadow-[0_-4px_16px_rgba(0,0,0,0.45)] sm:px-2"
+      className="sticky bottom-0 z-30 border-t border-gold-base/26 bg-[#141311]/98 px-1 shadow-[0_-4px_16px_rgba(0,0,0,0.45)] sm:px-2"
     >
-      <div className="grid grid-cols-3 gap-px bg-[#c9a66b]/18 sm:grid-cols-6">
+      <div className="grid grid-cols-3 gap-px bg-gold-base/18 sm:grid-cols-6">
         {items.map((item) => {
           const active = activeTab === item.id;
           return (
@@ -58,10 +58,10 @@ export function BottomNav({
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex min-w-0 min-h-[46px] sm:min-h-[54px] flex-col md:flex-row items-center justify-center gap-0.5 sm:gap-1 md:gap-2 px-1.5 py-2 text-center transition-colors cursor-pointer ${
+              className={`relative flex min-w-0 min-h-[46px] sm:min-h-[54px] flex-col md:flex-row items-center justify-center gap-0.5 sm:gap-1 md:gap-2 px-0.5 min-[330px]:px-1.5 py-2 text-center transition-colors cursor-pointer ${
                 active
                   ? 'bg-[#252018] text-[#e6ca91]'
-                  : 'bg-[#141311] text-[#c2bbb0] hover:bg-[#1e1b17] hover:text-[#f6f1e6]'
+                  : 'bg-[#141311] text-mist-soft hover:bg-paper-ink hover:text-paper-light'
               }`}
             >
               {active && (
@@ -70,14 +70,14 @@ export function BottomNav({
                   aria-hidden="true"
                 />
               )}
-              <span className={active ? 'text-[#e6ca91]' : 'text-[#9d9689]'}>
+              <span className={active ? 'text-[#e6ca91]' : 'text-mist-mid'}>
                 {item.icon}
               </span>
-              <span className="nav-label min-w-0 max-w-full [overflow-wrap:anywhere] font-display text-[11px] sm:text-xs md:text-sm font-medium leading-tight tracking-wide break-words">
+              <span className="nav-label min-w-0 max-w-full [overflow-wrap:anywhere] font-display text-[11px] sm:text-xs md:text-sm font-medium leading-tight min-[330px]:tracking-wide break-words">
                 {item.label}
               </span>
               {item.badge !== undefined && (
-                <span className="hidden md:inline-flex items-center justify-center rounded-[2px] border border-[#c9a66b]/35 bg-[#231f19] px-1 py-0 font-ledger text-[10px] text-[#d6d0c4]">
+                <span className="hidden md:inline-flex items-center justify-center rounded-[2px] border border-gold-base/35 bg-[#231f19] px-1 py-0 font-ledger text-[10px] text-mist-light">
                   {item.badge}
                 </span>
               )}

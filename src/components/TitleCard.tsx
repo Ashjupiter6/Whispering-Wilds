@@ -1,3 +1,4 @@
+import { useRestartConfirmation } from './useRestartConfirmation.ts';
 import { useEffect, useState } from 'react';
 import {
   Volume2,
@@ -69,7 +70,7 @@ export function TitleCard({
 }: TitleCardProps) {
   const copy = getUiCopy(lang);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [confirmStartNew, setConfirmStartNew] = useState(false);
+  const [confirmStartNew, confirmRestart] = useRestartConfirmation(snapshot, onStartNew, previewOrigin.id);
   const [recoveryTarget, setRecoveryTarget] = useState<StorageSnapshot | null>(null);
   const [rebuildTarget, setRebuildTarget] = useState<StorageSnapshot | null>(null);
   const confirmRecoverRun = recoveryTarget === snapshot;
@@ -97,16 +98,6 @@ export function TitleCard({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [hasSavedRun, hasStorageIssue, isBusy, onResume, onStartNew]);
-
-  const handleStartNewClick = () => {
-    if (hasSavedRun && !confirmStartNew) {
-      setConfirmStartNew(true);
-      window.setTimeout(() => setConfirmStartNew(false), 3500);
-      return;
-    }
-    setConfirmStartNew(false);
-    onStartNew();
-  };
 
   const handleResetClick = () => {
     if (!confirmReset) {
@@ -144,9 +135,9 @@ export function TitleCard({
   return (
     <div className="animate-ink-reveal flex flex-col bg-[#161411] text-[#f3ece0]">
       {/* 顶栏：版本、世代与语言/音效/动效控制 */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c9a66b]/20 bg-[#12110f] px-4 py-3 sm:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gold-base/20 bg-ink-void px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-6 w-6 items-center justify-center rounded-[2px] border border-[#c9a66b]/45 bg-[#1d1a16] font-display text-xs font-bold text-[#e0c389]">
+          <span className="inline-flex h-6 w-6 items-center justify-center rounded-[2px] border border-gold-base/45 bg-[#1d1a16] font-display text-xs font-bold text-gold-bright">
             荒
           </span>
           <span className="font-ledger text-[11px] tracking-[0.08em] text-[#b8b0a2]">
@@ -162,10 +153,12 @@ export function TitleCard({
             onClick={onToggleReducedMotion}
             className={`inline-flex min-h-[32px] items-center gap-1 rounded-[2px] border px-2.5 py-1 font-ledger text-[11px] transition-colors ${
               reducedMotion
-                ? 'border-[#c9a66b]/50 bg-[#c9a66b]/15 text-[#e0c389]'
-                : 'border-[#c9a66b]/20 bg-[#1c1a16] text-[#b8b0a2] hover:border-[#c9a66b]/40 hover:text-[#f3ece0]'
+                ? 'border-gold-base/50 bg-gold-base/15 text-gold-bright'
+                : 'border-gold-base/20 bg-[#1c1a16] text-[#b8b0a2] hover:border-gold-base/40 hover:text-[#f3ece0]'
             }`}
             title={copy.reducedMotionLabel}
+            aria-pressed={reducedMotion}
+            aria-label={copy.reducedMotionLabel}
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">
@@ -182,7 +175,7 @@ export function TitleCard({
           <button
             type="button"
             onClick={onToggleLang}
-            className="min-h-[32px] shrink-0 whitespace-nowrap rounded-[2px] border border-[#c9a66b]/25 bg-[#1c1a16] px-2.5 py-1 font-ledger text-xs font-medium text-[#e7dfd1] transition-colors hover:border-[#c9a66b]/55 hover:text-[#f6f1e6]"
+            className="min-h-[32px] shrink-0 whitespace-nowrap rounded-[2px] border border-gold-base/25 bg-[#1c1a16] px-2.5 py-1 font-ledger text-xs font-medium text-[#e7dfd1] transition-colors hover:border-gold-base/55 hover:text-paper-light"
           >
             {lang === 'zh' ? '中文 / EN' : 'EN / 中文'}
           </button>
@@ -190,11 +183,11 @@ export function TitleCard({
           <button
             type="button"
             onClick={onToggleSound}
-            className="inline-flex min-h-[32px] min-w-[32px] shrink-0 items-center justify-center rounded-[2px] border border-[#c9a66b]/25 bg-[#1c1a16] px-2 text-[#e7dfd1] transition-colors hover:border-[#c9a66b]/55"
+            className="inline-flex min-h-[32px] min-w-[32px] shrink-0 items-center justify-center rounded-[2px] border border-gold-base/25 bg-[#1c1a16] px-2 text-[#e7dfd1] transition-colors hover:border-gold-base/55"
             aria-label={soundEnabled ? copy.soundOn : copy.soundOff}
           >
             {soundEnabled ? (
-              <Volume2 className="h-4 w-4 text-[#e0c389]" aria-hidden="true" />
+              <Volume2 className="h-4 w-4 text-gold-bright" aria-hidden="true" />
             ) : (
               <VolumeX className="h-4 w-4 text-[#8c8477]" aria-hidden="true" />
             )}
@@ -203,16 +196,16 @@ export function TitleCard({
       </header>
 
       {/* 水墨卷首主视觉区 */}
-      <div className="relative overflow-hidden border-b border-[#c9a66b]/18">
+      <div className="relative overflow-hidden border-b border-gold-base/18">
         <SceneArtwork artKey="clear" lang={lang} hero />
         <div className="relative z-10 -mt-14 px-5 pb-6 pt-2 text-center sm:-mt-20 sm:px-8">
-          <p className="font-ledger text-[11px] uppercase tracking-[0.26em] text-[#e0c389]/85">
+          <p className="font-ledger text-[11px] uppercase tracking-[0.26em] text-gold-bright/85">
             WHISPERING WILDS
           </p>
-          <h1 className="mt-1.5 font-display text-3xl font-bold tracking-[0.14em] text-[#f6f1e6] sm:text-4xl">
+          <h1 className="mt-1.5 font-display text-3xl font-bold tracking-[0.14em] text-paper-light sm:text-4xl">
             {copy.title}
           </h1>
-          <p className="mx-auto mt-2.5 max-w-[52ch] text-[14px] leading-relaxed text-[#d6d0c4]">
+          <p className="mx-auto mt-2.5 max-w-[52ch] text-[14px] leading-relaxed text-mist-light">
             {copy.subtitle}
           </p>
         </div>
@@ -266,7 +259,7 @@ export function TitleCard({
                 type="button"
                 disabled={isBusy}
                 onClick={onRetryLoad}
-                className="inline-flex min-h-[34px] items-center gap-1 rounded-[2px] border border-[#c9a66b]/35 bg-[#1e1b17] px-3 py-1 font-ledger text-[11px] font-semibold text-[#f3ece0] hover:border-[#c9a66b]/65"
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-[2px] border border-gold-base/35 bg-paper-ink px-3 py-1 font-ledger text-[11px] font-semibold text-[#f3ece0] hover:border-gold-base/65"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>{lang === 'zh' ? '重试读取存档' : 'Retry Load'}</span>
@@ -277,7 +270,7 @@ export function TitleCard({
                   type="button"
                   disabled={isBusy}
                   onClick={handleRecoverClick}
-                  className="inline-flex min-h-[34px] items-center gap-1 rounded-[2px] border border-[#c9a66b]/60 bg-[#c9a66b] px-3 py-1 font-ledger text-[11px] font-semibold text-[#171410] hover:bg-[#d8b87d]"
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-[2px] border border-gold-base/60 bg-gold-base px-3 py-1 font-ledger text-[11px] font-semibold text-[#171410] hover:bg-[#d8b87d]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>
@@ -315,10 +308,10 @@ export function TitleCard({
         )}
 
         {/* 跨周目世界历史概览 */}
-        <div className="grid grid-cols-3 divide-x divide-[#c9a66b]/18 rounded-[2px] border border-[#c9a66b]/20 bg-[#1c1a16]/90 py-3 text-center">
+        <div className="grid grid-cols-3 divide-x divide-[#c9a66b]/18 rounded-[2px] border border-gold-base/20 bg-[#1c1a16]/90 py-3 text-center">
           <div className="px-2">
-            <div className="flex items-center justify-center gap-1 font-ledger text-[11px] text-[#9d9689]">
-              <Compass className="h-3.5 w-3.5 text-[#c9a66b]" />
+            <div className="flex items-center justify-center gap-1 font-ledger text-[11px] text-mist-mid">
+              <Compass className="h-3.5 w-3.5 text-gold-base" />
               <span>{lang === 'zh' ? '已测绘节点' : 'Charted'}</span>
             </div>
             <div className="mt-1 font-ledger text-base font-bold text-[#f3ece0]">
@@ -326,7 +319,7 @@ export function TitleCard({
             </div>
           </div>
           <div className="px-2">
-            <div className="flex items-center justify-center gap-1 font-ledger text-[11px] text-[#9d9689]">
+            <div className="flex items-center justify-center gap-1 font-ledger text-[11px] text-mist-mid">
               <Skull className="h-3.5 w-3.5 text-[#c96f65]" />
               <span>{lang === 'zh' ? '未知遗体' : 'Corpses'}</span>
             </div>
@@ -335,8 +328,8 @@ export function TitleCard({
             </div>
           </div>
           <div className="px-2">
-            <div className="flex items-center justify-center gap-1 font-ledger text-[11px] text-[#9d9689]">
-              <History className="h-3.5 w-3.5 text-[#9d9689]" />
+            <div className="flex items-center justify-center gap-1 font-ledger text-[11px] text-mist-mid">
+              <History className="h-3.5 w-3.5 text-mist-mid" />
               <span>{lang === 'zh' ? '永久陨落NPC' : 'Slain Unique'}</span>
             </div>
             <div className="mt-1 font-ledger text-base font-bold text-[#f3ece0]">
@@ -346,13 +339,13 @@ export function TitleCard({
         </div>
 
         {/* 角色出身创建卡 */}
-        <section className="rounded-[2px] border border-[#c9a66b]/28 bg-[#1c1915] p-4 sm:p-5">
+        <section className="rounded-[2px] border border-gold-base/28 bg-[#1c1915] p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <span className="font-ledger text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#c9a66b]">
+              <span className="font-ledger text-[10.5px] font-semibold uppercase tracking-[0.16em] text-gold-base">
                 {lang === 'zh' ? '新旅人出身' : 'Next Traveler Identity'}
               </span>
-              <h2 className="mt-0.5 font-display text-xl font-bold text-[#f6f1e6]">
+              <h2 className="mt-0.5 font-display text-xl font-bold text-paper-light">
                 {previewOrigin.name[lang]}
                 <span className="ml-2 text-sm font-normal text-[#b8b0a2]">
                   · {previewOrigin.title[lang]}
@@ -364,9 +357,9 @@ export function TitleCard({
               type="button"
               disabled={isBusy}
               onClick={onRerollOrigin}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[2px] border border-[#c9a66b]/35 bg-[#24201a] px-3 py-1 font-ledger text-xs font-medium text-[#e7dfd1] transition-colors hover:border-[#c9a66b]/70 hover:bg-[#2c271f] disabled:opacity-50"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[2px] border border-gold-base/35 bg-[#24201a] px-3 py-1 font-ledger text-xs font-medium text-[#e7dfd1] transition-colors hover:border-gold-base/70 hover:bg-[#2c271f] disabled:opacity-50"
             >
-              <Shuffle className="h-3.5 w-3.5 text-[#c9a66b]" />
+              <Shuffle className="h-3.5 w-3.5 text-gold-base" />
               <span>{copy.rerollOrigin}</span>
             </button>
           </div>
@@ -378,23 +371,23 @@ export function TitleCard({
           <InkDivider className="my-3.5" />
 
           <div className="flex flex-wrap gap-2 font-ledger text-xs text-[#e7dfd1]">
-            <span className="rounded-[2px] border border-[#c9a66b]/22 bg-[#161411] px-2.5 py-1">
+            <span className="rounded-[2px] border border-gold-base/22 bg-[#161411] px-2.5 py-1">
               {copy.hp} <strong className="text-[#e2857b]">{previewOrigin.maxHp}</strong>
             </span>
-            <span className="rounded-[2px] border border-[#c9a66b]/22 bg-[#161411] px-2.5 py-1">
+            <span className="rounded-[2px] border border-gold-base/22 bg-[#161411] px-2.5 py-1">
               {copy.stamina} <strong className="text-[#c5c08f]">{previewOrigin.maxStamina}</strong>
             </span>
-            <span className="rounded-[2px] border border-[#c9a66b]/22 bg-[#161411] px-2.5 py-1">
+            <span className="rounded-[2px] border border-gold-base/22 bg-[#161411] px-2.5 py-1">
               {copy.sanity}{' '}
               <strong className="text-[#9cb9c9]">
                 {previewOrigin.initialSanity}/{previewOrigin.maxSanity}
               </strong>
             </span>
-            <span className="rounded-[2px] border border-[#c9a66b]/22 bg-[#161411] px-2.5 py-1">
+            <span className="rounded-[2px] border border-gold-base/22 bg-[#161411] px-2.5 py-1">
               {copy.mana} <strong className="text-[#b69cc9]">{previewOrigin.maxMana}</strong>
             </span>
-            <span className="rounded-[2px] border border-[#c9a66b]/22 bg-[#161411] px-2.5 py-1">
-              {copy.baseCombat} <strong className="text-[#e0c389]">{previewOrigin.baseCombat}</strong>
+            <span className="rounded-[2px] border border-gold-base/22 bg-[#161411] px-2.5 py-1">
+              {copy.baseCombat} <strong className="text-gold-bright">{previewOrigin.baseCombat}</strong>
             </span>
           </div>
         </section>
@@ -405,7 +398,7 @@ export function TitleCard({
             <p
               id="title-busy-status"
               role="status"
-              className="text-center font-ledger text-[11px] text-[#e0c389]"
+              className="text-center font-ledger text-[11px] text-gold-bright"
             >
               {lang === 'zh' ? '正在载入远征存档，请稍候…' : 'Loading expedition state…'}
             </p>
@@ -433,16 +426,16 @@ export function TitleCard({
               type="button"
               disabled={isBusy}
               aria-describedby={isBusy ? 'title-busy-status' : undefined}
-              onClick={handleStartNewClick}
+              onClick={hasSavedRun ? confirmRestart : onStartNew}
               className={`group flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[2px] px-5 py-3 font-display text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                 hasSavedRun && confirmStartNew
-                  ? 'border border-[#b54a3d] bg-[#9a342a] text-[#fdf8ec]'
+                  ? 'border border-vital-hp bg-seal-crimson text-[#fdf8ec]'
                   : hasSavedRun
-                    ? 'border border-[#c9a66b]/35 bg-[#1f1c18] text-[#f3ece0] hover:border-[#c9a66b]/65 hover:bg-[#28241d]'
+                    ? 'border border-gold-base/35 bg-ink-panel text-[#f3ece0] hover:border-gold-base/65 hover:bg-[#28241d]'
                     : 'ink-choice-row ink-choice-row-featured font-bold hover:opacity-95'
               }`}
             >
-              {hasSavedRun && <RotateCcw className="h-4 w-4 text-[#c9a66b]" />}
+              {hasSavedRun && <RotateCcw className="h-4 w-4 text-gold-base" />}
               <span>
                 {hasSavedRun
                   ? confirmStartNew
@@ -468,7 +461,7 @@ export function TitleCard({
               className={`mt-1 self-center font-ledger text-xs underline underline-offset-4 transition-colors ${
                 confirmReset
                   ? 'font-semibold text-[#e2857b]'
-                  : 'text-[#9d9689] decoration-[#9d9689]/40 hover:text-[#e2857b]'
+                  : 'text-mist-mid decoration-mist-mid/40 hover:text-[#e2857b]'
               }`}
             >
               {confirmReset

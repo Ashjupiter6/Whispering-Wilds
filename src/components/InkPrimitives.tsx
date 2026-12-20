@@ -1,7 +1,5 @@
 import React from 'react';
 
-
-
 export interface InkSectionHeaderProps {
   title: string;
   subtitle?: string;
@@ -15,9 +13,9 @@ export const InkSectionHeader: React.FC<InkSectionHeaderProps> = ({
   right,
   tone = 'dark',
 }) => {
-  const titleColor = tone === 'light' ? 'text-[#1e1b17]' : 'text-[#f3ede0]';
-  const subColor = tone === 'light' ? 'text-[#5b5347]' : 'text-[#9d9689]';
-  const borderColor = tone === 'light' ? 'border-[#1e1b17]/15' : 'border-[#c9a66b]/20';
+  const titleColor = tone === 'light' ? 'text-paper-ink' : 'text-paper-warm';
+  const subColor = tone === 'light' ? 'text-paper-ink-muted' : 'text-mist-mid';
+  const borderColor = tone === 'light' ? 'border-paper-ink/15' : 'border-gold-base/20';
 
   return (
     <div className={`flex flex-wrap items-end justify-between gap-2 pb-2.5 border-b ${borderColor}`}>
@@ -39,8 +37,6 @@ export const InkSectionHeader: React.FC<InkSectionHeaderProps> = ({
 export const InkDivider: React.FC<{ className?: string }> = ({ className = '' }) => (
   <div className={`ink-hairline ${className}`} aria-hidden="true" />
 );
-
-
 
 export interface DiamondChoiceButtonProps {
   index: number;
@@ -79,7 +75,7 @@ export const DiamondChoiceButton: React.FC<DiamondChoiceButtonProps> = ({
     >
       <div className="flex items-center gap-3.5 min-w-0 w-full">
         <span
-          className="ink-choice-diamond w-6 h-6 shrink-0 rotate-45 border border-[#c9a66b]/65 bg-[#1b1814] text-[#e0c389] flex items-center justify-center transition-colors"
+          className="ink-choice-diamond w-6 h-6 shrink-0 rotate-45 border border-gold-base/65 bg-[#1b1814] text-gold-bright flex items-center justify-center transition-colors"
           aria-hidden="true"
         >
           <span className="-rotate-45 font-ledger text-xs font-semibold leading-none">
@@ -96,7 +92,7 @@ export const DiamondChoiceButton: React.FC<DiamondChoiceButtonProps> = ({
             </div>
           )}
           {costLabel && (
-            <div className="ink-choice-cost mt-1 font-ledger text-xs sm:text-[13px] text-[#c9a66b] tracking-tight">
+            <div className="ink-choice-cost mt-1 font-ledger text-xs sm:text-[13px] text-gold-base tracking-tight">
               {costLabel}
             </div>
           )}

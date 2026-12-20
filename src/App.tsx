@@ -32,8 +32,6 @@ import {
   sellItemToTradeSession,
   useSupplyItem,
 } from './game/engine.ts';
-import { previewChoice } from './game/actionPreviews.ts';
-import { getVisibleEventChoices } from './game/events/conditions.ts';
 import { getUiCopy } from './game/i18n.ts';
 import { MAX_IMPROVISE_CHARS } from './game/sharedCatalog.ts';
 import {
@@ -54,7 +52,7 @@ import { BottomNav } from './components/BottomNav.tsx';
 import { CombatPanel } from './components/CombatPanel.tsx';
 import { EndChronicleCard } from './components/EndChronicleCard.tsx';
 import { HudAndMemory, type ActiveTab } from './components/HudAndMemory.tsx';
-import { DiamondChoiceButton } from './components/InkPrimitives.tsx';
+import { EventChoices } from './components/EventChoices.tsx';
 import { RichProse, SceneArtwork } from './components/SceneArtwork.tsx';
 import { TitleCard } from './components/TitleCard.tsx';
 import { TradePanel } from './components/TradePanel.tsx';
@@ -176,7 +174,7 @@ export default function App() {
 
   const [chronicleLoading, setChronicleLoading] = useState(false);
   const [chronicleError, setChronicleError] = useState<string | null>(null);
-  const [hitShakeKey, setHitShakeKey] = useState(0);
+  const [shaking, setShaking] = useState(false);
   const [memoryPulse, setMemoryPulse] = useState(false);
 
   const [publicStats, setPublicStats] = useState<PublicStats | null>(null);
@@ -444,7 +442,7 @@ export default function App() {
       if (next.lastOutcome?.wasDamage) {
         wildsAudio.playDamage();
         if (!reducedMotion) {
-          setHitShakeKey((k) => k + 1);
+          setShaking(true);
         }
       } else if (next.lastOutcome?.worldRemembered) {
         wildsAudio.playMemoryEcho();
@@ -579,6 +577,15 @@ export default function App() {
       return;
     }
 
+    if (state.phase === 'TITLE' && (
+      latestSnap.version !== snapshot.version || latestSnap.commitId !== snapshot.commitId ||
+      latestSnap.activeRunId !== snapshot.activeRunId || latestSnap.hasActiveRunFlag !== snapshot.hasActiveRunFlag ||
+      latestSnap.world.generation !== snapshot.world.generation
+    )) {
+      applyLoadedSnapshot(latestSnap, formatFailureMessage('VERSION_CONFLICT', lang));
+      return;
+    }
+
     if (state.phase === 'PLAYING') {
       const localVer = state.storageVersion ?? 0;
       const localCommit = state.storageCommitId ?? null;
@@ -611,6 +618,7 @@ export default function App() {
     pendingTerminal,
     previewOrigin,
     reportPublicStat,
+    snapshot,
     state.phase,
     state.storageCommitId,
     state.storageVersion,
@@ -782,6 +790,7 @@ export default function App() {
   const handleMoveNode = useCallback(
     async (nodeId: string) => {
       if (isActing || state.phase !== 'PLAYING' || pendingTerminal) return;
+      setMapOutcome(null);
       const res = moveToMapNode(state, world, nodeId);
       const ok = await applyEngineResult(res);
       if (ok) {
@@ -931,6 +940,13 @@ export default function App() {
   const currentNode = MAP_NODES[state.currentNodeId];
   const freezeActions = isActing || pendingTerminal !== null;
 
+  const dismissMapOutcome = useCallback(() => setMapOutcome(null), []);
+  const mapProps = {
+    lang, state, world, mapOutcome, isBusy: freezeActions || state.combat !== null,
+    onDismissOutcome: dismissMapOutcome, onMoveNode: handleMoveNode,
+    onInvestigate: handleInvestigate, onRest: handleRest,
+  };
+
   const previousTab = useRef(activeTab);
   const contentRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -943,8 +959,8 @@ export default function App() {
   }, [activeTab]);
 
   const tabLoadingFallback = (
-    <div className="flex min-h-[260px] items-center justify-center gap-2 font-ledger text-xs text-[#9d9689]">
-      <Loader2 className="h-4 w-4 animate-spin text-[#c9a66b]" />
+    <div className="flex min-h-[260px] items-center justify-center gap-2 font-ledger text-xs text-mist-mid">
+      <Loader2 className="h-4 w-4 animate-spin text-gold-base" />
       <span>{lang === 'zh' ? '正在展开卷册…' : 'Unfolding ledger...'}</span>
     </div>
   );
@@ -952,10 +968,10 @@ export default function App() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-between px-2 py-2 sm:px-4 sm:py-4">
       <main
-        key={hitShakeKey > 0 ? `shake-${hitShakeKey}` : 'folio'}
+        onAnimationEnd={e => { if (e.animationName === 'hitShake') setShaking(false); }}
         className={`ink-stage flex w-full max-w-[1220px] flex-1 flex-col rounded-[2px] ${
           isLowSanity ? 'ink-stage-low-sanity' : ''
-        } ${hitShakeKey > 0 && !reducedMotion ? 'animate-hit-shake' : ''}`}
+        } ${shaking && !reducedMotion ? 'animate-hit-shake' : ''}`}
       >
         {state.phase === 'TITLE' ? (
           <TitleCard
@@ -1041,7 +1057,7 @@ export default function App() {
                       type="button"
                       disabled={isActing}
                       onClick={handleAbandonPendingTerminal}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-[2px] border border-[#c9a66b]/35 bg-[#1e1b17] px-3 py-1 font-ledger text-[11px] font-semibold text-[#f3ece0] hover:border-[#c9a66b]/65"
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-[2px] border border-gold-base/35 bg-paper-ink px-3 py-1 font-ledger text-[11px] font-semibold text-[#f3ece0] hover:border-gold-base/65"
                     >
                       <span>{lang === 'zh' ? '重新读取上次有效存档' : 'Reload Last Valid Save'}</span>
                     </button>
@@ -1051,7 +1067,7 @@ export default function App() {
             )}
 
             {isActing && (
-              <p role="status" className="px-4 py-2 text-xs text-[#e0c389]">
+              <p role="status" className="px-4 py-2 text-xs text-gold-bright">
                 {lang === 'zh' ? '正在处理行动，请稍候…' : 'Resolving action, please wait…'}
               </p>
             )}
@@ -1071,11 +1087,11 @@ export default function App() {
                 /* 概念图核心布局：左 ~60% 冒险剧情/纯文字战斗，右 ~40% 羊皮纸荒野舆图 */
                 <div className="grid min-h-[580px] grid-cols-1 lg:grid-cols-12">
                   {/* 左侧 ~60%：环境、剧情、行动选项与纯文字战斗 */}
-                  <section className="flex min-w-0 flex-col gap-4 border-b border-[#c9a66b]/15 p-4 sm:p-6 lg:col-span-7 lg:border-b-0 lg:border-r">
+                  <section className="flex min-w-0 flex-col gap-4 border-b border-gold-base/15 p-4 sm:p-6 lg:col-span-7 lg:border-b-0 lg:border-r">
                     {state.lastOutcome && (
                       <section
                         key={state.lastOutcome.turnStamp}
-                        className="animate-ink-reveal rounded-[2px] border border-[#c9a66b]/22 bg-[#1c1915]/90 px-4 py-3"
+                        className="animate-ink-reveal rounded-[2px] border border-gold-base/22 bg-[#1c1915]/90 px-4 py-3"
                         aria-live="polite"
                       >
                         <p className="text-[13.5px] leading-relaxed text-[#ddd6c8]">
@@ -1088,12 +1104,12 @@ export default function App() {
                                 key={`${badge.kind}-${i}`}
                                 className={`rounded-[2px] border px-2 py-0.5 font-ledger text-[10.5px] font-medium ${
                                   badge.tone === 'positive'
-                                    ? 'border-[#c9a66b]/45 bg-[#c9a66b]/12 text-[#e0c389]'
+                                    ? 'border-gold-base/45 bg-gold-base/12 text-gold-bright'
                                     : badge.tone === 'negative'
                                       ? 'border-[#b4433a]/45 bg-[#b4433a]/14 text-[#e89890]'
                                       : badge.tone === 'amber'
-                                        ? 'border-[#c9a66b]/35 bg-[#2a2319] text-[#dfc38e]'
-                                        : 'border-[#c9a66b]/18 bg-[#161411] text-[#b8b0a2]'
+                                        ? 'border-gold-base/35 bg-[#2a2319] text-[#dfc38e]'
+                                        : 'border-gold-base/18 bg-[#161411] text-[#b8b0a2]'
                                 }`}
                               >
                                 {badge.label[lang]}
@@ -1139,11 +1155,11 @@ export default function App() {
                     ) : (
                       <article className="animate-ink-reveal flex flex-col gap-4">
                         {npcMeta ? (
-                          <div className="flex flex-col gap-3 rounded-[2px] border border-[#c9a66b]/24 bg-[#1c1915] p-4 sm:flex-row sm:items-start">
+                          <div className="flex flex-col gap-3 rounded-[2px] border border-gold-base/24 bg-[#1c1915] p-4 sm:flex-row sm:items-start">
                             <SceneArtwork artKey={npcMeta.artKey} lang={lang} portrait />
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2 font-ledger text-[11px]">
-                                <span className="rounded-[2px] border border-[#c9a66b]/35 bg-[#c9a66b]/10 px-1.5 py-0.5 text-[#e0c389]">
+                                <span className="rounded-[2px] border border-gold-base/35 bg-gold-base/10 px-1.5 py-0.5 text-gold-bright">
                                   {npcMeta.isUnique
                                     ? lang === 'zh'
                                       ? '唯一人物'
@@ -1152,9 +1168,9 @@ export default function App() {
                                       ? '荒野过客'
                                       : 'Wanderer'}
                                 </span>
-                                <span className="text-[#9d9689]">{npcMeta.title[lang]}</span>
+                                <span className="text-mist-mid">{npcMeta.title[lang]}</span>
                               </div>
-                              <h2 className="mt-1 font-display text-2xl font-bold text-[#f6f1e6]">
+                              <h2 className="mt-1 font-display text-2xl font-bold text-paper-light">
                                 {npcDisplayName?.[lang] ?? currentEvent.title[lang]}
                               </h2>
                               <p className="mt-2 text-[14.5px] leading-[1.8] text-[#dcd5c7]">
@@ -1174,19 +1190,19 @@ export default function App() {
                             <SceneArtwork artKey={currentEvent.artKey} lang={lang} hero />
                             <div className="relative z-10 -mt-10 px-1 sm:-mt-12">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-ledger text-xs tracking-[0.1em] text-[#e0c389]">
+                                <span className="font-ledger text-xs tracking-[0.1em] text-gold-bright">
                                   {lang === 'zh'
                                     ? `第 ${state.generation} 代 · 第 ${state.turn} 日${currentNode ? ` · ${currentNode.name.zh}` : ''}`
                                     : `Gen ${state.generation} · Day ${state.turn}${currentNode ? ` · ${currentNode.name.en}` : ''}`}
                                 </span>
                                 {currentEvent.selectionMode === 'multi' && (
-                                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-[#c9a66b]/35 bg-[#161411]/90 px-2 py-0.5 font-ledger text-[10.5px] text-[#e0c389]">
+                                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-gold-base/35 bg-[#161411]/90 px-2 py-0.5 font-ledger text-[10.5px] text-gold-bright">
                                     <CheckSquare className="h-3 w-3" />
                                     {lang === 'zh' ? '多选探索' : 'Multi-Choice'}
                                   </span>
                                 )}
                               </div>
-                              <h2 className="mt-1 font-display text-2xl font-bold tracking-wide text-[#f6f1e6] sm:text-3xl">
+                              <h2 className="mt-1 font-display text-2xl font-bold tracking-wide text-paper-light sm:text-3xl">
                                 {currentEvent.title[lang]}
                               </h2>
                               <p className="mt-2.5 text-[15px] leading-[1.85] text-[#e2dcd0]">
@@ -1205,52 +1221,14 @@ export default function App() {
 
                         {/* 编号菱形行动选项（匹配概念图） */}
                         <div className="flex flex-col gap-2">
-                          {(() => {
-                            const choices = getVisibleEventChoices(currentEvent, state, world).map(entry => ({
-                              ...entry,
-                              ...previewChoice(state, world, currentEvent, entry.choice),
-                            }));
-                            const firstFeaturedIdx = choices.findIndex(
-                              ({ unmet, availability }) => !availability.disabledReason && !unmet
-                            );
-                            return choices.map(
-                              ({ choice, displayIndex, availability: av, unmet, delta }, idx) => {
-                                const disabled = freezeActions || Boolean(av.disabledReason);
-                                const pickedBefore = state.multiEventPickedChoiceIds.includes(choice.id);
-                                const hint = choice.hint?.[lang];
-                                const zh = lang === 'zh';
-                                const change = delta === null ? '' : `${delta > 0 ? '+' : ''}${delta}`;
-                                const spend = change && (zh ? `体力 ${change}` : `${change} Stamina`);
-                                // Preserve narrative hints. Suppress only a separate, redundant base fee.
-                                const detail = hint?.split(' · ').filter(part =>
-                                  !spend || (part !== `消耗 ${choice.staminaCost} 体力` &&
-                                    part !== `-${choice.staminaCost} Stamina`)
-                                ).join(' · ');
-                                const base = spend && delta !== -(choice.staminaCost ?? 0) &&
-                                  detail && /体力|stamina/i.test(detail);
-                                const costLabel = av.disabledReason ? undefined : [
-                                  spend,
-                                  base ? (zh ? '基础说明：' : 'Base hint: ') + detail : detail,
-                                ].filter(Boolean).join(' · ');
-                                const subLabel = av.disabledReason?.[lang] ?? (unmet
-                                  ? zh ? '条件未达标，尝试会推进回合且无法达成此结局'
-                                    : 'Requirements unmet. Trying spends a turn without reaching this ending.'
-                                  : pickedBefore ? (zh ? '✓ 已探查过' : '✓ Done') : undefined);
-                                return (
-                                  <DiamondChoiceButton
-                                    key={choice.id}
-                                    index={displayIndex}
-                                    label={choice.label[lang]}
-                                    costLabel={costLabel}
-                                    subLabel={subLabel}
-                                    disabled={disabled}
-                                    featured={idx === firstFeaturedIdx && !disabled && !unmet && !state.statuses.randomizeNextChoice}
-                                    onClick={() => void handleChoiceSelect(choice.id)}
-                                  />
-                                );
-                              }
-                            );
-                          })()}
+                          <EventChoices
+                            currentEvent={currentEvent}
+                            state={state}
+                            world={world}
+                            lang={lang}
+                            freezeActions={freezeActions}
+                            handleChoiceSelect={handleChoiceSelect}
+                          />
                         </div>
 
                         {/* 移动端快速唤起羊皮纸地图 + 黑浆果随机提示 */}
@@ -1261,7 +1239,7 @@ export default function App() {
                               wildsAudio.playClick();
                               setMobileMapOpen(true);
                             }}
-                            className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#c9a66b]/35 bg-[#1e1b17] px-3 py-1.5 font-ledger text-xs font-medium text-[#e0c389] transition-colors hover:border-[#c9a66b]/65 lg:hidden"
+                            className="inline-flex items-center gap-1.5 rounded-[2px] border border-gold-base/35 bg-paper-ink px-3 py-1.5 font-ledger text-xs font-medium text-gold-bright transition-colors hover:border-gold-base/65 lg:hidden"
                           >
                             <Compass className="h-3.5 w-3.5" />
                             <span>{copy.openMap}</span>
@@ -1279,7 +1257,7 @@ export default function App() {
                         {/* 自由即兴行动输入框 */}
                         <form
                           onSubmit={handleImproviseSubmit}
-                          className="border-t border-[#c9a66b]/18 pt-3.5"
+                          className="border-t border-gold-base/18 pt-3.5"
                         >
                           <div className="flex gap-2">
                             <input
@@ -1291,15 +1269,15 @@ export default function App() {
                               onCompositionStart={() => setIsComposing(true)}
                               onCompositionEnd={() => setIsComposing(false)}
                               placeholder={copy.improvisePlaceholder}
-                              className="min-w-0 flex-1 rounded-[2px] border border-[#c9a66b]/28 bg-[#12110f] px-3.5 py-2 text-sm text-[#f3ece0] placeholder:text-[#7e776b] focus:border-[#c9a66b]/70 focus:outline-none"
+                              className="min-w-0 flex-1 rounded-[2px] border border-gold-base/28 bg-ink-void px-3.5 py-2 text-sm text-[#f3ece0] placeholder:text-[#7e776b] focus:border-gold-base/70 focus:outline-none"
                             />
                             <button
                               type="submit"
                               disabled={freezeActions || !improviseInput.trim()}
                               className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-[2px] px-3.5 py-2 font-ledger text-xs font-semibold transition-colors ${
                                 freezeActions || !improviseInput.trim()
-                                  ? 'cursor-not-allowed border border-[#c9a66b]/15 bg-[#1d1a16] text-[#6d675c]'
-                                  : 'border border-[#c9a66b]/60 bg-[#c9a66b] text-[#171410] hover:bg-[#d8b87d]'
+                                  ? 'cursor-not-allowed border border-gold-base/15 bg-[#1d1a16] text-[#6d675c]'
+                                  : 'border border-gold-base/60 bg-gold-base text-[#171410] hover:bg-[#d8b87d]'
                               }`}
                             >
                               {isActing ? (
@@ -1317,7 +1295,7 @@ export default function App() {
                           </div>
                           <div className="mt-1.5 flex items-center justify-between font-ledger text-[10.5px] text-[#8c8578]">
                             <span className="inline-flex items-center gap-1">
-                              <Sparkles className="h-3 w-3 text-[#c9a66b]" />
+                              <Sparkles className="h-3 w-3 text-gold-base" />
                               {!improviseInput.trim() && (lang === 'zh' ? '输入行动后可发送。' : 'Enter an action to send. ')}{copy.improviseHint}
                             </span>
                             <span>
@@ -1331,20 +1309,7 @@ export default function App() {
 
                   {/* 右侧 ~40%：桌面常驻羊皮纸荒野舆图 */}
                   <aside className="hidden bg-[#131210] p-4 lg:col-span-5 lg:block">
-                    <WildsMap
-                      lang={lang}
-                      state={state}
-                      world={world}
-                      isBusy={freezeActions || state.combat !== null}
-                      mapOutcome={mapOutcome}
-                      onDismissOutcome={() => setMapOutcome(null)}
-                      onMoveNode={(targetId) => {
-                        setMapOutcome(null);
-                        void handleMoveNode(targetId);
-                      }}
-                      onInvestigate={() => void handleInvestigate()}
-                      onRest={() => void handleRest()}
-                    />
+                    <WildsMap {...mapProps} />
                   </aside>
                 </div>
               ) : (
@@ -1397,6 +1362,7 @@ export default function App() {
                     <ChronicleTab lang={lang} state={state} world={world} />
                   ) : (
                     <SettingsTab
+                      snapshot={snapshot}
                       lang={lang}
                       soundEnabled={soundEnabled}
                       reducedMotion={reducedMotion}
@@ -1430,35 +1396,21 @@ export default function App() {
             {/* 平板 / 手机端羊皮纸地图抽屉 */}
             {state.phase === 'PLAYING' && mobileMapOpen && (
               <MapDialog title={copy.mapTitle} onDismiss={closeMobileMap}>
-                <div className="relative max-h-[92dvh] w-full max-w-[540px] overflow-y-auto rounded-[2px] border border-[#c9a66b]/35 bg-[#161411] p-3">
-                  <div className="mb-2 flex items-center justify-between border-b border-[#c9a66b]/20 pb-2">
+                <div className="relative max-h-[92dvh] w-full max-w-[540px] overflow-y-auto rounded-[2px] border border-gold-base/35 bg-[#161411] p-3">
+                  <div className="mb-2 flex items-center justify-between border-b border-gold-base/20 pb-2">
                     <span className="font-display text-sm font-bold text-[#f3ece0]">
                       {copy.mapTitle}
                     </span>
                     <button
                       type="button"
                       onClick={() => setMobileMapOpen(false)}
-                      className="inline-flex min-h-[30px] items-center gap-1 rounded-[2px] border border-[#c9a66b]/30 bg-[#1e1b17] px-2.5 py-1 font-ledger text-xs text-[#e7dfd1]"
+                      className="inline-flex min-h-[30px] items-center gap-1 rounded-[2px] border border-gold-base/30 bg-paper-ink px-2.5 py-1 font-ledger text-xs text-[#e7dfd1]"
                     >
                       <X className="h-3.5 w-3.5" />
                       <span>{copy.closeMap}</span>
                     </button>
                   </div>
-                  <WildsMap
-                    lang={lang}
-                    state={state}
-                    world={world}
-                    compact
-                    isBusy={freezeActions || state.combat !== null}
-                    mapOutcome={mapOutcome}
-                    onDismissOutcome={() => setMapOutcome(null)}
-                    onMoveNode={(targetId) => {
-                      setMapOutcome(null);
-                      void handleMoveNode(targetId);
-                    }}
-                    onInvestigate={() => void handleInvestigate()}
-                    onRest={() => void handleRest()}
-                  />
+                  <WildsMap {...mapProps} compact />
                 </div>
               </MapDialog>
             )}
@@ -1467,7 +1419,7 @@ export default function App() {
       </main>
 
       {publicStats && (
-        <footer className="mt-2.5 text-center font-ledger text-[11px] text-[#9d9689]/75">
+        <footer className="mt-2.5 text-center font-ledger text-[11px] text-mist-mid/75">
           {copy.footerExpeditions}: {publicStats.expeditionsStarted} · {copy.footerEvacuated}:{' '}
           {publicStats.survivorsEvacuated}
         </footer>

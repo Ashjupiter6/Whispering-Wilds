@@ -59,7 +59,7 @@ function VitalCell({
       <div className="shrink-0 opacity-90">{icon}</div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5 leading-tight">
-          <span className="font-display text-[11px] sm:text-xs text-[#d6d0c4]">
+          <span className="font-display text-[11px] sm:text-xs text-mist-light">
             {label}
           </span>
           <span
@@ -68,7 +68,7 @@ function VitalCell({
                 ? 'animate-sanity-whisper text-[#c5addf]'
                 : danger
                   ? 'text-[#e5877b]'
-                  : 'text-[#f6f1e6]'
+                  : 'text-paper-light'
             }`}
           >
             {current}/{max}
@@ -175,14 +175,14 @@ export function HudAndMemory({
   }
 
   return (
-    <header className="border-b border-[#c9a66b]/22 bg-[#141311]">
+    <header className="border-b border-gold-base/22 bg-[#141311]">
       {/* Top Concept-Art Vital Ribbon: Brand Crest + 5 Vitals */}
-      <div className="flex flex-col lg:flex-row lg:items-stretch border-b border-[#f3ede0]/10">
+      <div className="flex flex-col lg:flex-row lg:items-stretch border-b border-paper-warm/10">
         {/* Brand Crest */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2 lg:border-r lg:border-[#c9a66b]/20 lg:min-w-[215px]">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2 lg:border-r lg:border-gold-base/20 lg:min-w-[215px]">
           <div className="flex items-center gap-2.5">
             <span
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#c9a66b]/55 bg-[#1e1b16] text-[#e0c389]"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gold-base/55 bg-[#1e1b16] text-gold-bright"
               aria-hidden="true"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -194,7 +194,7 @@ export function HudAndMemory({
               <div className="font-display text-xs sm:text-[13px] font-semibold tracking-[0.16em] text-[#e8d9b8] uppercase">
                 WHISPERING WILDS
               </div>
-              <div className="text-[10px] text-[#9d9689] tracking-widest">
+              <div className="text-[10px] text-mist-mid tracking-widest">
                 {lang === 'zh' ? '低语荒野' : 'INK-WASH EDITION'}
               </div>
             </div>
@@ -204,7 +204,7 @@ export function HudAndMemory({
             <button
               type="button"
               onClick={onOpenMobileMap}
-              className="inline-flex lg:hidden items-center gap-1.5 rounded-[2px] border border-[#c9a66b]/45 bg-[#231f19] px-2.5 py-1 font-display text-xs text-[#e0c389] hover:bg-[#2d271f]"
+              className="inline-flex lg:hidden items-center gap-1.5 rounded-[2px] border border-gold-base/45 bg-[#231f19] px-2.5 py-1 font-display text-xs text-gold-bright hover:bg-[#2d271f]"
             >
               <MapIcon className="h-3.5 w-3.5" />
               <span>{copy.openMap}</span>
@@ -213,7 +213,7 @@ export function HudAndMemory({
         </div>
 
         {/* 5 Core Vitals with Bars */}
-        <div className="grid flex-1 grid-cols-1 min-[330px]:grid-cols-2 gap-px bg-[#f3ede0]/10 min-[420px]:grid-cols-3 md:grid-cols-5">
+        <div className="grid flex-1 grid-cols-1 min-[330px]:grid-cols-2 gap-px bg-paper-warm/10 min-[420px]:grid-cols-3 md:grid-cols-5">
           <VitalCell
             icon={<Heart className="h-3.5 w-3.5 text-[#c75c4f]" />}
             label={copy.hp}
@@ -257,23 +257,23 @@ export function HudAndMemory({
       </div>
 
       {/* Compact Secondary Expedition Ribbon: Origin, Generation/Turn, Wilds Call, Gold, Location */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 bg-[#181613] px-3.5 py-1.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 bg-ink-surface px-3.5 py-1.5 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-display font-semibold text-[#e0c389]">
+          <span className="font-display font-semibold text-gold-bright">
             {state.origin.name[lang]}
           </span>
-          <span className="text-[#6f695f]">·</span>
-          <span className="font-ledger text-[11px] text-[#d6d0c4]">
+          <span className="text-mist-dim">·</span>
+          <span className="font-ledger text-[11px] text-mist-light">
             {lang === 'zh'
               ? `第 ${state.generation} 代 · 第 ${state.turn} 回合`
               : `Gen ${state.generation} · Turn ${state.turn}`}
           </span>
-          <span className="text-[#6f695f]">·</span>
-          <span className="font-ledger text-[11px] text-[#9d9689]">
+          <span className="text-mist-dim">·</span>
+          <span className="font-ledger text-[11px] text-mist-mid">
             {copy.weatherLabel[state.weather]}
           </span>
           {state.companion && (
-            <span className="inline-flex items-center gap-1 rounded-[2px] border border-[#c9a66b]/35 bg-[#c9a66b]/12 px-1.5 py-0.5 font-ledger text-[10px] text-[#e0c389]">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-gold-base/35 bg-gold-base/12 px-1.5 py-0.5 font-ledger text-[10px] text-gold-bright">
               <Users className="h-3 w-3" />
               {state.companion.name[lang]}
             </span>
@@ -281,16 +281,16 @@ export function HudAndMemory({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 font-ledger text-[11px]">
-          <span className="inline-flex items-center gap-1 text-[#d6d0c4]">
-            <MapPin className="h-3.5 w-3.5 text-[#c9a66b]" />
+          <span className="inline-flex items-center gap-1 text-mist-light">
+            <MapPin className="h-3.5 w-3.5 text-gold-base" />
             {currentNode?.name[lang] ?? state.currentNodeId}
           </span>
-          <span className="inline-flex items-center gap-1 text-[#e0c389]">
-            <Flame className="h-3.5 w-3.5 text-[#c9a66b]" />
+          <span className="inline-flex items-center gap-1 text-gold-bright">
+            <Flame className="h-3.5 w-3.5 text-gold-base" />
             {copy.wildsCall} {state.wildsCall}/100
           </span>
-          <span className="inline-flex items-center gap-1 text-[#e0c389]">
-            <Coins className="h-3.5 w-3.5 text-[#c9a66b]" />
+          <span className="inline-flex items-center gap-1 text-gold-bright">
+            <Coins className="h-3.5 w-3.5 text-gold-base" />
             {state.gold}
           </span>
         </div>
@@ -298,16 +298,16 @@ export function HudAndMemory({
 
       {/* Status / Blessing / Curse / Flower Language Chips */}
       {statusChips.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 border-t border-[#f3ede0]/8 bg-[#161411] px-3.5 py-1.5">
+        <div className="flex flex-wrap gap-1.5 border-t border-paper-warm/8 bg-[#161411] px-3.5 py-1.5">
           {statusChips.map((chip) => (
             <span
               key={chip.key}
               className={`rounded-[2px] border px-1.5 py-0.5 font-ledger text-[10px] ${
                 chip.tone === 'bad'
-                  ? 'border-[#b54a3d]/45 bg-[#9a342a]/18 text-[#e8a39a]'
+                  ? 'border-vital-hp/45 bg-seal-crimson/18 text-[#e8a39a]'
                   : chip.tone === 'flower'
-                    ? 'border-[#9b82b8]/45 bg-[#9b82b8]/15 text-[#d4c3e8]'
-                    : 'border-[#c9a66b]/40 bg-[#c9a66b]/14 text-[#e5cb96]'
+                    ? 'border-vital-mana/45 bg-vital-mana/15 text-[#d4c3e8]'
+                    : 'border-gold-base/40 bg-gold-base/14 text-[#e5cb96]'
               }`}
             >
               {chip.label}
@@ -318,9 +318,9 @@ export function HudAndMemory({
 
       {/* Low Stamina / Low Sanity Warnings */}
       {state.phase === 'PLAYING' && (isLowStamina || isLowSanity) && (
-        <div className="flex flex-col gap-1 border-t border-[#f3ede0]/8 bg-[#161411] px-3.5 py-1.5">
+        <div className="flex flex-col gap-1 border-t border-paper-warm/8 bg-[#161411] px-3.5 py-1.5">
           {isLowStamina && (
-            <div className="flex items-center gap-1.5 rounded-[2px] border border-[#b54a3d]/45 bg-[#9a342a]/16 px-2.5 py-1 font-ledger text-[11px] text-[#f0b4ac]">
+            <div className="flex items-center gap-1.5 rounded-[2px] border border-vital-hp/45 bg-seal-crimson/16 px-2.5 py-1 font-ledger text-[11px] text-[#f0b4ac]">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#e5877b]" />
               <span>
                 {state.combat
@@ -332,7 +332,7 @@ export function HudAndMemory({
             </div>
           )}
           {isLowSanity && (
-            <div className="flex items-center gap-1.5 rounded-[2px] border border-[#9b82b8]/45 bg-[#9b82b8]/14 px-2.5 py-1 font-ledger text-[11px] text-[#d9c8ec]">
+            <div className="flex items-center gap-1.5 rounded-[2px] border border-vital-mana/45 bg-vital-mana/14 px-2.5 py-1 font-ledger text-[11px] text-[#d9c8ec]">
               <Eye className="h-3.5 w-3.5 shrink-0 text-[#b197cf]" />
               <span>{copy.lowSanityWarning}</span>
             </div>
@@ -345,12 +345,12 @@ export function HudAndMemory({
         <div
           className={`border-t px-3.5 py-1.5 transition-colors ${
             worldRememberedPulse
-              ? 'border-[#c9a66b]/55 bg-[#c9a66b]/18 text-[#f6e7c5]'
-              : 'border-[#f3ede0]/8 bg-[#151310] text-[#b4ada0]'
+              ? 'border-gold-base/55 bg-gold-base/18 text-[#f6e7c5]'
+              : 'border-paper-warm/8 bg-[#151310] text-[#b4ada0]'
           }`}
         >
           <div className="flex items-center gap-2 text-[11px]">
-            <Bookmark className="h-3.5 w-3.5 shrink-0 text-[#c9a66b]" />
+            <Bookmark className="h-3.5 w-3.5 shrink-0 text-gold-base" />
             <span className="truncate font-prose">
               {state.worldMemory
                 .slice(-3)

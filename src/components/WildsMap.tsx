@@ -63,23 +63,23 @@ export const WildsMap = memo(function WildsMap({
   return (
     <aside
       aria-label={copy.mapTitle}
-      className={`parchment-map-sheet flex h-full flex-col justify-between rounded-[2px] p-3.5 sm:p-4 text-[#1e1b17] ${
+      className={`parchment-map-sheet flex h-full flex-col justify-between rounded-[2px] p-3.5 sm:p-4 text-paper-ink ${
         isLowSanity ? 'ring-1 ring-[#6f5788]/50' : ''
       }`}
     >
       {/* Top Parchment Header: Ornamental Title + Wilds Call + Compass Rose */}
-      <div className="relative flex items-start justify-between gap-2 pb-2 border-b border-[#1e1b17]/15">
+      <div className="relative flex items-start justify-between gap-2 pb-2 border-b border-paper-ink/15">
         <div className="flex-1 text-center pl-8 sm:pl-10">
           <div className="flex items-center justify-center gap-2">
-            <span className="h-[1px] w-6 bg-[#1e1b17]/35" aria-hidden="true" />
-            <h2 className="font-display text-lg sm:text-xl font-bold tracking-[0.2em] text-[#1e1b17]">
+            <span className="h-[1px] w-6 bg-paper-ink/35" aria-hidden="true" />
+            <h2 className="font-display text-lg sm:text-xl font-bold tracking-[0.2em] text-paper-ink">
               {copy.mapTitle}
             </h2>
-            <span className="h-[1px] w-6 bg-[#1e1b17]/35" aria-hidden="true" />
+            <span className="h-[1px] w-6 bg-paper-ink/35" aria-hidden="true" />
           </div>
-          <div className="mt-0.5 flex items-center justify-center gap-2 font-ledger text-[11px] text-[#5b5347]">
+          <div className="mt-0.5 flex items-center justify-center gap-2 font-ledger text-[11px] text-paper-ink-muted">
             <span>
-              {copy.wildsCall} <strong className="text-[#1e1b17]">{state.wildsCall}</strong>
+              {copy.wildsCall} <strong className="text-paper-ink">{state.wildsCall}</strong>
             </span>
             <span>·</span>
             <span>
@@ -120,7 +120,7 @@ export const WildsMap = memo(function WildsMap({
       )}
 
       {/* Interactive Parchment SVG Chart with Ink Mountains & Mist */}
-      <div className="relative my-2.5 overflow-hidden rounded-[2px] border border-[#1e1b17]/20 bg-[#ebe0ca]/70">
+      <div className="relative my-2.5 overflow-hidden rounded-[2px] border border-paper-ink/20 bg-[#ebe0ca]/70">
         <svg
           viewBox="0 0 100 100"
           className={`w-full select-none ${compact ? 'h-[260px]' : 'h-[310px] xl:h-[350px]'}`}
@@ -284,11 +284,11 @@ export const WildsMap = memo(function WildsMap({
         </svg>
 
         {/* Legend Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[#1e1b17]/14 bg-[#e2d4b8]/75 px-2.5 py-1 font-ledger text-[10px] text-[#4c4439]">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-paper-ink/14 bg-[#e2d4b8]/75 px-2.5 py-1 font-ledger text-[10px] text-[#4c4439]">
           <span className="flex items-center gap-2">
-            <span><span className="text-[#9a342a]">◎</span> {lang === 'zh' ? '当前' : 'Here'}</span>
+            <span><span className="text-seal-crimson">◎</span> {lang === 'zh' ? '当前' : 'Here'}</span>
             <span>○ {lang === 'zh' ? '可达' : 'Route'}</span>
-            <span className="text-[#9a342a]">● {lang === 'zh' ? '遗体' : 'Corpse'}</span>
+            <span className="text-seal-crimson">● {lang === 'zh' ? '遗体' : 'Corpse'}</span>
           </span>
           <span>
             {lang === 'zh' ? `移动 ${moveDeltaText} 体力` : `Move ${moveDeltaText} Stam`}
@@ -297,9 +297,9 @@ export const WildsMap = memo(function WildsMap({
       </div>
 
       {/* Current Node Summary, Map Feedback & Actions */}
-      <div className="flex flex-col gap-2.5 border-t border-[#1e1b17]/15 pt-2.5">
+      <div className="flex flex-col gap-2.5 border-t border-paper-ink/15 pt-2.5">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="font-display text-sm font-bold text-[#1e1b17]">
+          <span className="font-display text-sm font-bold text-paper-ink">
             {currentNode.name[lang]}
           </span>
           <span className="font-ledger text-[10.5px] text-[#6d542d]">
@@ -316,7 +316,7 @@ export const WildsMap = memo(function WildsMap({
           <div
             role="status"
             aria-live="polite"
-            className="rounded-[2px] border border-[#1e1b17]/20 bg-[#f6f1e6]/90 px-2.5 py-2 text-xs text-[#1e1b17]"
+            className="rounded-[2px] border border-paper-ink/20 bg-paper-light/90 px-2.5 py-2 text-xs text-paper-ink"
           >
             <div className="flex items-start justify-between gap-2">
               <p className="leading-relaxed">
@@ -327,7 +327,7 @@ export const WildsMap = memo(function WildsMap({
                   type="button"
                   onClick={onDismissOutcome}
                   aria-label={lang === 'zh' ? '关闭操作反馈' : 'Dismiss action feedback'}
-                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border border-[#1e1b17]/18 bg-[#ebe0ca] text-[#1e1b17] hover:bg-[#dfd0b3]"
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border border-paper-ink/18 bg-[#ebe0ca] text-paper-ink hover:bg-[#dfd0b3]"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>
@@ -340,10 +340,10 @@ export const WildsMap = memo(function WildsMap({
                     key={`${badge.kind}-${i}`}
                     className={`rounded-[2px] border px-1.5 py-0.5 font-ledger text-[10px] font-medium ${
                       badge.tone === 'negative'
-                        ? 'border-[#9a342a]/40 bg-[#9a342a]/10 text-[#7d2219]'
+                        ? 'border-seal-crimson/40 bg-seal-crimson/10 text-[#7d2219]'
                         : badge.tone === 'amber'
-                          ? 'border-[#9e7e46]/45 bg-[#c9a66b]/20 text-[#5e461f]'
-                          : 'border-[#1e1b17]/20 bg-[#e5d8be] text-[#2b241b]'
+                          ? 'border-gold-muted/45 bg-gold-base/20 text-[#5e461f]'
+                          : 'border-paper-ink/20 bg-paper-aged text-[#2b241b]'
                     }`}
                   >
                     {badge.label[lang]}
@@ -355,7 +355,14 @@ export const WildsMap = memo(function WildsMap({
         )}
 
         {/* Investigate & Rest Buttons (Ink + Pale Gold, zero heavy green) */}
-        <div className="grid grid-cols-2 gap-2">
+        {isBusy && (
+          <p className="font-ledger text-xs text-seal-crimson">
+            {state.combat
+              ? (lang === 'zh' ? '战斗中无法调查、休整或移动' : 'Cannot search, rest or move in combat')
+              : (lang === 'zh' ? '正在处理行动，请稍候' : 'Resolving action, please wait')}
+          </p>
+        )}
+        <div className="grid grid-cols-1 min-[330px]:grid-cols-2 gap-2">
           <button
             type="button"
             disabled={isBusy || alreadyInvestigated || Boolean(investigateError)}
@@ -363,8 +370,8 @@ export const WildsMap = memo(function WildsMap({
             onClick={onInvestigate}
             className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-[2px] px-2.5 py-1.5 font-ledger text-[11px] font-semibold transition-colors ${
               alreadyInvestigated || investigateError || isBusy
-                ? 'cursor-not-allowed border border-[#1e1b17]/15 bg-[#dfd3ba] text-[#6d6559]'
-                : 'cursor-pointer bg-[#1e1b17] text-[#f4efe3] hover:bg-[#322d26]'
+                ? 'cursor-not-allowed border border-paper-ink/15 bg-[#dfd3ba] text-[#6d6559]'
+                : 'cursor-pointer bg-paper-ink text-[#f4efe3] hover:bg-[#322d26]'
             }`}
           >
             <Search className="h-3.5 w-3.5" />
@@ -388,15 +395,15 @@ export const WildsMap = memo(function WildsMap({
             className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 font-ledger text-[11px] font-semibold transition-colors cursor-pointer ${
               isLowSanity
                 ? 'cursor-not-allowed border-[#6f5788]/35 bg-[#e2d9e8]/65 text-[#4d3961]'
-                : 'border-[#8f713e]/55 bg-[#d9bf89] text-[#1c1812] hover:bg-[#cfa964]'
+                : 'border-[#8f713e]/55 bg-[#d9bf89] text-gold-ink hover:bg-[#cfa964]'
             }`}
           >
             {isLowSanity ? <Lock className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             <span>
               {isLowSanity
                 ? lang === 'zh'
-                  ? '无法睡眠'
-                  : 'No Sleep'
+                  ? '理智过低，无法睡眠'
+                  : 'Sanity too low to rest'
                 : lang === 'zh'
                   ? `休整 (+${restGain}体)`
                   : `Rest (+${restGain})`}
@@ -405,13 +412,10 @@ export const WildsMap = memo(function WildsMap({
         </div>
 
         {/* Connected Routes */}
-        <div className="border-t border-[#1e1b17]/12 pt-2">
-          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 font-ledger text-[10px] font-semibold text-[#5b5347]">
+        <div className="border-t border-paper-ink/12 pt-2">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 font-ledger text-[10px] font-semibold text-paper-ink-muted">
             <span>{lang === 'zh' ? '可行进 / 折返路线：' : 'Connected Routes:'}</span>
-            {moveError && <span className="text-[#9a342a]">{moveError[lang]}</span>}
-            {!moveError && isBusy && state.combat !== null && (
-              <span className="text-[#9a342a]">{lang === 'zh' ? '战斗中无法移动' : 'Locked in combat'}</span>
-            )}
+            {moveError && <span className="text-seal-crimson">{moveError[lang]}</span>}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {currentNode.connections.map((targetId) => {
@@ -427,10 +431,10 @@ export const WildsMap = memo(function WildsMap({
                   disabled={isBusy || Boolean(moveError)}
                   title={moveError?.[lang] ?? (state.combat ? (lang === 'zh' ? '战斗中无法移动' : 'Locked in combat') : undefined)}
                   onClick={() => onMoveNode(targetId)}
-                  className="inline-flex min-h-[30px] items-center gap-1 rounded-[2px] border border-[#1e1b17]/25 bg-[#f6f1e6]/85 px-2 py-1 font-ledger text-[11px] font-medium text-[#1e1b17] transition-colors hover:bg-[#dfc896] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex min-h-[30px] items-center gap-1 rounded-[2px] border border-paper-ink/25 bg-paper-light/85 px-2 py-1 font-ledger text-[11px] font-medium text-paper-ink transition-colors hover:bg-[#dfc896] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <span>{target.name[lang]}</span>
-                  <span className="text-[10px] text-[#5b5347]">
+                  <span className="text-[10px] text-paper-ink-muted">
                     {`(${
                       isBacktrack
                         ? lang === 'zh'
@@ -441,7 +445,7 @@ export const WildsMap = memo(function WildsMap({
                           : `Wilds Call ${target.depthWildsCall}`
                     })`}
                   </span>
-                  {hasCorpse && <Skull className="h-3 w-3 text-[#9a342a]" />}
+                  {hasCorpse && <Skull className="h-3 w-3 text-seal-crimson" />}
                 </button>
               );
             })}

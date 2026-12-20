@@ -98,10 +98,10 @@ export function EndChronicleCard({
   return (
     <div className="animate-ink-reveal flex flex-col bg-[#161411] text-[#f3ece0]">
       {/* 终局水墨头图 */}
-      <div className="relative overflow-hidden border-b border-[#c9a66b]/20">
+      <div className="relative overflow-hidden border-b border-gold-base/20">
         <SceneArtwork artKey={isVictory ? 'beacon' : 'blizzard'} lang={lang} hero />
         <div className="relative z-10 -mt-12 px-5 pb-5 text-center sm:-mt-16 sm:px-8">
-          <div className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#c9a66b]/35 bg-[#14120f]/90 px-2.5 py-0.5 font-ledger text-[10.5px] tracking-[0.12em] text-[#e0c389]">
+          <div className="inline-flex items-center gap-1.5 rounded-[2px] border border-gold-base/35 bg-[#14120f]/90 px-2.5 py-0.5 font-ledger text-[10.5px] tracking-[0.12em] text-gold-bright">
             <span>{endingTag[lang]}</span>
             <span>·</span>
             <span>
@@ -110,9 +110,9 @@ export function EndChronicleCard({
                 : `Gen ${state.generation} · ${state.origin.name.en}`}
             </span>
           </div>
-          <h2 className="mt-2 flex items-center justify-center gap-2 font-display text-2xl font-bold tracking-wide text-[#f6f1e6] sm:text-3xl">
+          <h2 className="mt-2 flex items-center justify-center gap-2 font-display text-2xl font-bold tracking-wide text-paper-light sm:text-3xl">
             {isVictory ? (
-              <Flame className="h-5 w-5 text-[#e0c389]" />
+              <Flame className="h-5 w-5 text-gold-bright" />
             ) : (
               <Skull className="h-5 w-5 text-[#d46960]" />
             )}
@@ -123,7 +123,7 @@ export function EndChronicleCard({
 
       <div className="mx-auto flex w-full max-w-[780px] flex-col gap-5 px-5 py-6 sm:px-8">
         {state.lastOutcome && (
-          <p className="text-center text-[14.5px] leading-relaxed text-[#d6d0c4]">
+          <p className="text-center text-[14.5px] leading-relaxed text-mist-light">
             <RichProse text={state.lastOutcome.narrative[lang]} tone="dark" />
           </p>
         )}
@@ -134,7 +134,7 @@ export function EndChronicleCard({
             className={`rounded-[2px] border p-3.5 text-xs ${
               isDevoured
                 ? 'border-[#b4433a]/50 bg-[#261614] text-[#f0c0bb]'
-                : 'border-[#c9a66b]/25 bg-[#1d1a16] text-[#d6d0c4]'
+                : 'border-gold-base/25 bg-[#1d1a16] text-mist-light'
             }`}
           >
             {isDevoured ? (
@@ -150,7 +150,7 @@ export function EndChronicleCard({
                     ? `已在【${currentNodeName}】留下未知遗体（后续旅人探索至此可拾取遗留物）：`
                     : `Unknown Corpse left at [${currentNodeName}]:`}
                 </p>
-                <p className="mt-1.5 font-ledger text-xs text-[#c9a66b]">
+                <p className="mt-1.5 font-ledger text-xs text-gold-base">
                   {state.generatedCorpse.items.length > 0
                     ? state.generatedCorpse.items
                         .map((item) => {
@@ -168,10 +168,10 @@ export function EndChronicleCard({
         )}
 
         {/* 幸存者纪事卷轴 */}
-        <section className="rounded-[2px] border border-[#c9a66b]/28 bg-[#1c1915] p-5">
+        <section className="rounded-[2px] border border-gold-base/28 bg-[#1c1915] p-5">
           <div className="grid grid-cols-3 divide-x divide-[#c9a66b]/18 pb-4 text-center">
             <div className="px-2">
-              <div className="font-ledger text-[10.5px] text-[#9d9689]">
+              <div className="font-ledger text-[10.5px] text-mist-mid">
                 {lang === 'zh' ? '终局位置' : 'Location'}
               </div>
               <div className="mt-1 font-display text-sm font-semibold text-[#f3ece0]">
@@ -179,7 +179,7 @@ export function EndChronicleCard({
               </div>
             </div>
             <div className="px-2">
-              <div className="font-ledger text-[10.5px] text-[#9d9689]">
+              <div className="font-ledger text-[10.5px] text-mist-mid">
                 {lang === 'zh' ? '经历回合' : 'Turns'}
               </div>
               <div className="mt-1 font-ledger text-base font-bold text-[#f3ece0]">
@@ -187,10 +187,10 @@ export function EndChronicleCard({
               </div>
             </div>
             <div className="px-2">
-              <div className="font-ledger text-[10.5px] text-[#9d9689]">
+              <div className="font-ledger text-[10.5px] text-mist-mid">
                 {lang === 'zh' ? '世界已测绘' : 'Charted'}
               </div>
-              <div className="mt-1 font-ledger text-base font-bold text-[#e0c389]">
+              <div className="mt-1 font-ledger text-base font-bold text-gold-bright">
                 {Object.keys(world.chartedNodes).length}/14
               </div>
             </div>
@@ -199,12 +199,12 @@ export function EndChronicleCard({
           <InkDivider className="mb-4" />
 
           <div>
-            <div className="flex items-center gap-1.5 font-ledger text-[11px] font-semibold tracking-[0.12em] text-[#c9a66b]">
+            <div className="flex items-center gap-1.5 font-ledger text-[11px] font-semibold tracking-[0.12em] text-gold-base">
               <ScrollText className="h-3.5 w-3.5" />
               <span>{lang === 'zh' ? '幸存者纪事' : 'Survivor Chronicle'}</span>
             </div>
             {chronicleLoading ? (
-              <p className="mt-2 text-sm italic text-[#9d9689]">
+              <p className="mt-2 text-sm italic text-mist-mid">
                 {lang === 'zh' ? '正在铭刻荒野纪事…' : 'Inscribing chronicle...'}
               </p>
             ) : state.chronicle ? (
@@ -217,7 +217,7 @@ export function EndChronicleCard({
                 <button
                   type="button"
                   onClick={onRetryChronicle}
-                  className="inline-flex items-center gap-1 rounded-[2px] border border-[#c9a66b]/30 bg-[#24201a] px-2.5 py-1 font-ledger text-[11px] text-[#f3ece0] hover:border-[#c9a66b]/60"
+                  className="inline-flex items-center gap-1 rounded-[2px] border border-gold-base/30 bg-[#24201a] px-2.5 py-1 font-ledger text-[11px] text-[#f3ece0] hover:border-gold-base/60"
                 >
                   <RefreshCw className="h-3 w-3" />
                   <span>{lang === 'zh' ? '重试' : 'Retry'}</span>
@@ -232,12 +232,12 @@ export function EndChronicleCard({
           <button
             type="button"
             onClick={handleCopyShare}
-            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#c9a66b]/35 bg-[#1f1c18] px-4 py-2.5 font-ledger text-xs font-semibold text-[#e7dfd1] transition-colors hover:border-[#c9a66b]/65 hover:bg-[#27231d]"
+            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-gold-base/35 bg-ink-panel px-4 py-2.5 font-ledger text-xs font-semibold text-[#e7dfd1] transition-colors hover:border-gold-base/65 hover:bg-[#27231d]"
           >
             {copied ? (
-              <Check className="h-4 w-4 text-[#e0c389]" />
+              <Check className="h-4 w-4 text-gold-bright" />
             ) : (
-              <Copy className="h-4 w-4 text-[#c9a66b]" />
+              <Copy className="h-4 w-4 text-gold-base" />
             )}
             <span>
               {copied

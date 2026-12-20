@@ -319,6 +319,13 @@ export function getEffectiveCombatSpellManaCost(
   return spell.manaCost;
 }
 
+/** Direct spell damage uses Sanity before casting. Multi-hit spells use their own per-hit definition. */
+export function previewDirectSpellDamage(preCastSanity: number, spell: SpellDefinition) {
+  const lowSanBonus = spell.lowSanityBonusDamage && preCastSanity < spell.lowSanityBonusDamage.threshold
+    ? spell.lowSanityBonusDamage.bonus : 0;
+  return { lowSanBonus, totalSpellDamage: (spell.baseDamage ?? 0) + lowSanBonus };
+}
+
 /** 战斗法术先按月露折算，之后再由通用理智规则处理振奋、呼唤、同行与上下限。 */
 export function combatSpellSanityDelta(state: GameState, spell: SpellDefinition): number {
   const delta = spell.sanityDeltaOnCast;
@@ -359,7 +366,7 @@ export function getCombatSpellDisabledReason(
 ): LocalizedText | undefined {
   const spell = SPELLS_CATALOG[spellId];
   if (!spell) return undefined;
-  if (!spell.usableInCombat) return { zh: "仅可在战斗外施放", en: "Only usable outside combat" };
+  if (!spell.usableInCombat) return { zh: '仅可在战斗外施放', en: 'Only usable outside combat' };
   const { canCast, sanityBlocked } = combatSpellAvailability(state, spellId);
   if (canCast) return undefined;
   if (sanityBlocked) {
@@ -1876,11 +1883,7 @@ export function executeCombatSpell(
     });
     checkBoarKingEnrage(nextCombat);
   } else if (spell.baseDamage) {
-    const lowSanBonus =
-      spell.lowSanityBonusDamage && preCastSanity < spell.lowSanityBonusDamage.threshold
-        ? spell.lowSanityBonusDamage.bonus
-        : 0;
-    const totalSpellDamage = spell.baseDamage + lowSanBonus;
+    const { lowSanBonus, totalSpellDamage } = previewDirectSpellDamage(preCastSanity, spell);
     nextCombat.enemyHp = Math.max(0, nextCombat.enemyHp - totalSpellDamage);
     if (spell.isFireDamage) {
       nextCombat.enemyBurnedThisRound = true;

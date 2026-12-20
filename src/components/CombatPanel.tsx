@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Sword, Sparkles, Backpack, LogOut, Snowflake, Skull, ArrowDown } from 'lucide-react';
 import {
   combatSpellAvailability,
@@ -40,13 +40,12 @@ export function CombatPanel({
   const combat = state.combat;
   const logContainerRef = useRef<HTMLDivElement | null>(null);
   const [autoFollow, setAutoFollow] = useState(true);
-  const logCount = combat?.logs.length ?? 0;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = logContainerRef.current;
     if (!el || !autoFollow) return;
     el.scrollTop = el.scrollHeight;
-  }, [logCount, autoFollow]);
+  }, [combat?.logs, lang, autoFollow]);
 
   if (!combat) return null;
 
@@ -78,84 +77,84 @@ export function CombatPanel({
     <section
       id="text-combat" tabIndex={-1}
       aria-label={lang === 'zh' ? '纯文字战斗' : 'Text Combat'}
-      className="flex flex-col gap-3.5 rounded-[2px] border border-[#b54a3d]/40 bg-[#1d1a16] p-4 text-[#f3ede0]"
+      className="flex flex-col gap-3.5 rounded-[2px] border border-vital-hp/40 bg-[#1d1a16] p-4 text-paper-warm"
     >
       {/* Enemy Status Header (Text Only) */}
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#f3ede0]/12 pb-3">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-paper-warm/12 pb-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Skull className="h-4 w-4 text-[#cf6a5d]" aria-hidden="true" />
-            <h3 className="font-display text-lg font-semibold tracking-wide text-[#f6f1e6]">
+            <h3 className="font-display text-lg font-semibold tracking-wide text-paper-light">
               {combat.enemyName[lang]}
             </h3>
-            <span className="rounded-[2px] border border-[#c9a66b]/30 bg-[#27231d] px-1.5 py-0.5 font-ledger text-[10.5px] text-[#e0c389]">
+            <span className="rounded-[2px] border border-gold-base/30 bg-[#27231d] px-1.5 py-0.5 font-ledger text-[10.5px] text-gold-bright">
               {lang === 'zh' ? `第 ${combat.round} 回合` : `Round ${combat.round}`}
             </span>
           </div>
 
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 font-ledger text-[11px] text-[#c2bbb0]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 font-ledger text-[11px] text-mist-soft">
             <span>
               {lang === 'zh'
                 ? `敌人生命 ${combat.enemyHp}/${combat.enemyMaxHp}`
                 : `Enemy HP ${combat.enemyHp}/${combat.enemyMaxHp}`}
             </span>
-            <span className="text-[#6f695f]">·</span>
+            <span className="text-mist-dim">·</span>
             <span>
               {lang === 'zh' ? `攻击力 ${combat.enemyAtk}` : `ATK ${combat.enemyAtk}`}
             </span>
             {combat.enemyFrozenTurns > 0 && (
-              <span className="inline-flex items-center gap-0.5 rounded-[2px] border border-[#7a9cb0]/45 bg-[#7a9cb0]/16 px-1.5 py-0.5 text-[#bfd8e6]">
+              <span className="inline-flex items-center gap-0.5 rounded-[2px] border border-vital-sanity/45 bg-vital-sanity/16 px-1.5 py-0.5 text-[#bfd8e6]">
                 <Snowflake className="h-3 w-3" />
                 {lang === 'zh' ? '已冻结' : 'Frozen'}
               </span>
             )}
             {combat.enemyPoisonTurns > 0 && (
-              <span className="rounded-[2px] border border-[#8e9669]/45 bg-[#8e9669]/18 px-1.5 py-0.5 text-[#cfd6ac]">
+              <span className="rounded-[2px] border border-vital-stamina/45 bg-vital-stamina/18 px-1.5 py-0.5 text-[#cfd6ac]">
                 {lang === 'zh' ? `中毒(${combat.enemyPoisonTurns})` : `Poison(${combat.enemyPoisonTurns})`}
               </span>
             )}
             {(combat.enemyWeakenedCountersLeft ?? 0) > 0 && (
-              <span className="rounded-[2px] border border-[#c9a66b]/40 bg-[#c9a66b]/14 px-1.5 py-0.5 text-[#e5cb96]">
+              <span className="rounded-[2px] border border-gold-base/40 bg-gold-base/14 px-1.5 py-0.5 text-[#e5cb96]">
                 {lang === 'zh' ? `乏力(${combat.enemyWeakenedCountersLeft})` : `Weakened(${combat.enemyWeakenedCountersLeft})`}
               </span>
             )}
             {(combat.empowerStrikesLeft ?? 0) > 0 && (
-              <span className="rounded-[2px] border border-[#c9a66b]/50 bg-[#c9a66b]/20 px-1.5 py-0.5 text-[#f2dba6]">
+              <span className="rounded-[2px] border border-gold-base/50 bg-gold-base/20 px-1.5 py-0.5 text-[#f2dba6]">
                 {lang === 'zh' ? `强力(${combat.empowerStrikesLeft})` : `Empowered(${combat.empowerStrikesLeft})`}
               </span>
             )}
             {(combat.barrierRemaining ?? 0) > 0 && (
-              <span className="rounded-[2px] border border-[#7a9cb0]/45 bg-[#7a9cb0]/16 px-1.5 py-0.5 text-[#bfd8e6]">
+              <span className="rounded-[2px] border border-vital-sanity/45 bg-vital-sanity/16 px-1.5 py-0.5 text-[#bfd8e6]">
                 {lang === 'zh' ? `屏障(${combat.barrierRemaining})` : `Barrier(${combat.barrierRemaining})`}
               </span>
             )}
             {combat.enemyId === 'skeleton_swordsman' && !combat.enemyFirstPhysicalGuardUsed && (
-              <span className="rounded-[2px] border border-[#f3ede0]/20 bg-[#27231e] px-1.5 py-0.5 text-[#d6d0c4]">
+              <span className="rounded-[2px] border border-paper-warm/20 bg-ink-elevated px-1.5 py-0.5 text-mist-light">
                 {lang === 'zh' ? '残盾格挡(-3)' : 'First-Hit Guard (-3)'}
               </span>
             )}
             {combat.enemyId === 'pillbug' && combat.round % 2 === 0 && (
-              <span className="rounded-[2px] border border-[#f3ede0]/20 bg-[#27231e] px-1.5 py-0.5 text-[#d6d0c4]">
+              <span className="rounded-[2px] border border-paper-warm/20 bg-ink-elevated px-1.5 py-0.5 text-mist-light">
                 {lang === 'zh' ? '偶数缩壳(普攻减半)' : 'Shell Curled (Half Phys)'}
               </span>
             )}
             {preview.ravenDodgeHalved && (
-              <span className="rounded-[2px] border border-[#f3ede0]/20 bg-[#27231e] px-1.5 py-0.5 text-[#d6d0c4]">
+              <span className="rounded-[2px] border border-paper-warm/20 bg-ink-elevated px-1.5 py-0.5 text-mist-light">
                 {lang === 'zh' ? '化羽闪避(普攻减半)' : 'Feather Dodge (Half Phys)'}
               </span>
             )}
             {(combat.boarKingNextCounterBonus ?? 0) > 0 && (
-              <span className="rounded-[2px] border border-[#b54a3d]/50 bg-[#9a342a]/20 px-1.5 py-0.5 text-[#f0b4ac]">
+              <span className="rounded-[2px] border border-vital-hp/50 bg-seal-crimson/20 px-1.5 py-0.5 text-[#f0b4ac]">
                 {lang === 'zh' ? `狂暴蓄力(+${combat.boarKingNextCounterBonus}攻)` : `Enraged (+${combat.boarKingNextCounterBonus} ATK)`}
               </span>
             )}
             {combat.shadowDodgePending && (
-              <span className="rounded-[2px] border border-[#9b82b8]/45 bg-[#9b82b8]/18 px-1.5 py-0.5 text-[#d9c8ec]">
+              <span className="rounded-[2px] border border-vital-mana/45 bg-vital-mana/18 px-1.5 py-0.5 text-[#d9c8ec]">
                 {lang === 'zh' ? '影子闪避就绪' : 'Shadow Dodge Ready'}
               </span>
             )}
             {(combat.monkeyStolenGold ?? 0) > 0 && (
-              <span className="rounded-[2px] border border-[#c9a66b]/45 bg-[#c9a66b]/18 px-1.5 py-0.5 text-[#e5cb96]">
+              <span className="rounded-[2px] border border-gold-base/45 bg-gold-base/18 px-1.5 py-0.5 text-[#e5cb96]">
                 {lang === 'zh' ? `藏金 ${combat.monkeyStolenGold}` : `Stashed ${combat.monkeyStolenGold}G`}
               </span>
             )}
@@ -163,7 +162,7 @@ export function CombatPanel({
         </div>
 
         {combat.immuneAllDamageThisCombat && (
-          <span className="rounded-[2px] border border-[#9b82b8]/50 bg-[#9b82b8]/16 px-2 py-1 font-ledger text-[10.5px] text-[#d9c8ec]">
+          <span className="rounded-[2px] border border-vital-mana/50 bg-vital-mana/16 px-2 py-1 font-ledger text-[10.5px] text-[#d9c8ec]">
             {lang === 'zh' ? '❀ 鬼魅：本战免疫所有伤害' : 'Phantom: Damage Immune'}
           </span>
         )}
@@ -172,7 +171,7 @@ export function CombatPanel({
       {/* Subtle Crimson Ink Progress Bar */}
       <div className="h-[6px] w-full overflow-hidden rounded-[1px] bg-[#2e2a24]">
         <div
-          className="h-full bg-[#b54a3d]"
+          className="h-full bg-vital-hp"
           style={{ width: `${enemyHpPct}%` }}
         />
       </div>
@@ -183,14 +182,15 @@ export function CombatPanel({
           ref={logContainerRef}
           onScroll={handleLogScroll}
           role="log"
+          tabIndex={0}
           aria-live="polite"
           aria-label={lang === 'zh' ? '文字战报' : 'Combat Log'}
-          className="max-h-44 overflow-y-auto rounded-[2px] border border-[#f3ede0]/10 bg-[#151310] p-3 font-prose text-[13px] leading-relaxed text-[#e8e1d5]"
+          className="max-h-44 overflow-y-auto rounded-[2px] border border-paper-warm/10 bg-[#151310] p-3 font-prose text-[13px] leading-relaxed text-[#e8e1d5]"
         >
           {combat.logs.slice(-12).map((entry, idx) => (
             <p
               key={idx}
-              className={idx > 0 ? 'mt-1.5 border-t border-[#f3ede0]/8 pt-1.5' : ''}
+              className={idx > 0 ? 'mt-1.5 border-t border-paper-warm/8 pt-1.5' : ''}
             >
               {entry[lang]}
             </p>
@@ -201,7 +201,7 @@ export function CombatPanel({
             <button
               type="button"
               onClick={scrollToLatestLog}
-              className="inline-flex items-center gap-1 rounded-[2px] border border-[#c9a66b]/40 bg-[#231f19] px-2.5 py-1 font-ledger text-[10.5px] font-medium text-[#e0c389] hover:border-[#c9a66b]/70 hover:bg-[#2c261d] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-[2px] border border-gold-base/40 bg-[#231f19] px-2.5 py-1 font-ledger text-[10.5px] font-medium text-gold-bright hover:border-gold-base/70 hover:bg-[#2c261d] cursor-pointer"
             >
               <ArrowDown className="h-3 w-3" />
               <span>{lang === 'zh' ? '跳转最新战报' : 'Jump to latest'}</span>
@@ -211,11 +211,11 @@ export function CombatPanel({
       </div>
 
       {/* Combat Formula Breakdown */}
-      <div className="rounded-[2px] border border-[#c9a66b]/20 bg-[#181613] px-3 py-2 font-ledger text-[11px] text-[#c2bbb0]">
+      <div className="rounded-[2px] border border-gold-base/20 bg-ink-surface px-3 py-2 font-ledger text-[11px] text-mist-soft">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span>
             {lang === 'zh' ? '当前武器：' : 'Weapon: '}
-            <strong className="text-[#f3ede0]">
+            <strong className="text-paper-warm">
               {weapon
                 ? `${ITEMS_CATALOG[weapon.itemId].name[lang]} (${lang === 'zh' ? '耐久' : 'Durability'} ${weapon.durability}/${weapon.maxDurability})`
                 : lang === 'zh'
@@ -223,7 +223,7 @@ export function CombatPanel({
                   : 'Unarmed (higher counter risk)'}
             </strong>
           </span>
-          <span className="font-semibold text-[#e0c389]">
+          <span className="font-semibold text-gold-bright">
             {preview.totalDamage > preview.finalDamage
               ? lang === 'zh'
                 ? `预计物理：主击 ${preview.finalDamage} + 甘蔗 ${preview.sugarcaneExtraDamage}（预计合计 ${preview.totalDamage}）`
@@ -233,12 +233,12 @@ export function CombatPanel({
                 : `Est. Physical ${preview.finalDamage}`}
           </span>
         </div>
-        <div className="mt-1 text-[10.5px] text-[#9d9689]">
+        <div className="mt-1 text-[10.5px] text-mist-mid">
           {lang === 'zh'
             ? `公式：(基础${preview.baseCombat} + 武器${preview.weaponAtk}) × 增益${preview.buffMultiplier.toFixed(2)} × 饱食${preview.satietyMultiplier.toFixed(2)} → 四舍五入 = ${preview.baseScaledDamage}`
             : `Formula: (${preview.baseCombat} + ${preview.weaponAtk}) × ${preview.buffMultiplier.toFixed(2)} × ${preview.satietyMultiplier.toFixed(2)} → round = ${preview.baseScaledDamage}`}
           {preview.empowerBonus > 0 && (
-            <span className="ml-2 text-[#e0c389]">
+            <span className="ml-2 text-gold-bright">
               + {lang === 'zh' ? `强力 ${preview.empowerBonus}` : `Empower +${preview.empowerBonus}`}
             </span>
           )}
@@ -248,12 +248,12 @@ export function CombatPanel({
             </span>
           )}
           {preview.skeletonGuardReduction > 0 && (
-            <span className="ml-2 text-[#c2bbb0]">
+            <span className="ml-2 text-mist-soft">
               {lang === 'zh' ? `· 残盾减伤 -${preview.skeletonGuardReduction}` : `· Guard -${preview.skeletonGuardReduction}`}
             </span>
           )}
           {preview.bypassesSkeletonGuard && (
-            <span className="ml-2 text-[#e0c389]">
+            <span className="ml-2 text-gold-bright">
               {lang === 'zh' ? '· 骨刺破盾' : '· Pierces Guard'}
             </span>
           )}
@@ -263,17 +263,17 @@ export function CombatPanel({
             </span>
           )}
           {preview.pillbugShellHalved && (
-            <span className="ml-2 text-[#c2bbb0]">
+            <span className="ml-2 text-mist-soft">
               {lang === 'zh' ? '· 缩壳减半(向上取整)' : '· Shell Halved (ceil)'}
             </span>
           )}
           {preview.ravenDodgeHalved && (
-            <span className="ml-2 text-[#c2bbb0]">
+            <span className="ml-2 text-mist-soft">
               {lang === 'zh' ? '· 渡鸦闪避减半(向上取整)' : '· Raven Dodge Halved (ceil)'}
             </span>
           )}
           {preview.sugarcaneExtraDamage > 0 && (
-            <div className="mt-1 text-[#e0c389]">
+            <div className="mt-1 text-gold-bright">
               {preview.totalDamage === preview.finalDamage
                 ? (lang === 'zh' ? '主击致死，甘蔗不追加' : 'Lethal primary hit. No cane strike.')
                 : <>
@@ -300,7 +300,7 @@ export function CombatPanel({
           disabled={isBusy || !preview.canAttack}
           title={preview.disabledReason?.[lang]}
           onClick={onPhysicalAttack}
-          className="flex min-h-[42px] items-center justify-center gap-2 rounded-[2px] border border-[#e0c389]/60 bg-[#c9a66b] px-4 py-2 font-display text-sm font-semibold text-[#1c1812] transition-colors hover:bg-[#dfc389] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
+          className="flex min-h-[42px] items-center justify-center gap-2 rounded-[2px] border border-gold-bright/60 bg-gold-base px-4 py-2 font-display text-sm font-semibold text-gold-ink transition-colors hover:bg-[#dfc389] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Sword className="h-4 w-4" />
           <span>
@@ -315,16 +315,16 @@ export function CombatPanel({
           type="button"
           disabled={isBusy}
           onClick={onOpenInventory}
-          className="flex min-h-[42px] items-center justify-center gap-2 rounded-[2px] border border-[#f3ede0]/20 bg-[#25211c] px-4 py-2 font-ledger text-xs font-medium text-[#f3ede0] hover:border-[#c9a66b]/45 hover:bg-[#2d2822] cursor-pointer"
+          className="flex min-h-[42px] items-center justify-center gap-2 rounded-[2px] border border-paper-warm/20 bg-[#25211c] px-4 py-2 font-ledger text-xs font-medium text-paper-warm hover:border-gold-base/45 hover:bg-[#2d2822] cursor-pointer"
         >
-          <Backpack className="h-4 w-4 text-[#c9a66b]" />
+          <Backpack className="h-4 w-4 text-gold-base" />
           <span>{lang === 'zh' ? '开启行囊（使用药物/花卉）' : 'Open Satchel (Items/Flowers)'}</span>
         </button>
       </div>
 
       {/* Independent Spells */}
       {state.knownSpells.length > 0 && (
-        <div className="border-t border-[#f3ede0]/10 pt-2.5">
+        <div className="border-t border-paper-warm/10 pt-2.5">
           <div className="mb-2 flex items-center gap-1.5 font-ledger text-[10.5px] font-semibold text-[#b197cf]">
             <Sparkles className="h-3.5 w-3.5" />
             <span>{lang === 'zh' ? '独立法术（不继承武器攻击力）' : 'Spells (Independent Scaling)'}</span>
@@ -345,13 +345,13 @@ export function CombatPanel({
                     onClick={() => onCastSpell(spellId)}
                     className={`flex flex-col items-start rounded-[2px] border px-2.5 py-2 text-left transition-colors ${
                       disabled
-                        ? 'cursor-not-allowed border-[#f3ede0]/10 bg-[#191714] opacity-55'
-                        : 'cursor-pointer border-[#9b82b8]/40 bg-[#221e28] hover:border-[#c5addf]/65 hover:bg-[#2a2433]'
+                        ? 'cursor-not-allowed border-paper-warm/10 bg-[#191714] opacity-55'
+                        : 'cursor-pointer border-vital-mana/40 bg-[#221e28] hover:border-[#c5addf]/65 hover:bg-[#2a2433]'
                     }`}
                   >
                     <div className="flex w-full flex-wrap items-center justify-between gap-1 font-ledger text-xs font-semibold text-[#e6daf2]">
                       <span>{spell.name[lang]}</span>
-                      <span className="text-[#c9a66b]">{cost}</span>
+                      <span className="text-gold-base">{cost}</span>
                     </div>
                     <span className="mt-0.5 text-[11px] text-[#b4ada0]">
                       {disabledReason ? disabledReason[lang] : description}
@@ -382,7 +382,7 @@ export function CombatPanel({
               !retreat.canRetreat && retreat.disabledReason ? 'combat-retreat-reason' : undefined
             }
             onClick={onRetreat}
-            className="inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-[2px] border border-[#f3ede0]/18 bg-[#24201b] px-3 py-1 font-ledger text-xs text-[#d6d0c4] hover:border-[#c9a66b]/45 hover:text-[#f6f1e6] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-[2px] border border-paper-warm/18 bg-[#24201b] px-3 py-1 font-ledger text-xs text-mist-light hover:border-gold-base/45 hover:text-paper-light cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>

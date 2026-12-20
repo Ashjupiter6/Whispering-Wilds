@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { newSession, fixedRoll } from './v011-fixtures.ts';
 import { previewSpend, previewChoice } from '../src/game/actionPreviews.ts';
 import { computePhysicalDamagePreview, createCombatState, getCombatSpellDisabledReason } from '../src/game/combat.ts';
-import { castExplorationSpell, createInventoryItem, grantItemToState, performCombatAttack, resolveEventChoice, useSupplyItem } from '../src/game/engine.ts';
+import { castExplorationSpell, createInventoryItem, grantItemToState, performCombatAttack, performCombatSpell, resolveEventChoice, useSupplyItem } from '../src/game/engine.ts';
 import { enterEvent } from '../src/game/eventProgress.ts';
 import { GAME_EVENTS_MAP } from '../src/game/events/registry.ts';
 import { SPELLS_CATALOG } from '../src/game/data/spells.ts';
@@ -86,6 +86,22 @@ test('V0.5 所有终局预览与结算相符，声誉不足仍可尝试，预览
       assert.equal(p.delta, -6);
       assert.equal(after.stamina - s.stamina, p.delta);
       assert.equal(after.turn, s.turn + 1);
+    }
+  }
+});
+
+test('V0.5 暗蚀展示与结算都使用施法前理智判定加伤', () => {
+  const { state, world } = newSession();
+  state.knownSpells = ['dark_erosion'];
+  state.mana = 40;
+  for (const sanity of [34, 35]) {
+    const s = createCombatState('boss_raven', { ...state, sanity }).nextState;
+    const after = performCombatSpell(s, world, 'dark_erosion', fixedRoll).state;
+    const damage = s.combat!.enemyHp - after.combat!.enemyHp;
+    assert.equal(damage, sanity < 35 ? 22 : 18);
+    for (const lang of ['zh','en'] as const) {
+      const text = combatSpellText(s, SPELLS_CATALOG.dark_erosion, lang);
+      assert.ok(text.description.includes(String(damage)));
     }
   }
 });

@@ -31,6 +31,12 @@ export async function checkMapDialog(page) {
       const controls = dialog.locator('button:enabled');
       const focused = locator => locator.evaluate(e => document.activeElement === e);
       assert.ok(await focused(controls.first()));
+      // Browser focus and pointer events must never reach the background finale.
+      await page.locator('.ink-choice-row').first().evaluate(button => button.focus());
+      assert.ok(await focused(controls.first()));
+      await page.mouse.click(1, 1);
+      assert.ok(await dialog.evaluate(e => e.contains(document.activeElement)));
+      await controls.first().focus();
       await page.keyboard.press('Shift+Tab');
       assert.ok(await focused(controls.last()));
       await page.keyboard.press('Tab');

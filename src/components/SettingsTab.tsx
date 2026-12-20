@@ -1,3 +1,5 @@
+import { useRestartConfirmation } from './useRestartConfirmation.ts';
+import type { StorageSnapshot } from '../game/storage.ts';
 import { useState } from 'react';
 import { Globe, Volume2, VolumeX, Sparkles, RotateCcw, Home, Trash2 } from 'lucide-react';
 import { getUiCopy } from '../game/i18n.ts';
@@ -5,6 +7,7 @@ import type { Language } from '../game/types.ts';
 import { InkSectionHeader } from './InkPrimitives.tsx';
 
 interface SettingsTabProps {
+  snapshot: StorageSnapshot;
   lang: Language;
   soundEnabled: boolean;
   reducedMotion: boolean;
@@ -18,6 +21,7 @@ interface SettingsTabProps {
 }
 
 export function SettingsTab({
+  snapshot,
   lang,
   soundEnabled,
   reducedMotion,
@@ -30,18 +34,8 @@ export function SettingsTab({
   onResetWorld,
 }: SettingsTabProps) {
   const copy = getUiCopy(lang);
-  const [confirmRestart, setConfirmRestart] = useState(false);
+  const [confirmRestart, handleRestartClick] = useRestartConfirmation(snapshot, onRestart);
   const [confirmReset, setConfirmReset] = useState(false);
-
-  const handleRestartClick = () => {
-    if (!confirmRestart) {
-      setConfirmRestart(true);
-      window.setTimeout(() => setConfirmRestart(false), 3500);
-      return;
-    }
-    setConfirmRestart(false);
-    onRestart();
-  };
 
   const handleResetClick = () => {
     if (!confirmReset) {
@@ -54,20 +48,20 @@ export function SettingsTab({
   };
 
   return (
-    <div className="animate-ink-reveal flex flex-col gap-5 p-4 sm:p-5 text-[#f3ede0]">
+    <div className="animate-ink-reveal flex flex-col gap-5 p-4 sm:p-5 text-paper-warm">
       <InkSectionHeader title={copy.settingsTitle} subtitle={copy.settingsSubtitle} />
 
       {/* Display & Accessibility */}
       <section className="flex flex-col gap-2.5">
         {/* Language */}
-        <div className="flex items-center justify-between gap-3 rounded-[2px] border border-[#f3ede0]/14 bg-[#1a1815] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-4 py-3">
           <div className="flex items-center gap-3">
-            <Globe className="h-4 w-4 text-[#c9a66b]" />
+            <Globe className="h-4 w-4 text-gold-base" />
             <div>
-              <div className="font-display text-sm font-medium text-[#f6f1e6]">
+              <div className="font-display text-sm font-medium text-paper-light">
                 {copy.languageLabel}
               </div>
-              <div className="font-prose text-xs text-[#9d9689]">
+              <div className="font-prose text-xs text-mist-mid">
                 {lang === 'zh' ? '当前：简体中文（可随时切换英文）' : 'Current: English (switchable anytime)'}
               </div>
             </div>
@@ -75,25 +69,25 @@ export function SettingsTab({
           <button
             type="button"
             onClick={onToggleLang}
-            className="min-w-[84px] rounded-[2px] border border-[#c9a66b]/45 bg-[#25211b] px-3 py-1.5 font-ledger text-xs font-semibold text-[#e0c389] hover:bg-[#c9a66b] hover:text-[#1c1812] cursor-pointer transition-colors"
+            className="min-w-[84px] rounded-[2px] border border-gold-base/45 bg-[#25211b] px-3 py-1.5 font-ledger text-xs font-semibold text-gold-bright hover:bg-gold-base hover:text-gold-ink cursor-pointer transition-colors"
           >
             {lang === 'zh' ? '中文 / EN' : 'EN / 中文'}
           </button>
         </div>
 
         {/* Audio */}
-        <div className="flex items-center justify-between gap-3 rounded-[2px] border border-[#f3ede0]/14 bg-[#1a1815] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-4 py-3">
           <div className="flex items-center gap-3">
             {soundEnabled ? (
-              <Volume2 className="h-4 w-4 text-[#c9a66b]" />
+              <Volume2 className="h-4 w-4 text-gold-base" />
             ) : (
-              <VolumeX className="h-4 w-4 text-[#9d9689]" />
+              <VolumeX className="h-4 w-4 text-mist-mid" />
             )}
             <div>
-              <div className="font-display text-sm font-medium text-[#f6f1e6]">
+              <div className="font-display text-sm font-medium text-paper-light">
                 {copy.audioLabel}
               </div>
-              <div className="font-prose text-xs text-[#9d9689]">
+              <div className="font-prose text-xs text-mist-mid">
                 {soundEnabled
                   ? lang === 'zh'
                     ? '已开启交互与事件提示音'
@@ -109,8 +103,8 @@ export function SettingsTab({
             onClick={onToggleSound}
             className={`min-w-[84px] rounded-[2px] border px-3 py-1.5 font-ledger text-xs font-semibold cursor-pointer transition-colors ${
               soundEnabled
-                ? 'border-[#e0c389]/60 bg-[#c9a66b] text-[#1c1812]'
-                : 'border-[#f3ede0]/18 bg-[#23201b] text-[#c2bbb0] hover:border-[#c9a66b]/40'
+                ? 'border-gold-bright/60 bg-gold-base text-gold-ink'
+                : 'border-paper-warm/18 bg-[#23201b] text-mist-soft hover:border-gold-base/40'
             }`}
           >
             {soundEnabled ? copy.soundOn : copy.soundOff}
@@ -118,14 +112,14 @@ export function SettingsTab({
         </div>
 
         {/* Reduced Motion */}
-        <div className="flex items-center justify-between gap-3 rounded-[2px] border border-[#f3ede0]/14 bg-[#1a1815] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-4 py-3">
           <div className="flex items-center gap-3">
-            <Sparkles className="h-4 w-4 text-[#c9a66b]" />
+            <Sparkles className="h-4 w-4 text-gold-base" />
             <div>
-              <div className="font-display text-sm font-medium text-[#f6f1e6]">
+              <div className="font-display text-sm font-medium text-paper-light">
                 {copy.reducedMotionLabel}
               </div>
-              <div className="font-prose text-xs text-[#9d9689]">
+              <div className="font-prose text-xs text-mist-mid">
                 {copy.reducedMotionDesc}
               </div>
             </div>
@@ -133,12 +127,13 @@ export function SettingsTab({
           <button
             type="button"
             role="switch"
+            aria-label={copy.reducedMotionLabel}
             aria-checked={reducedMotion}
             onClick={onToggleReducedMotion}
             className={`min-w-[84px] rounded-[2px] border px-3 py-1.5 font-ledger text-xs font-semibold cursor-pointer transition-colors ${
               reducedMotion
-                ? 'border-[#e0c389]/60 bg-[#c9a66b] text-[#1c1812]'
-                : 'border-[#f3ede0]/18 bg-[#23201b] text-[#c2bbb0] hover:border-[#c9a66b]/40'
+                ? 'border-gold-bright/60 bg-gold-base text-gold-ink'
+                : 'border-paper-warm/18 bg-[#23201b] text-mist-soft hover:border-gold-base/40'
             }`}
           >
             {reducedMotion
@@ -155,17 +150,17 @@ export function SettingsTab({
       {/* Session & World Management */}
       <section
         aria-busy={isBusy}
-        className="flex flex-col gap-2.5 border-t border-[#c9a66b]/18 pt-4"
+        className="flex flex-col gap-2.5 border-t border-gold-base/18 pt-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-sm font-semibold text-[#e0c389]">
+          <h3 className="font-display text-sm font-semibold text-gold-bright">
             {copy.sessionActionsLabel}
           </h3>
           {isBusy && (
             <span
               id="settings-busy-reason"
               role="status"
-              className="font-ledger text-[11px] text-[#e0c389]"
+              className="font-ledger text-[11px] text-gold-bright"
             >
               {lang === 'zh' ? '正在处理当前行动，请稍候…' : 'Processing current action…'}
             </span>
@@ -177,9 +172,9 @@ export function SettingsTab({
             disabled={isBusy}
             aria-describedby={isBusy ? 'settings-busy-reason' : undefined}
             onClick={onReturnToTitle}
-            className="flex min-h-[40px] items-center justify-center gap-2 rounded-[2px] border border-[#f3ede0]/18 bg-[#23201b] px-3 py-2 font-ledger text-xs font-medium text-[#f3ede0] hover:border-[#c9a66b]/45 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
+            className="flex min-h-[40px] items-center justify-center gap-2 rounded-[2px] border border-paper-warm/18 bg-[#23201b] px-3 py-2 font-ledger text-xs font-medium text-paper-warm hover:border-gold-base/45 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
           >
-            <Home className="h-3.5 w-3.5 text-[#c9a66b]" />
+            <Home className="h-3.5 w-3.5 text-gold-base" />
             <span>{copy.returnToTitle}</span>
           </button>
 
@@ -190,8 +185,8 @@ export function SettingsTab({
             onClick={handleRestartClick}
             className={`flex min-h-[40px] items-center justify-center gap-2 rounded-[2px] border px-3 py-2 font-ledger text-xs font-semibold cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
               confirmRestart
-                ? 'border-[#b54a3d] bg-[#9a342a] text-[#fdf8ec]'
-                : 'border-[#c9a66b]/35 bg-[#25211b] text-[#e0c389] hover:bg-[#312b22]'
+                ? 'border-vital-hp bg-seal-crimson text-[#fdf8ec]'
+                : 'border-gold-base/35 bg-[#25211b] text-gold-bright hover:bg-[#312b22]'
             }`}
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -214,8 +209,8 @@ export function SettingsTab({
           onClick={handleResetClick}
           className={`flex min-h-[38px] items-center justify-center gap-2 rounded-[2px] border px-3 py-2 font-ledger text-xs font-medium cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
             confirmReset
-              ? 'border-[#b54a3d] bg-[#9a342a] text-[#fdf8ec]'
-              : 'border-[#b54a3d]/35 bg-[#1d1716] text-[#e8a39a] hover:border-[#b54a3d]/60'
+              ? 'border-vital-hp bg-seal-crimson text-[#fdf8ec]'
+              : 'border-vital-hp/35 bg-[#1d1716] text-[#e8a39a] hover:border-vital-hp/60'
           }`}
         >
           <Trash2 className="h-3.5 w-3.5" />
