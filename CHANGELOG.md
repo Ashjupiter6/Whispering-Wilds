@@ -2,6 +2,11 @@
 
 游戏版本取自 [`APP_VERSION`](src/game/config.ts)。下表日期使用本地提交时间（UTC+8）。
 
+## 未发布 · V0.5.0 UI 审计修复 · 2026-12-20
+
+- 在 `fix/v050-ui-audit` 关闭 16 项 UI 缺陷。覆盖舆图焦点隔离、选项换行、费用与伤害预览、窄屏导航、禁用原因、遗物与结局显示、战报、语言、重开确认及样式复用。
+- 沿用原游戏版本、数值、事件内容与存档协议。验证结果见[项目交接](docs/PROJECT_STATUS.md)。
+
 ## V0.4.0-rc1（`release/v0.4.0-rc1` · 发布候选，待批准合入 main / 未推送）· 2026-12-19
 
 - **P0 终局 BOSS 转阶段与存档安全修复（`DEF-001`，`cfc49f5`，已集成至 `integration/v040-full`）**：修复 `src/game/storage.ts` 中 `hasSemanticRegression` 误将【荒野之心】一形态击破原地转二形态的阶段计数器重置判为 `VERSION_CONFLICT` 导致 4/6 结局软锁的问题；同步新增显式校验封堵 `form2 → form1` 逆向回退及同场任意换怪，完整保留跨阶段单调字段、跨标签页冲突与死亡不可复活防线，并新增永久回归套件 `tests/v040-def001-boss-phase-storage.test.ts`。
