@@ -1,5 +1,8 @@
+import { animate } from 'motion/mini';
+import { InkMark } from './components/InkStrokes.tsx';
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Send, Loader2, Sparkles, CheckSquare, Compass, AlertTriangle, RefreshCw, X } from 'lucide-react';
+import { buildAmbientPlan } from './game/audio/ambientDirector.ts';
 import { audioManager } from './game/audio/audioManager.ts';
 import { RESOURCE_CONFIG } from './game/config.ts';
 import { GAME_EVENTS_MAP } from './game/data/events.ts';
@@ -150,9 +153,21 @@ export default function App() {
   const [presentation, setPresentation] = useState<PresentationSettings>(() =>
     loadPresentationSettings()
   );
-  const visuals = resolveEffectiveVisuals(presentation);
+  const [systemReduce, setSystemReduce] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setSystemReduce(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  const visuals = resolveEffectiveVisuals({
+    ...presentation, reducedMotion: presentation.reducedMotion || systemReduce,
+  });
   const soundEnabled = !presentation.muted && presentation.masterVolume > 0;
-  const reducedMotion = visuals.effectiveReducedMotion;
+  const reducedMotion = presentation.reducedMotion;
   const [activeTab, setActiveTab] = useState<ActiveTab>('adventure');
   const [mobileMapOpen, setMobileMapOpen] = useState(false);
   const closeMobileMap = useCallback(() => {
@@ -246,6 +261,15 @@ export default function App() {
     presentation.ambientVolume,
     presentation.muted,
   ]);
+
+  // Batch 4: 7 类区域/天气环境音 1.5–3s 交叉淡入淡出与荒野呼唤压迫感调制
+  useEffect(() => {
+    const plan = buildAmbientPlan(state);
+    audioManager.transitionAmbient(plan.scene, {
+      intensityMultiplier: plan.intensityMultiplier,
+      crossfadeMs: plan.crossfadeMs,
+    });
+  }, [state.phase, state.currentNodeId, state.weather, state.wildsCall, state.sanity]);
 
   useEffect(() => {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
@@ -1107,6 +1131,13 @@ export default function App() {
     else window.scrollTo(0, 0);
   }, [activeTab]);
 
+  useLayoutEffect(() => {
+    const page = contentRef.current;
+    if (!page || state.phase !== 'PLAYING' || !visuals.animationsEnabled) return;
+    const turn = animate(page, { opacity: [0.74, 1] }, { duration: .23, ease: 'easeOut' });
+    return () => turn.cancel();
+  }, [activeTab, state.phase, visuals.animationsEnabled]);
+
   const tabLoadingFallback = (
     <div className="flex min-h-[260px] items-center justify-center gap-2 font-ledger text-xs text-mist-mid">
       <Loader2 className="h-4 w-4 animate-spin text-gold-base" />
@@ -1138,6 +1169,10 @@ export default function App() {
       )}
 
       <main
+        data-sanity={isLowSanity
+          ? state.sanity < RESOURCE_CONFIG.cannibalSanityThreshold ? 'critical' : 'low'
+          : 'steady'}
+        data-art={visuals.artworkVisible}
         onAnimationEnd={(e) => {
           if (e.animationName === 'hitShakeLight' || e.animationName === 'hitShakeHeavy') {
             setShakeMode('none');
@@ -1264,7 +1299,7 @@ export default function App() {
               </p>
             )}
             {/* 主内容区 */}
-            <div ref={contentRef} tabIndex={-1} className="min-w-0 flex-1">
+            <div data-page={activeTab} ref={contentRef} tabIndex={-1} className="min-w-0 flex-1">
               {state.phase === 'VICTORY' || state.phase === 'GAME_OVER' ? (
                 <EndChronicleCard
                   lang={lang}
@@ -1282,11 +1317,11 @@ export default function App() {
                 /* 概念图核心布局：左 ~60% 冒险剧情/纯文字战斗，右 ~40% 羊皮纸荒野舆图 */
                 <div className="grid min-h-[580px] grid-cols-1 lg:grid-cols-12">
                   {/* 左侧 ~60%：环境、剧情、行动选项与纯文字战斗 */}
-                  <section className="flex min-w-0 flex-col gap-4 border-b border-gold-base/15 p-4 sm:p-6 lg:col-span-7 lg:border-b-0 lg:border-r">
+                  <section className="journal-page flex min-w-0 flex-col gap-4 border-b border-gold-base/15 p-4 sm:p-6 lg:col-span-7 lg:border-b-0 lg:border-r">
                     {state.lastOutcome && (
                       <section
                         key={state.lastOutcome.turnStamp}
-                        className="animate-ink-reveal rounded-[2px] border border-gold-base/22 bg-[#1c1915]/90 px-4 py-3"
+                        className="journal-result animate-ink-reveal rounded-[2px] border border-gold-base/22 bg-[#1c1915]/90 px-4 py-3"
                         aria-live="polite"
                       >
                         <p className="text-[13.5px] leading-relaxed text-[#ddd6c8]">
@@ -1379,7 +1414,7 @@ export default function App() {
                         }}
                       />
                     ) : (
-                      <article className="animate-ink-reveal flex flex-col gap-4">
+                      <article className="journal-entry flex flex-col gap-4">
                         {npcMeta ? (
                           <div className="flex flex-col gap-3 rounded-[2px] border border-gold-base/24 bg-[#1c1915] p-4 sm:flex-row sm:items-start">
                             <SceneArtwork artKey={npcMeta.artKey} lang={lang} portrait />
@@ -1412,15 +1447,16 @@ export default function App() {
                             </div>
                           </div>
                         ) : (
-                          <div className="flex flex-col">
+                          <div className="journal-scene flex flex-col">
                             <SceneArtwork
                               artKey={resolveNodeSceneArtKey(state.currentNodeId, state.weather, currentEvent.artKey)}
                               lang={lang}
                               hero
                             />
-                            <div className="relative z-10 -mt-10 px-1 sm:-mt-12">
+                            <div className="journal-caption relative z-10 px-1">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-ledger text-xs tracking-[0.1em] text-gold-bright">
+                                <span className="journal-dateline text-xs tracking-[0.1em] text-gold-bright">
+                                  {isLowSanity && <InkMark kind="ring" />}
                                   {lang === 'zh'
                                     ? `第 ${state.generation} 代 · 第 ${state.turn} 日${currentNode ? ` · ${currentNode.name.zh}` : ''}`
                                     : `Gen ${state.generation} · Day ${state.turn}${currentNode ? ` · ${currentNode.name.en}` : ''}`}
@@ -1434,6 +1470,7 @@ export default function App() {
                               </div>
                               <h2 className="mt-1 font-display text-2xl font-bold tracking-wide text-paper-light sm:text-3xl">
                                 {currentEvent.title[lang]}
+                                {isLowSanity && <InkMark kind={state.sanity < RESOURCE_CONFIG.cannibalSanityThreshold ? 'scratch' : 'line'} />}
                               </h2>
                               <p className="mt-2.5 text-[15px] leading-[1.85] text-[#e2dcd0]">
                                 <RichProse
@@ -1462,7 +1499,7 @@ export default function App() {
                         </div>
 
                         {/* 移动端快速唤起羊皮纸地图 + 黑浆果随机提示 */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 lg:has-[button:only-child]:hidden">
                           <button
                             type="button"
                             onClick={() => {
@@ -1538,7 +1575,7 @@ export default function App() {
                   </section>
 
                   {/* 右侧 ~40%：桌面常驻羊皮纸荒野舆图 */}
-                  <aside className="hidden bg-[#131210] p-4 lg:col-span-5 lg:block">
+                  <aside className="journal-atlas hidden bg-[#131210] p-4 lg:col-span-5 lg:block">
                     <WildsMap {...mapProps} />
                   </aside>
                 </div>
@@ -1667,7 +1704,7 @@ export default function App() {
             {state.phase === 'PLAYING' && mobileMapOpen && (
               <MapDialog title={copy.mapTitle} onDismiss={closeMobileMap}>
                 <div className="relative max-h-[92dvh] w-full max-w-[540px] overflow-y-auto rounded-[2px] border border-gold-base/35 bg-[#161411] p-3">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-gold-base/20 pb-2">
+                  <div className="sticky top-0 z-10 mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-gold-base/20 bg-[#161411] pb-2">
                     <span className="font-display text-sm font-bold text-[#f3ece0]">
                       {copy.mapTitle}
                     </span>
