@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Copy, Check, RotateCcw, RefreshCw, Skull, Flame, ScrollText } from 'lucide-react';
+import { resolveEndingArtKey } from '../assets/art/manifest.ts';
 import { APP_VERSION } from '../game/config.ts';
 import { ITEMS_CATALOG } from '../game/data/items.ts';
 import { MAP_NODES } from '../game/data/map.ts';
@@ -97,9 +98,9 @@ export function EndChronicleCard({
 
   return (
     <div className="animate-ink-reveal flex flex-col bg-[#161411] text-[#f3ece0]">
-      {/* 终局水墨头图 */}
+      {/* 终局卷首插画 */}
       <div className="relative overflow-hidden border-b border-gold-base/20">
-        <SceneArtwork artKey={isVictory ? 'beacon' : 'blizzard'} lang={lang} hero />
+        <SceneArtwork artKey={resolveEndingArtKey(state.ending, isVictory)} lang={lang} hero />
         <div className="relative z-10 -mt-12 px-5 pb-5 text-center sm:-mt-16 sm:px-8">
           <div className="inline-flex items-center gap-1.5 rounded-[2px] border border-gold-base/35 bg-[#14120f]/90 px-2.5 py-0.5 font-ledger text-[10.5px] tracking-[0.12em] text-gold-bright">
             <span>{endingTag[lang]}</span>

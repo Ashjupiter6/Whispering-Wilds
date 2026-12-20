@@ -1,43 +1,67 @@
 import React, { useEffect, useState } from 'react';
 import { Compass, Flame, CloudFog, Snowflake, User } from 'lucide-react';
+import {
+  ENDING_ART,
+  NPC_PORTRAIT_ART,
+  REGION_ENVIRONMENT_ART,
+  resolveRegionArtKeyForNode,
+  type EndingArtKey,
+  type RegionArtKey,
+} from '../assets/art/manifest.ts';
 import type { Language, Weather } from '../game/types.ts';
 
-export type SceneArtKey = 'clear' | 'fog' | 'blizzard' | 'erin' | 'marrow' | 'beacon';
+export type SceneArtKey =
+  | 'clear'
+  | 'fog'
+  | 'blizzard'
+  | 'erin'
+  | 'marrow'
+  | 'beacon'
+  | RegionArtKey
+  | EndingArtKey;
 
 export const SCENE_ART_URLS: Record<SceneArtKey, string> = {
-  clear: '/src/assets/images/wilds_clear_trail_1797077356455.jpg',
-  fog: '/src/assets/images/wilds_fog_hollow_1797077357626.jpg',
-  blizzard: '/src/assets/images/wilds_blizzard_ridge_1797077358180.jpg',
-  erin: '/src/assets/images/npc_erin_cartographer_1797077358466.jpg',
-  marrow: '/src/assets/images/npc_marrow_peddler_1797077359151.jpg',
-  beacon: '/src/assets/images/wilds_rescue_beacon_1797077360818.jpg',
+  clear: REGION_ENVIRONMENT_ART.pine_forest.url,
+  fog: REGION_ENVIRONMENT_ART.whispering_cliff.url,
+  blizzard: REGION_ENVIRONMENT_ART.snow_ridge.url,
+  erin: NPC_PORTRAIT_ART.erin.url,
+  marrow: NPC_PORTRAIT_ART.marrow.url,
+  beacon: REGION_ENVIRONMENT_ART.wilds_core.url,
+  pine_forest: REGION_ENVIRONMENT_ART.pine_forest.url,
+  whispering_cliff: REGION_ENVIRONMENT_ART.whispering_cliff.url,
+  ancient_altar: REGION_ENVIRONMENT_ART.ancient_altar.url,
+  mycelium_marsh: REGION_ENVIRONMENT_ART.mycelium_marsh.url,
+  snow_ridge: REGION_ENVIRONMENT_ART.snow_ridge.url,
+  stag_glade: REGION_ENVIRONMENT_ART.stag_glade.url,
+  wilds_core: REGION_ENVIRONMENT_ART.wilds_core.url,
+  ending_escape: ENDING_ART.ending_escape.url,
+  ending_covenant: ENDING_ART.ending_covenant.url,
+  ending_dawn_warden: ENDING_ART.ending_dawn_warden.url,
+  ending_verdant_cycle: ENDING_ART.ending_verdant_cycle.url,
+  ending_abyssal_sovereign: ENDING_ART.ending_abyssal_sovereign.url,
+  ending_ashen_loner: ENDING_ART.ending_ashen_loner.url,
 };
 
 const SCENE_ALT: Record<SceneArtKey, { zh: string; en: string }> = {
-  clear: {
-    zh: '水墨松林小径通向远山微光的守望营火',
-    en: 'Ink-wash pine trail winding toward a glowing hilltop rescue fire',
-  },
-  fog: {
-    zh: '浓雾笼罩的幽暗古松林谷',
-    en: 'Misty ancient pine hollow shrouded in dense valley fog',
-  },
-  blizzard: {
-    zh: '狂风暴雪席卷的荒野雪岭',
-    en: 'Snow-swept mountain ridge in a fierce winter blizzard',
-  },
-  erin: {
-    zh: '手持地图卷轴与黄铜罗盘的迷失制图师艾琳水墨肖像',
-    en: 'Ink-wash portrait of Erin the Lost Cartographer holding a rolled map and brass compass',
-  },
-  marrow: {
-    zh: '提着黄铜油灯的行商马罗水墨肖像',
-    en: 'Ink-wash portrait of Marrow the Peddler holding a brass oil lantern',
-  },
-  beacon: {
-    zh: '燃起熊熊救援烽火的山巅石质守望塔',
-    en: 'Stone mountain watchtower crowned with a roaring rescue beacon fire',
-  },
+  clear: REGION_ENVIRONMENT_ART.pine_forest.alt,
+  fog: REGION_ENVIRONMENT_ART.whispering_cliff.alt,
+  blizzard: REGION_ENVIRONMENT_ART.snow_ridge.alt,
+  erin: NPC_PORTRAIT_ART.erin.alt,
+  marrow: NPC_PORTRAIT_ART.marrow.alt,
+  beacon: REGION_ENVIRONMENT_ART.wilds_core.alt,
+  pine_forest: REGION_ENVIRONMENT_ART.pine_forest.alt,
+  whispering_cliff: REGION_ENVIRONMENT_ART.whispering_cliff.alt,
+  ancient_altar: REGION_ENVIRONMENT_ART.ancient_altar.alt,
+  mycelium_marsh: REGION_ENVIRONMENT_ART.mycelium_marsh.alt,
+  snow_ridge: REGION_ENVIRONMENT_ART.snow_ridge.alt,
+  stag_glade: REGION_ENVIRONMENT_ART.stag_glade.alt,
+  wilds_core: REGION_ENVIRONMENT_ART.wilds_core.alt,
+  ending_escape: ENDING_ART.ending_escape.alt,
+  ending_covenant: ENDING_ART.ending_covenant.alt,
+  ending_dawn_warden: ENDING_ART.ending_dawn_warden.alt,
+  ending_verdant_cycle: ENDING_ART.ending_verdant_cycle.alt,
+  ending_abyssal_sovereign: ENDING_ART.ending_abyssal_sovereign.alt,
+  ending_ashen_loner: ENDING_ART.ending_ashen_loner.alt,
 };
 
 export function resolveSceneArtKey(weather: Weather, override?: SceneArtKey): SceneArtKey {
@@ -45,6 +69,24 @@ export function resolveSceneArtKey(weather: Weather, override?: SceneArtKey): Sc
   if (weather === 'Blizzard') return 'blizzard';
   if (weather === 'Fog') return 'fog';
   return 'clear';
+}
+
+export function resolveNodeSceneArtKey(
+  nodeId: string | undefined,
+  weather: Weather,
+  eventArtKey?: SceneArtKey
+): SceneArtKey {
+  if (
+    eventArtKey === 'erin' ||
+    eventArtKey === 'marrow' ||
+    eventArtKey === 'beacon' ||
+    (eventArtKey && eventArtKey in REGION_ENVIRONMENT_ART)
+  ) {
+    return eventArtKey;
+  }
+  const regionKey = resolveRegionArtKeyForNode(nodeId);
+  if (regionKey) return regionKey;
+  return resolveSceneArtKey(weather, eventArtKey);
 }
 
 interface SceneArtworkProps {
@@ -103,13 +145,14 @@ export function SceneArtwork({
       className={`relative w-full overflow-hidden bg-[#151310] ${
         hero ? '' : 'rounded-[2px] border border-gold-base/20'
       } ${heightClass}`}
+      data-scene-art={artKey}
     >
       {!failed ? (
         <>
           <img
             src={src}
             alt={altText}
-            loading="eager"
+            loading={hero ? 'eager' : 'lazy'}
             decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setFailed(true)}
@@ -122,7 +165,7 @@ export function SceneArtwork({
             className="animate-mist-drift pointer-events-none absolute inset-0"
             style={{
               background:
-                'radial-gradient(ellipse at 25% 75%, rgba(214,208,196,0.16) 0%, transparent 55%), radial-gradient(ellipse at 78% 28%, rgba(201,166,107,0.08) 0%, transparent 48%)',
+                'radial-gradient(ellipse at 25% 75%, rgba(216,210,199,0.14) 0%, transparent 55%), radial-gradient(ellipse at 78% 28%, rgba(212,162,89,0.08) 0%, transparent 48%)',
             }}
             aria-hidden="true"
           />
@@ -130,18 +173,18 @@ export function SceneArtwork({
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                'linear-gradient(180deg, rgba(18,17,15,0.22) 0%, rgba(18,17,15,0.08) 42%, rgba(24,22,19,0.92) 96%, #181613 100%)',
+                'linear-gradient(180deg, rgba(21,19,16,0.22) 0%, rgba(21,19,16,0.06) 44%, rgba(24,22,19,0.92) 96%, #181613 100%)',
             }}
             aria-hidden="true"
           />
         </>
       ) : (
         <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-[#201d19] to-ink-surface text-mist-mid px-4 text-center">
-          {artKey === 'blizzard' ? (
+          {artKey === 'blizzard' || artKey === 'snow_ridge' ? (
             <Snowflake className="h-7 w-7 text-mist-light/65" aria-hidden="true" />
-          ) : artKey === 'fog' ? (
+          ) : artKey === 'fog' || artKey === 'whispering_cliff' ? (
             <CloudFog className="h-7 w-7 text-mist-light/65" aria-hidden="true" />
-          ) : artKey === 'beacon' ? (
+          ) : artKey === 'beacon' || artKey === 'wilds_core' ? (
             <Flame className="h-7 w-7 text-gold-base" aria-hidden="true" />
           ) : (
             <Compass className="h-7 w-7 text-gold-base" aria-hidden="true" />

@@ -1,6 +1,7 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { X, Search, Moon, Skull, Lock, AlertTriangle } from 'lucide-react';
 import { previewSpend } from '../game/actionPreviews.ts';
+import { WORLD_MAP_ART } from '../assets/art/manifest.ts';
 import { RESOURCE_CONFIG } from '../game/config.ts';
 import { MAP_NODES, MAP_NODE_LIST } from '../game/data/map.ts';
 import { staminaAfterRest } from '../game/engine.ts';
@@ -36,6 +37,7 @@ export const WildsMap = memo(function WildsMap({
   onRest,
   compact = false,
 }: WildsMapProps) {
+  const [mapArtFailed, setMapArtFailed] = useState(false);
   const copy = getUiCopy(lang);
   const currentNode = MAP_NODES[state.currentNodeId];
   const isLowSanity = state.sanity < RESOURCE_CONFIG.lowSanityThreshold;
@@ -135,20 +137,37 @@ export const WildsMap = memo(function WildsMap({
               />
             </pattern>
             <radialGradient id="inkMistCloud" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#6c665d" stopOpacity="0.34" />
-              <stop offset="65%" stopColor="#8c857a" stopOpacity="0.14" />
+              <stop offset="0%" stopColor="#353029" stopOpacity="0.58" />
+              <stop offset="55%" stopColor="#6c665d" stopOpacity="0.32" />
               <stop offset="100%" stopColor="#ebe0ca" stopOpacity="0" />
             </radialGradient>
           </defs>
 
-          <rect x="0" y="0" width="100" height="100" fill="url(#inkChartGrid)" />
-
-          {/* Subtle hand-drawn mountain ridge & pine silhouettes */}
-          <g fill="none" stroke="#3b342b" strokeOpacity="0.16" strokeWidth="0.45">
-            <path d="M 4 22 L 15 11 L 24 19 L 36 8 L 48 18 L 62 10 L 75 20 L 89 9 L 97 18" />
-            <path d="M 2 84 L 14 75 L 26 83 L 40 76 L 56 85 L 72 78 L 88 86 L 98 79" />
-            <path d="M 45 20 Q 41 38 48 54 T 42 88" strokeDasharray="0.8 0.9" strokeOpacity="0.22" />
-          </g>
+          {/* Hand-painted parchment world map terrain layer with SVG fallback */}
+          {!mapArtFailed ? (
+            <>
+              <image
+                href={WORLD_MAP_ART.url}
+                x="0"
+                y="0"
+                width="100"
+                height="100"
+                preserveAspectRatio="xMidYMid slice"
+                opacity="0.86"
+                onError={() => setMapArtFailed(true)}
+              />
+              <rect x="0" y="0" width="100" height="100" fill="rgba(235, 224, 202, 0.14)" />
+            </>
+          ) : (
+            <>
+              <rect x="0" y="0" width="100" height="100" fill="url(#inkChartGrid)" />
+              <g fill="none" stroke="#3b342b" strokeOpacity="0.16" strokeWidth="0.45">
+                <path d="M 4 22 L 15 11 L 24 19 L 36 8 L 48 18 L 62 10 L 75 20 L 89 9 L 97 18" />
+                <path d="M 2 84 L 14 75 L 26 83 L 40 76 L 56 85 L 72 78 L 88 86 L 98 79" />
+                <path d="M 45 20 Q 41 38 48 54 T 42 88" strokeDasharray="0.8 0.9" strokeOpacity="0.22" />
+              </g>
+            </>
+          )}
 
           {/* Exploration Fog-of-War Mist over uncharted nodes */}
           {MAP_NODE_LIST.map((node) => {
@@ -273,8 +292,12 @@ export const WildsMap = memo(function WildsMap({
                   y={node.yPercent + 5.2}
                   textAnchor="middle"
                   fontSize={isCurrent ? '2.95' : '2.45'}
-                  fontWeight={isCurrent || isConnected ? '700' : '500'}
-                  fill={isCurrent ? '#7a2219' : isConnected ? '#1e1b17' : '#5b5347'}
+                  fontWeight={isCurrent || isConnected ? '700' : '600'}
+                  fill={isCurrent ? '#7a2219' : isConnected ? '#181511' : '#3e372e'}
+                  stroke="#efe5cf"
+                  strokeWidth="0.95"
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
                 >
                   {showName ? (isLowSanity && !isCharted ? '???' : node.name[lang]) : '???'}
                 </text>

@@ -13,6 +13,7 @@ import {
 } from '../game/engine.ts';
 import type { GameState, Language } from '../game/types.ts';
 import { InkSectionHeader } from './InkPrimitives.tsx';
+import { ItemIcon } from './ItemIcon.tsx';
 
 type CraftStationFilter = 'all' | 'cooking' | 'forging' | 'alchemy';
 
@@ -145,6 +146,7 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
                   key={recipe.id}
                   className="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-3.5 py-2.5"
                 >
+                  <ItemIcon itemId={outDef.id} category={outDef.category} lang={lang} alt={outDef.name[lang]} size="sm" />
                   <div className="min-w-0 flex-1">
                     <div className="font-display text-sm font-medium text-paper-light">
                       <span className={hasRaw ? 'text-gold-bright' : 'text-[#8c857b]'}>
@@ -226,6 +228,7 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
                   key={recipe.id}
                   className="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-3.5 py-2.5"
                 >
+                  <ItemIcon itemId={recipe.result} category={ITEMS_CATALOG[recipe.result].category} lang={lang} alt={ITEMS_CATALOG[recipe.result].name[lang]} size="sm" />
                   <div className="min-w-0 flex-1 text-xs">
                     <div className="flex flex-wrap items-baseline gap-1">
                       {ingredientStates.map((ing, idx) => (
@@ -291,6 +294,7 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
                   key={recipe.id}
                   className="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-3.5 py-2.5"
                 >
+                  <ItemIcon itemId={recipe.result} category={ITEMS_CATALOG[recipe.result].category} lang={lang} alt={ITEMS_CATALOG[recipe.result].name[lang]} size="sm" />
                   <div className="min-w-0 flex-1 text-xs">
                     <div className="flex flex-wrap items-baseline gap-1">
                       {ingredientStates.map((ing, idx) => (
@@ -364,6 +368,7 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
                   key={recipe.id}
                   className="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-vital-sanity/25 bg-[#191d20] px-3.5 py-2.5"
                 >
+                  <ItemIcon itemId={recipe.result} category={ITEMS_CATALOG[recipe.result].category} lang={lang} alt={ITEMS_CATALOG[recipe.result].name[lang]} size="sm" />
                   <div className="min-w-0 flex-1 text-xs">
                     <div className="flex flex-wrap items-baseline gap-1">
                       {ingredientStates.map((ing, idx) => (

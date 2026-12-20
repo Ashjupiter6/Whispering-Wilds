@@ -18,6 +18,7 @@ import { getUiCopy } from '../game/i18n.ts';
 import type { FlowerId, GameState, Language } from '../game/types.ts';
 import { CraftingTab } from './CraftingTab.tsx';
 import { InkSectionHeader } from './InkPrimitives.tsx';
+import { ItemIcon } from './ItemIcon.tsx';
 
 type SatchelFilter = 'all' | 'weapon' | 'food' | 'flower' | 'other';
 
@@ -184,7 +185,9 @@ export function InventoryTab({
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2.5">
-                    <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                      <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} />
+                      <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-2">
                         <span className="font-display text-sm font-semibold text-paper-light">
                           {def.name[lang]}
@@ -225,6 +228,7 @@ export function InventoryTab({
                           {weaponHints.join(' · ')}
                         </p>
                       )}
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -345,6 +349,7 @@ export function InventoryTab({
                   key={item.instanceId}
                   className="flex items-start justify-between gap-3 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-3.5 py-2.5"
                 >
+                  <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-2">
                       <span className="font-display text-sm font-medium text-paper-light">
@@ -424,6 +429,7 @@ export function InventoryTab({
                   key={item.instanceId}
                   className="flex items-start justify-between gap-3 rounded-[2px] border border-vital-mana/30 bg-[#1f1b24] px-3.5 py-2.5"
                 >
+                  <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-2">
                       <span className="font-display text-sm font-medium text-paper-light">
@@ -501,6 +507,7 @@ export function InventoryTab({
                   key={item.instanceId}
                   className="flex items-start justify-between gap-3 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-3.5 py-2.5"
                 >
+                  <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-2">
                       <span className="font-display text-sm font-medium text-paper-light">
