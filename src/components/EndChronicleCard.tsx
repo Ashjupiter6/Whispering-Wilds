@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Copy, Check, RotateCcw, RefreshCw, Skull, Flame, ScrollText } from 'lucide-react';
 import { resolveEndingArtKey } from '../assets/art/manifest.ts';
 import { APP_VERSION } from '../game/config.ts';
@@ -16,6 +16,9 @@ interface EndChronicleCardProps {
   chronicleError: string | null;
   onRetryChronicle: () => void;
   onPlayAgain: () => void;
+  artworkVisible?: boolean;
+  animationsEnabled?: boolean;
+  showDeathTransition?: boolean;
 }
 
 export function EndChronicleCard({
@@ -26,8 +29,25 @@ export function EndChronicleCard({
   chronicleError,
   onRetryChronicle,
   onPlayAgain,
+  artworkVisible = true,
+  animationsEnabled = true,
+  showDeathTransition = false,
 }: EndChronicleCardProps) {
   const [copied, setCopied] = useState(false);
+  const [deathVeilVisible, setDeathVeilVisible] = useState(
+    () => showDeathTransition && animationsEnabled && state.phase === 'GAME_OVER'
+  );
+
+  useEffect(() => {
+    if (!deathVeilVisible) return;
+    const timer = window.setTimeout(() => setDeathVeilVisible(false), 680);
+    const skip = () => setDeathVeilVisible(false);
+    window.addEventListener('keydown', skip, { once: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', skip);
+    };
+  }, [deathVeilVisible]);
 
   const isVictory = state.phase === 'VICTORY';
   const isDevoured = state.ending === 'DEVOURED_BY_WILDS';
@@ -97,11 +117,35 @@ export function EndChronicleCard({
   };
 
   return (
-    <div className="animate-ink-reveal flex flex-col bg-[#161411] text-[#f3ece0]">
-      {/* 终局卷首插画 */}
+    <div className="relative animate-ink-reveal flex flex-col bg-[#161411] text-[#f3ece0]">
+      {/* Skippable non-blocking death transition veil (save already committed) */}
+      {deathVeilVisible && (
+        <button
+          type="button"
+          onClick={() => setDeathVeilVisible(false)}
+          aria-label={lang === 'zh' ? '跳过终局过渡' : 'Skip death transition'}
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0d0a0a]/82 px-6 text-center backdrop-blur-[1px] cursor-pointer"
+        >
+          <Skull className="h-7 w-7 text-[#c75c4f]" aria-hidden="true" />
+          <span className="mt-2 font-display text-lg tracking-[0.18em] text-paper-light">
+            {lang === 'zh' ? '风雪吞没了最后的足迹' : 'The snow claims the final step'}
+          </span>
+          <span className="mt-2 font-ledger text-[11px] text-mist-mid">
+            {lang === 'zh' ? '点击或按任意键立即跳过' : 'Click or press any key to skip'}
+          </span>
+        </button>
+      )}
+
+      {/* 终局卷首插画（纯文字模式自动隐藏并回收空间） */}
       <div className="relative overflow-hidden border-b border-gold-base/20">
-        <SceneArtwork artKey={resolveEndingArtKey(state.ending, isVictory)} lang={lang} hero />
-        <div className="relative z-10 -mt-12 px-5 pb-5 text-center sm:-mt-16 sm:px-8">
+        {artworkVisible && (
+          <SceneArtwork artKey={resolveEndingArtKey(state.ending, isVictory)} lang={lang} hero />
+        )}
+        <div
+          className={`relative z-10 px-5 pb-5 text-center sm:px-8 ${
+            artworkVisible ? '-mt-12 sm:-mt-16' : 'pt-6'
+          }`}
+        >
           <div className="inline-flex items-center gap-1.5 rounded-[2px] border border-gold-base/35 bg-[#14120f]/90 px-2.5 py-0.5 font-ledger text-[10.5px] tracking-[0.12em] text-gold-bright">
             <span>{endingTag[lang]}</span>
             <span>·</span>

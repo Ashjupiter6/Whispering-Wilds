@@ -50,6 +50,7 @@ import type { GameState, ItemId, Language, SpellId, WorldHistory } from './game/
 import {
   computeCommittedFeedback,
   mergeItemFeedbackQueue,
+  type CombatFeedbackPayload,
   type CommittedActionKind,
   type CommittedFeedbackBundle,
   type ItemFeedbackEvent,
@@ -193,9 +194,15 @@ export default function App() {
   const [resourceDeltas, setResourceDeltas] = useState<ResourceDeltaItem[]>([]);
   const [resourceDeltaStamp, setResourceDeltaStamp] = useState(0);
   const [itemToasts, setItemToasts] = useState<ItemFeedbackEvent[]>([]);
+  const [combatFeedback, setCombatFeedback] = useState<CombatFeedbackPayload | null>(null);
+  const [combatFeedbackStamp, setCombatFeedbackStamp] = useState(0);
+  const [combatEndBanner, setCombatEndBanner] = useState<'victory' | 'retreat' | null>(null);
+  const [justDied, setJustDied] = useState(false);
   const feedbackSeqRef = useRef(0);
+  const lastShakeAtRef = useRef(0);
   const resourceTimerRef = useRef<number | null>(null);
   const hpEmphasisTimerRef = useRef<number | null>(null);
+  const combatBannerTimerRef = useRef<number | null>(null);
 
   const [publicStats, setPublicStats] = useState<PublicStats | null>(null);
   const evacuationReportedRef = useRef(false);
@@ -258,6 +265,9 @@ export default function App() {
       setItemToasts([]);
       setShakeMode('none');
       setHpBarEmphasis(false);
+      setCombatFeedback(null);
+      setCombatEndBanner(null);
+      setJustDied(false);
       const death = loadPendingDeath(snap);
       if (death) {
         setSnapshot(snap);
@@ -488,7 +498,9 @@ export default function App() {
           }
         }
 
-        // 3. Combat damage severity visual feedback (never triggered on 0 damage / immune / non-combat)
+        // 3. Combat feedback & damage severity (never stacked, never triggered on 0 dmg / immune / non-combat)
+        const nowMs = Date.now();
+        const canShake = nowMs - lastShakeAtRef.current >= 220;
         if (bundle.combat.damageSeverity === 'minor') {
           setHpBarEmphasis(true);
           if (hpEmphasisTimerRef.current !== null) window.clearTimeout(hpEmphasisTimerRef.current);
@@ -497,20 +509,53 @@ export default function App() {
           setHpBarEmphasis(true);
           if (hpEmphasisTimerRef.current !== null) window.clearTimeout(hpEmphasisTimerRef.current);
           hpEmphasisTimerRef.current = window.setTimeout(() => setHpBarEmphasis(false), 500);
-          if (visuals.effectiveHitShake !== 'off') {
+          if (visuals.effectiveHitShake !== 'off' && canShake) {
+            lastShakeAtRef.current = nowMs;
             setShakeMode('light');
           }
         } else if (bundle.combat.damageSeverity === 'heavy') {
           setHpBarEmphasis(true);
           if (hpEmphasisTimerRef.current !== null) window.clearTimeout(hpEmphasisTimerRef.current);
           hpEmphasisTimerRef.current = window.setTimeout(() => setHpBarEmphasis(false), 600);
-          if (visuals.effectiveHitShake === 'standard') {
+          if (visuals.effectiveHitShake === 'standard' && canShake) {
+            lastShakeAtRef.current = nowMs;
             setShakeMode('heavy');
             setHeavyVignetteKey((k) => k + 1);
-          } else if (visuals.effectiveHitShake === 'light') {
+          } else if (visuals.effectiveHitShake === 'light' && canShake) {
+            lastShakeAtRef.current = nowMs;
             setShakeMode('light');
           }
         }
+
+        // Inline pure-text combat feedback (hit, spell type, broken weapon, status, BOSS phase)
+        const hasCombatSignal =
+          bundle.combat.playerHitLanded ||
+          bundle.combat.enemyHpDelta < 0 ||
+          bundle.combat.dodgedOrImmune ||
+          Boolean(bundle.combat.spellKind) ||
+          Boolean(bundle.combat.weaponBrokenName) ||
+          bundle.combat.newStatusAlerts.length > 0 ||
+          bundle.combat.bossPhaseTransition;
+        if (hasCombatSignal) {
+          setCombatFeedback(bundle.combat);
+          setCombatFeedbackStamp(++feedbackSeqRef.current);
+        } else {
+          setCombatFeedback(null);
+        }
+
+        // Independent victory / retreat / death transition feedback
+        if (bundle.combat.combatVictory) {
+          setCombatEndBanner('victory');
+          if (combatBannerTimerRef.current !== null) window.clearTimeout(combatBannerTimerRef.current);
+          combatBannerTimerRef.current = window.setTimeout(() => setCombatEndBanner(null), 2600);
+        } else if (bundle.combat.combatRetreat) {
+          setCombatEndBanner('retreat');
+          if (combatBannerTimerRef.current !== null) window.clearTimeout(combatBannerTimerRef.current);
+          combatBannerTimerRef.current = window.setTimeout(() => setCombatEndBanner(null), 2400);
+        } else {
+          setCombatEndBanner(null);
+        }
+        setJustDied(bundle.deathTriggered);
 
         // 4. Memory echo pulse
         if (bundle.memoryEcho) {
@@ -1228,6 +1273,9 @@ export default function App() {
                   chronicleError={chronicleError}
                   onRetryChronicle={() => fetchChronicle(state, lang)}
                   onPlayAgain={handleReturnToTitle}
+                  artworkVisible={visuals.artworkVisible}
+                  animationsEnabled={visuals.animationsEnabled}
+                  showDeathTransition={justDied}
                 />
               ) : activeTab === 'adventure' ? (
                 /* 概念图核心布局：左 ~60% 冒险剧情/纯文字战斗，右 ~40% 羊皮纸荒野舆图 */
@@ -1266,6 +1314,26 @@ export default function App() {
                       </section>
                     )}
 
+                    {combatEndBanner && !state.combat && (
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        className={`rounded-[2px] border px-3.5 py-2 font-display text-xs font-semibold tracking-wide ${
+                          combatEndBanner === 'victory'
+                            ? 'border-gold-bright/55 bg-gold-base/14 text-gold-bright'
+                            : 'border-mist-mid/40 bg-[#1e1b17] text-mist-light'
+                        }`}
+                      >
+                        {combatEndBanner === 'victory'
+                          ? lang === 'zh'
+                            ? '✦ 战斗胜利 · 敌手已倒下'
+                            : '✦ Victory · Enemy Defeated'
+                          : lang === 'zh'
+                            ? '↪ 撤退成功 · 已脱离战局'
+                            : '↪ Retreated Safely'}
+                      </div>
+                    )}
+
                     {state.combat ? (
                       /* 硬约束：战斗严格在原冒险区域内以纯文字呈现，禁止图形战斗/敌人立绘/动画 */
                       <CombatPanel
@@ -1276,6 +1344,9 @@ export default function App() {
                         onCastSpell={handleCombatSpell}
                         onRetreat={handleCombatRetreat}
                         onOpenInventory={() => setActiveTab('inventory')}
+                        combatFeedback={combatFeedback}
+                        combatFeedbackStamp={combatFeedbackStamp}
+                        animationsEnabled={visuals.animationsEnabled}
                       />
                     ) : state.trade ? (
                       <TradePanel

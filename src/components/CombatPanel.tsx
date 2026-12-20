@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Sword, Sparkles, Backpack, LogOut, Snowflake, Skull, ArrowDown } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Sword, Sparkles, Backpack, LogOut, Snowflake, Skull, ArrowDown, AlertTriangle, Shield } from 'lucide-react';
 import {
   combatSpellAvailability,
   computePhysicalDamagePreview,
@@ -10,6 +11,7 @@ import {
 import { COMBAT_CONFIG } from '../game/config.ts';
 import { ITEMS_CATALOG } from '../game/data/items.ts';
 import { SPELLS_CATALOG } from '../game/data/spells.ts';
+import type { CombatFeedbackPayload } from '../game/feedbackEngine.ts';
 import type { GameState, Language, SpellId } from '../game/types.ts';
 import { combatSpellText } from './combatSpellText.ts';
 
@@ -21,6 +23,9 @@ interface CombatPanelProps {
   onCastSpell: (spellId: SpellId) => void;
   onRetreat: () => void;
   onOpenInventory: () => void;
+  combatFeedback?: CombatFeedbackPayload | null;
+  combatFeedbackStamp?: number;
+  animationsEnabled?: boolean;
 }
 
 /**
@@ -36,6 +41,9 @@ export function CombatPanel({
   onCastSpell,
   onRetreat,
   onOpenInventory,
+  combatFeedback = null,
+  combatFeedbackStamp = 0,
+  animationsEnabled = true,
 }: CombatPanelProps) {
   const combat = state.combat;
   const logContainerRef = useRef<HTMLDivElement | null>(null);
@@ -73,11 +81,17 @@ export function CombatPanel({
   const weapon = getEquippedWeapon(state);
   const enemyHpPct = Math.max(0, Math.min(100, Math.round((combat.enemyHp / combat.enemyMaxHp) * 100)));
 
+  const showFeedback = combatFeedback !== null && combatFeedbackStamp > 0;
+  const hitPulseClass =
+    showFeedback && animationsEnabled && combatFeedback.playerHitLanded
+      ? 'animate-combat-hit-pulse'
+      : '';
+
   return (
     <section
       id="text-combat" tabIndex={-1}
       aria-label={lang === 'zh' ? '纯文字战斗' : 'Text Combat'}
-      className="flex flex-col gap-3.5 rounded-[2px] border border-vital-hp/40 bg-[#1d1a16] p-4 text-paper-warm"
+      className={`flex flex-col gap-3.5 rounded-[2px] border border-vital-hp/40 bg-[#1d1a16] p-4 text-paper-warm ${hitPulseClass}`}
     >
       {/* Enemy Status Header (Text Only) */}
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-paper-warm/12 pb-3">
@@ -168,12 +182,83 @@ export function CombatPanel({
         )}
       </div>
 
-      {/* Subtle Crimson Ink Progress Bar */}
-      <div className="h-[6px] w-full overflow-hidden rounded-[1px] bg-[#2e2a24]">
-        <div
-          className="h-full bg-vital-hp"
-          style={{ width: `${enemyHpPct}%` }}
-        />
+      {/* Smooth Crimson Ink Progress Bar with Enemy HP Delta */}
+      <div className="flex flex-col gap-1">
+        <div className="h-[6px] w-full overflow-hidden rounded-[1px] bg-[#2e2a24]">
+          <div
+            className="vital-bar-fill h-full bg-vital-hp"
+            style={{ width: `${enemyHpPct}%` }}
+          />
+        </div>
+        <AnimatePresence initial={false}>
+          {showFeedback && (
+            combatFeedback.bossPhaseTransition ||
+            combatFeedback.weaponBrokenName ||
+            combatFeedback.newStatusAlerts.length > 0 ||
+            combatFeedback.enemyHpDelta < 0 ||
+            combatFeedback.dodgedOrImmune ||
+            combatFeedback.spellKind
+          ) && (
+            <motion.div
+              key={combatFeedbackStamp}
+              initial={animationsEnabled ? { opacity: 0, y: -3 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              exit={animationsEnabled ? { opacity: 0 } : { opacity: 0 }}
+              transition={{ duration: animationsEnabled ? 0.16 : 0.01 }}
+              aria-live="polite"
+              className="flex flex-wrap items-center gap-1.5 pt-0.5 font-ledger text-[10.5px]"
+            >
+              {combatFeedback.bossPhaseTransition && (
+                <span className="inline-flex items-center gap-1 rounded-[2px] border border-gold-bright/70 bg-gold-base/18 px-2 py-0.5 font-display text-xs font-semibold text-gold-bright">
+                  {lang === 'zh' ? '✦ 阶段转换：荒野之心展露第二形态' : '✦ Phase Shift: Wilds Heart Enters Phase II'}
+                </span>
+              )}
+              {combatFeedback.enemyHpDelta < 0 && (
+                <span className="rounded-[2px] border border-gold-base/45 bg-gold-base/14 px-1.5 py-0.5 font-semibold text-gold-bright">
+                  {lang === 'zh' ? `命中 ${combatFeedback.enemyHpDelta} 敌方生命` : `Hit ${combatFeedback.enemyHpDelta} Enemy HP`}
+                </span>
+              )}
+              {combatFeedback.spellKind === 'heal' && (
+                <span className="rounded-[2px] border border-vital-stamina/50 bg-vital-stamina/18 px-1.5 py-0.5 text-[#d7e0b6]">
+                  {lang === 'zh' ? '法术·治愈生效' : 'Spell · Healing Applied'}
+                </span>
+              )}
+              {combatFeedback.spellKind === 'defense' && (
+                <span className="inline-flex items-center gap-1 rounded-[2px] border border-vital-sanity/50 bg-vital-sanity/18 px-1.5 py-0.5 text-[#c7dfed]">
+                  <Shield className="h-3 w-3" />
+                  {lang === 'zh' ? '法术·防护生效' : 'Spell · Defense Active'}
+                </span>
+              )}
+              {combatFeedback.spellKind === 'damage' && combatFeedback.enemyHpDelta === 0 && (
+                <span className="rounded-[2px] border border-vital-mana/45 bg-vital-mana/16 px-1.5 py-0.5 text-[#d9c8ec]">
+                  {lang === 'zh' ? '法术已施放' : 'Spell Cast'}
+                </span>
+              )}
+              {combatFeedback.dodgedOrImmune && (
+                <span className="rounded-[2px] border border-vital-mana/45 bg-vital-mana/16 px-1.5 py-0.5 text-[#d9c8ec]">
+                  {lang === 'zh' ? '免疫 / 闪避（零伤害）' : 'Immune / Dodged (0 DMG)'}
+                </span>
+              )}
+              {combatFeedback.weaponBrokenName && (
+                <span className="inline-flex items-center gap-1 rounded-[2px] border border-vital-hp/60 bg-seal-crimson/22 px-1.5 py-0.5 font-semibold text-[#f3b6ae]">
+                  <AlertTriangle className="h-3 w-3" />
+                  {lang === 'zh'
+                    ? `武器损毁：${combatFeedback.weaponBrokenName.zh}`
+                    : `Weapon Broken: ${combatFeedback.weaponBrokenName.en}`}
+                </span>
+              )}
+              {combatFeedback.newStatusAlerts.map((alert) => (
+                <span
+                  key={alert.key}
+                  className="inline-flex items-center gap-1 rounded-[2px] border border-vital-hp/50 bg-seal-crimson/18 px-1.5 py-0.5 text-[#f0b4ac]"
+                >
+                  <AlertTriangle className="h-3 w-3" />
+                  {alert.label[lang]}
+                </span>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Text Battle Report (Logs) */}
@@ -300,7 +385,7 @@ export function CombatPanel({
           disabled={isBusy || !preview.canAttack}
           title={preview.disabledReason?.[lang]}
           onClick={onPhysicalAttack}
-          className="flex min-h-[42px] items-center justify-center gap-2 rounded-[2px] border border-gold-bright/60 bg-gold-base px-4 py-2 font-display text-sm font-semibold text-gold-ink transition-colors hover:bg-[#dfc389] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
+          className="ink-btn flex min-h-[42px] items-center justify-center gap-2 rounded-[2px] border border-gold-bright/60 bg-gold-base px-4 py-2 font-display text-sm font-semibold text-gold-ink cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Sword className="h-4 w-4" />
           <span>
@@ -315,7 +400,7 @@ export function CombatPanel({
           type="button"
           disabled={isBusy}
           onClick={onOpenInventory}
-          className="flex min-h-[42px] items-center justify-center gap-2 rounded-[2px] border border-paper-warm/20 bg-[#25211c] px-4 py-2 font-ledger text-xs font-medium text-paper-warm hover:border-gold-base/45 hover:bg-[#2d2822] cursor-pointer"
+          className="ink-btn flex min-h-[42px] items-center justify-center gap-2 rounded-[2px] border border-paper-warm/20 bg-[#25211c] px-4 py-2 font-ledger text-xs font-medium text-paper-warm cursor-pointer"
         >
           <Backpack className="h-4 w-4 text-gold-base" />
           <span>{lang === 'zh' ? '开启行囊（使用药物/花卉）' : 'Open Satchel (Items/Flowers)'}</span>
