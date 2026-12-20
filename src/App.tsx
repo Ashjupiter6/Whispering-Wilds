@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Send, Loader2, Sparkles, CheckSquare, Compass, AlertTriangle, RefreshCw, X } from 'lucide-react';
-import { wildsAudio } from './game/audio.ts';
+import { audioManager } from './game/audio/audioManager.ts';
 import { RESOURCE_CONFIG } from './game/config.ts';
 import { GAME_EVENTS_MAP } from './game/data/events.ts';
 import { MAP_NODES } from './game/data/map.ts';
@@ -155,7 +155,10 @@ export default function App() {
   const reducedMotion = visuals.effectiveReducedMotion;
   const [activeTab, setActiveTab] = useState<ActiveTab>('adventure');
   const [mobileMapOpen, setMobileMapOpen] = useState(false);
-  const closeMobileMap = useCallback(() => setMobileMapOpen(false), []);
+  const closeMobileMap = useCallback(() => {
+    audioManager.playCue('explore_map_close');
+    setMobileMapOpen(false);
+  }, []);
 
   const [initialSnap] = useState<StorageSnapshot>(() => loadStorageSnapshot());
   const [initialDeath] = useState(() => loadPendingDeath(initialSnap));
@@ -231,8 +234,18 @@ export default function App() {
   const isLowSanity = state.phase === 'PLAYING' && state.sanity < RESOURCE_CONFIG.lowSanityThreshold;
 
   useEffect(() => {
-    wildsAudio.setEnabled(soundEnabled);
-  }, [soundEnabled]);
+    audioManager.attachBrowserLifecycle();
+  }, []);
+
+  useEffect(() => {
+    audioManager.syncFromSettings(presentation);
+  }, [
+    presentation.masterVolume,
+    presentation.uiVolume,
+    presentation.combatVolume,
+    presentation.ambientVolume,
+    presentation.muted,
+  ]);
 
   useEffect(() => {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
@@ -460,14 +473,9 @@ export default function App() {
       !chronicleLoading &&
       !chronicleError
     ) {
-      if (state.phase === 'VICTORY') {
-        wildsAudio.playVictory();
-        if (!evacuationReportedRef.current) {
-          evacuationReportedRef.current = true;
-          reportPublicStat('evacuate');
-        }
-      } else {
-        wildsAudio.playGameOver();
+      if (state.phase === 'VICTORY' && !evacuationReportedRef.current) {
+        evacuationReportedRef.current = true;
+        reportPublicStat('evacuate');
       }
       fetchChronicle(state, lang);
     }
@@ -563,18 +571,9 @@ export default function App() {
           window.setTimeout(() => setMemoryPulse(false), 1800);
         }
 
-        // 5. Audio cues (Batch 1 compatibility bridge, upgraded to Howler AudioManager in Batch 3)
-        const primaryCue = bundle.soundCues[0];
-        if (primaryCue === 'combat_heavy_hit' || primaryCue === 'combat_hit') {
-          wildsAudio.playDamage();
-        } else if (primaryCue === 'combat_heal' || primaryCue === 'item_eat' || primaryCue === 'item_drink') {
-          wildsAudio.playHeal();
-        } else if (primaryCue === 'item_craft' || primaryCue === 'item_repair' || primaryCue === 'item_enhance') {
-          wildsAudio.playCraft();
-        } else if (primaryCue === 'explore_special') {
-          wildsAudio.playMemoryEcho();
-        } else if (primaryCue) {
-          wildsAudio.playStep();
+        // 5. Unified Howler AudioManager cues (deduplicated per commitKey, throttled & voice-capped)
+        for (const cue of bundle.soundCues) {
+          audioManager.playCue(cue, { dedupeKey: bundle.commitKey });
         }
       } catch {
         // Red-line #10: presentation failures must never block game progression
@@ -603,6 +602,7 @@ export default function App() {
         if (nextState.phase === 'GAME_OVER') stagePendingDeath({ state: nextState, world: nextWorld });
         const res = await persistRunAndWorldAsync(nextState, nextWorld, options);
         if (!res.ok) {
+          audioManager.playCue('ui_reject');
           const latestSnap = res.latestSnapshot ?? loadStorageSnapshot();
           if (res.reason === 'VERSION_CONFLICT') {
             applyLoadedSnapshot(latestSnap, formatFailureMessage(res.reason, lang));
@@ -669,6 +669,7 @@ export default function App() {
         return false;
       }
       if (res.error) {
+        audioManager.playCue('ui_reject');
         setActionToast(res.error[lang]);
         return false;
       }
@@ -757,7 +758,7 @@ export default function App() {
 
     const ok = await commitSessionAsync(fresh, latestSnap.world, options);
     if (ok) {
-      wildsAudio.playStep();
+      audioManager.playCue('ui_confirm');
       reportPublicStat('start');
     }
   }, [
@@ -778,7 +779,7 @@ export default function App() {
   const handleReturnToTitle = useCallback(async () => {
     if (isPersistingRef.current || pendingTerminal) return;
     invalidatePendingChronicle();
-    wildsAudio.playClick();
+    audioManager.playCue('ui_cancel');
     evacuationReportedRef.current = false;
     setActionToast(null);
     setMapOutcome(null);
@@ -817,7 +818,7 @@ export default function App() {
       );
       return;
     }
-    wildsAudio.playClick();
+    audioManager.playCue('ui_confirm');
     evacuationReportedRef.current = false;
     setActionToast(null);
     setMobileMapOpen(false);
@@ -879,7 +880,7 @@ export default function App() {
     const ok = await commitSessionAsync(fresh, snapshot.world, { mode: 'RECOVER_NEW_RUN' });
     if (ok) {
       setActiveTab('adventure');
-      wildsAudio.playStep();
+      audioManager.playCue('ui_confirm');
       reportPublicStat('start');
     }
   }, [commitSessionAsync, invalidatePendingChronicle, previewOrigin.id, reportPublicStat, snapshot]);
@@ -1026,7 +1027,7 @@ export default function App() {
     const trimmed = improviseInput.trim();
     if (!trimmed || trimmed.length > MAX_IMPROVISE_CHARS) return;
 
-    wildsAudio.playClick();
+    audioManager.playCue('ui_click');
     setIsActing(true);
     setActionToast(null);
     const submitRunId = state.runId;
@@ -1196,7 +1197,7 @@ export default function App() {
               animationsEnabled={visuals.animationsEnabled}
               hpBarEmphasis={hpBarEmphasis}
               onOpenMobileMap={() => {
-                wildsAudio.playClick();
+                audioManager.playCue('explore_map_open');
                 setMobileMapOpen(true);
               }}
             />
@@ -1372,6 +1373,7 @@ export default function App() {
                         }}
                         onClose={() => {
                           if (!freezeActions) {
+                            audioManager.playCue('ui_cancel');
                             void commitCharacterChange(closeTradeSession(state));
                           }
                         }}
@@ -1464,7 +1466,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => {
-                              wildsAudio.playClick();
+                              audioManager.playCue('explore_map_open');
                               setMobileMapOpen(true);
                             }}
                             className="inline-flex items-center gap-1.5 rounded-[2px] border border-gold-base/35 bg-paper-ink px-3 py-1.5 font-ledger text-xs font-medium text-gold-bright transition-colors hover:border-gold-base/65 lg:hidden"
@@ -1652,7 +1654,9 @@ export default function App() {
                 activeTab={activeTab}
                 inventoryCount={state.inventory.length}
                 onSelectTab={(tab) => {
-                  wildsAudio.playClick();
+                  if (tab !== activeTab) {
+                    audioManager.playCue('ui_switch');
+                  }
                   setMobileMapOpen(false);
                   setActiveTab(tab);
                 }}
@@ -1669,7 +1673,7 @@ export default function App() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setMobileMapOpen(false)}
+                      onClick={closeMobileMap}
                       className="inline-flex min-h-[30px] items-center gap-1 rounded-[2px] border border-gold-base/30 bg-paper-ink px-2.5 py-1 font-ledger text-xs text-[#e7dfd1]"
                     >
                       <X className="h-3.5 w-3.5" />
