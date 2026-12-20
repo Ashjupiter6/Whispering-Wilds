@@ -2,6 +2,15 @@
 
 游戏版本取自 [`APP_VERSION`](src/game/config.ts)。下表日期使用本地提交时间（UTC+8）。
 
+## 开发中 · V0.6.0 全面交互与沉浸体验工程（`feat/v060-interaction-immersion` · 待本地验收）· 2026-12-20
+
+- **Batch 1 — 基础交互反馈**：建立独立表现设置存储、确定性反馈引擎、按钮触感/焦点/移动端防残留状态、六项资源即时增减高亮与平滑条、Motion 非遮挡物品反馈提示栈（支持短时合并与稀有淡金强调）。
+- **Batch 2 — 纯文字战斗反馈**：新增 `<10%` / `10–25%` / `≥25%` 分级受击反馈与 220ms 防叠加冷却（0 伤/免疫/闪避/非战斗消耗绝不震动），支持法术分类反馈、武器损坏/状态异常提示、BOSS 二形态转阶段一次性强调，以及不阻断存档的可跳过死亡过渡。
+- **Batch 3 — 统一音效系统**：引入 Howler.js 封装独立 `AudioManager`，覆盖 UI/物品/战斗/探索共 35 项自然材质拟音（CC0-1.0），实现按需缓存、四通道音量、静音、节流、并发限制、去重、首次交互解锁、页面隐藏暂停与加载失败静默降级。
+- **Batch 4 — 环境与沉浸体验**：新增 `ambientDirector.ts` 覆盖 14 个地图节点与天气至 7 类区域声景，支持 1.5–3.0s 交叉淡入淡出与 `wildsCall` 克制压迫感调制。
+- **Batch 5 — 纯文字模式与设置中心**：在设置中心与标题页提供一键纯文字模式（与音效/动效独立，隐藏全部插画/肖像/头图/图标/地图底图并回收空间），提供 6 项视觉开关与 4 路 0–100 连续音量滑块，尊重 `prefers-reduced-motion`。
+- **Batch 6 — 回归测试与交付文档**：新增 `tests/v060-interaction-immersion.test.ts` 与 [V060_INTERACTION_DESIGN.md](docs/V060_INTERACTION_DESIGN.md)、[V060_AUDIO_ASSET_MANIFEST.md](docs/V060_AUDIO_ASSET_MANIFEST.md)、[V060_ACCEPTANCE_REPORT.md](docs/V060_ACCEPTANCE_REPORT.md)；保留原 509 项测试与 V0.5.0 玩法/存档语义，待本地终端执行 `install / generate-audio / lint / test / build` 与隔离浏览器验收。
+
 ## 未发布 · V0.5.0 统一集成 · 2026-12-20
 
 - `integration/v050-full` 通过 `b1b7d76` 汇合 UI 修复 `7b935fc` 和美术 `94e4266`。保留全部 16 项修复与 40 个本地文件，接入旧纸纹理、分隔线、火漆印章、按钮装饰和图钉。

@@ -1,5 +1,12 @@
 # 项目交接与工程状态
 
+## V0.6.0 全面交互与沉浸体验工程（`feat/v060-interaction-immersion` · 待本地验收）· 2026-12-20
+
+独立分支 `feat/v060-interaction-immersion` 基于 `integration/v050-full`（`3cd3672`）在独立 worktree（`D:\codex\2026-12-19\whispering-wilds-v0-5-0-ui\work\v060-interaction-immersion`）完成全部 6 个批次代码、回归测试与交付文档，暂未合并 `main`、未推送、未打发布标签、未删除历史分支与 worktree。
+
+- **已完成 6 个独立批次**：Batch 1 基础交互反馈（触感按钮、六项资源增减高亮、Motion 物品提示栈）、Batch 2 纯文字战斗分级反馈（`<10%` / `10–25%` / `≥25%`、法术分类、BOSS 转阶段强调、可跳过死亡过渡）、Batch 3 统一 Howler.js 音效系统（35 项自然材质 SFX、四通道音量、节流/去重/并发限制/页面隐藏淡出/静默降级）、Batch 4 七类区域与天气环境音（1.5–3s 交叉淡入淡出与 `wildsCall` 克制调制）、Batch 5 一键纯文字模式与独立表现设置中心（独立键 `whispering_wilds_presentation_v060`，不写入游戏存档，尊重 `prefers-reduced-motion`）、Batch 6 回归测试（`tests/v060-interaction-immersion.test.ts`）与全套交付文档（[交互设计](V060_INTERACTION_DESIGN.md)、[音频资产清单](V060_AUDIO_ASSET_MANIFEST.md)、[验收报告](V060_ACCEPTANCE_REPORT.md)）。
+- **待本地终端验收项**：因本轮宿主运行器策略服务异常阻断 `npm`/`node` 执行，`npm.cmd install`、`node --experimental-strip-types scripts/generate-audio-assets.mjs`、`npm.cmd run lint`、`npm.cmd test`、`npm.cmd run build` 与隔离浏览器验收均标记为**待验收**，具体复验命令见 [V060_ACCEPTANCE_REPORT.md](V060_ACCEPTANCE_REPORT.md)。
+
 ## V0.5.0 统一集成候选 · 2026-12-20
 
 当前工作树为 `integration/v050-full`。合并提交 `b1b7d76` 的双亲为 UI 修复 `7b935fc` 与美术 `94e4266`，验收代码为 `959f133`。本地主线仍为 `bdba6f2`。暂未合并主线、推送或打标签。下方旧章节仅说明各阶段当时的状态。
