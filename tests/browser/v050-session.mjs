@@ -75,7 +75,7 @@ export async function checkSession(page, capture = async () => {}) {
   assert.ok(await search.isDisabled());
   assert.match(await search.innerText(), /体力不足/);
   const map = search.locator('xpath=ancestor::aside[1]');
-  assert.equal(await map.locator('button:enabled').count(), 1, 'Only Rest should be available');
+  assert.equal(await map.locator('button:enabled').filter({ hasNot: page.locator('svg.lucide-plus, svg.lucide-minus, svg.lucide-scan') }).count(), 1, 'Only Rest should be available');
   await page.locator('nav button').nth(1).click();
   const repair = page.getByRole('button', { name: '修复', exact: true }).first();
   assert.ok(await repair.isDisabled());

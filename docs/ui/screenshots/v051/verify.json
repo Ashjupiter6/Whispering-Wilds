@@ -1,0 +1,61 @@
+{
+  "browser": "161.0.8219.4",
+  "images": [
+    {
+      "lang": "zh",
+      "fail": false,
+      "drift": 0,
+      "requests": [
+        "/src/assets/art/map/world_map.webp",
+        "/src/assets/art/environments/env_wilds_core.webp"
+      ],
+      "focusRestored": true,
+      "unchanged": true
+    },
+    {
+      "lang": "zh",
+      "fail": true,
+      "drift": 0,
+      "requests": [
+        "/src/assets/art/map/world_map.webp",
+        "/src/assets/art/environments/env_wilds_core.webp"
+      ],
+      "focusRestored": true,
+      "unchanged": true
+    },
+    {
+      "lang": "en",
+      "fail": false,
+      "drift": 0,
+      "requests": [
+        "/src/assets/art/map/world_map.webp",
+        "/src/assets/art/environments/env_wilds_core.webp"
+      ],
+      "focusRestored": true,
+      "unchanged": true
+    },
+    {
+      "lang": "en",
+      "fail": true,
+      "drift": 0,
+      "requests": [
+        "/src/assets/art/map/world_map.webp",
+        "/src/assets/art/environments/env_wilds_core.webp"
+      ],
+      "focusRestored": true,
+      "unchanged": true
+    }
+  ],
+  "assets": 40,
+  "insignia": [
+    "angel-wings.svg",
+    "anvil.svg",
+    "bleeding-eye.svg",
+    "broadsword.svg",
+    "lotus.svg",
+    "potion-ball.svg",
+    "skull-crossed-bones.svg"
+  ],
+  "checkMapDialog": true,
+  "checkSession": true
+}

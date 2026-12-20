@@ -1,0 +1,79 @@
+{
+  "sanity": [
+    {
+      "sanity": 35,
+      "level": "steady",
+      "paths": 30
+    },
+    {
+      "sanity": 34,
+      "level": "low",
+      "paths": 30
+    },
+    {
+      "sanity": 20,
+      "level": "low",
+      "paths": 30
+    },
+    {
+      "sanity": 19,
+      "level": "critical",
+      "paths": 30
+    }
+  ],
+  "settings": [
+    {
+      "ui": true,
+      "reduce": false
+    },
+    {
+      "ui": false,
+      "reduce": true
+    },
+    {
+      "ui": true,
+      "reduce": false
+    },
+    {
+      "ui": false,
+      "reduce": true
+    },
+    {
+      "ui": false,
+      "reduce": false
+    }
+  ],
+  "touch": [
+    "zoom buttons",
+    "pinch",
+    "pan",
+    "reset",
+    "drag without action",
+    "tap to move"
+  ],
+  "type": {
+    "cover": [
+      "Ma Shan Zheng"
+    ],
+    "chapter": [
+      "Ma Shan Zheng",
+      "STXingkai"
+    ],
+    "scene": [
+      "Noto Serif SC"
+    ],
+    "relic": [
+      "ZCOOL XiaoWei"
+    ]
+  },
+  "textOnly": true,
+  "satchel": [
+    "disabled choice costs",
+    "durability",
+    "comparison",
+    "equip",
+    "ingredients",
+    "cook"
+  ],
+  "knownNodes": 14
+}

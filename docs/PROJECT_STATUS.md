@@ -1,5 +1,13 @@
 # 项目交接与工程状态
 
+## V0.5.1 荒野手记 · 本地验收完成，未发布
+
+沿用 `feat/v060-interaction-immersion` 的最新工作树，基准 `275f657`，验收时 HEAD 为 `196db96`，另含未提交文件。并行批次已带入部分展示片段，交接时须一起保留新增组件、样式、图标与锁文件。旧章节反映各批次当时的状态。
+
+第二轮已补齐毛笔标题、宋体叙事、站酷小薇道具名及旧纸撕边。交付时请包含 `public/type/` 的字形与许可、`public/paper/` 及 `src/folio.css`。
+
+本轮类型检查、生产构建、520 项自动化、原画 40 份、中文和英文各 560 项点击、140 组浏览器布局及双语六胜两死均通过。未验收实体设备、真实外部服务或预生成 WAV。详见[验收与修改清单](ui/v051-acceptance-report.md)和[截图对照](ui/v051-comparison.html)。
+
 ## V0.6.0 全面交互与沉浸体验工程（`feat/v060-interaction-immersion` · 待本地验收）· 2026-12-20
 
 独立分支 `feat/v060-interaction-immersion` 基于 `integration/v050-full`（`3cd3672`）在独立 worktree（`D:\codex\2026-12-19\whispering-wilds-v0-5-0-ui\work\v060-interaction-immersion`）完成全部 6 个批次代码、回归测试与交付文档，暂未合并 `main`、未推送、未打发布标签、未删除历史分支与 worktree。

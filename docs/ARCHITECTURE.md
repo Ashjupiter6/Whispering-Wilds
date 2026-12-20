@@ -2,6 +2,12 @@
 
 本文记录 V0.5.0 统一集成基线与 V0.6.0 表现层扩展的规则边界。代码链接指向当前工作树。功能统计、已复现的问题和测试边界见[项目交接](PROJECT_STATUS.md)。
 
+## V0.5.1 手记展示层
+
+[手记样式](../src/journal.css)在原有样式后加载。[纸页样式](../src/folio.css)最后加载，按字形使用本地 WOFF2 子集。纸纹由离线脚本预制，纯文字模式关闭纸纹与装饰。App 将现有理智阈值、系统动态偏好和独立表现设置转为视图属性。图文和纯文字共用事件、行动预览与结算。行囊、制作、交易、历史和结局只展示既有字段与计算结果。
+
+[手绘路径](../src/components/InkStrokes.tsx)从节点和连接表生成固定种子曲线。[舆图视窗](../src/components/AtlasViewport.tsx)仅变更 SVG viewBox，手势与点击分离。WildsMap 负责可见性、路径按钮和既有移动回调。第三方图标使用站内 SVG 遮罩，署名见 [credits.txt](../public/credits.txt)。
+
 ## V0.6.0 表现层、统一音频与纯文字模式隔离边界
 
 - **提交后派生反馈（Committed-Action Feedback）**：[feedbackEngine.ts](../src/game/feedbackEngine.ts) 仅在 `commitSessionAsync` 返回成功后，基于 `(actionKind, before, after, commitSeq)` 纯函数派生资源增量、物品通知、战斗分级受击、BOSS 转阶段与音效队列，零调用 `Math.random()`，彻底杜绝 React 重渲染、StrictMode、读档刷新、跨标签同步与失败提交触发错误反馈。

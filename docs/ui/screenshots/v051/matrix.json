@@ -1,0 +1,845 @@
+{
+  "checks": [
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "zh",
+      "screen": "title"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "zh",
+      "screen": "adventure"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "zh",
+      "screen": "map"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "zh",
+      "screen": "inventory"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "zh",
+      "screen": "crafting"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "zh",
+      "screen": "character"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "zh",
+      "screen": "chronicle"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "zh",
+      "screen": "settings"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "zh",
+      "screen": "trade"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "zh",
+      "screen": "combat"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "en",
+      "screen": "title"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "en",
+      "screen": "adventure"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "en",
+      "screen": "map"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "en",
+      "screen": "inventory"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "en",
+      "screen": "crafting"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "en",
+      "screen": "character"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "en",
+      "screen": "chronicle"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "en",
+      "screen": "settings"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "en",
+      "screen": "trade"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "lang": "en",
+      "screen": "combat"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "zh",
+      "screen": "title"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "zh",
+      "screen": "adventure"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "zh",
+      "screen": "map"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "zh",
+      "screen": "inventory"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "zh",
+      "screen": "crafting"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "zh",
+      "screen": "character"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "zh",
+      "screen": "chronicle"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "zh",
+      "screen": "settings"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "zh",
+      "screen": "trade"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "zh",
+      "screen": "combat"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "en",
+      "screen": "title"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "en",
+      "screen": "adventure"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "en",
+      "screen": "map"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "en",
+      "screen": "inventory"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "en",
+      "screen": "crafting"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "en",
+      "screen": "character"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "en",
+      "screen": "chronicle"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "en",
+      "screen": "settings"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "en",
+      "screen": "trade"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "lang": "en",
+      "screen": "combat"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "zh",
+      "screen": "title"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "zh",
+      "screen": "adventure"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "zh",
+      "screen": "map"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "zh",
+      "screen": "inventory"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "zh",
+      "screen": "crafting"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "zh",
+      "screen": "character"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "zh",
+      "screen": "chronicle"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "zh",
+      "screen": "settings"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "zh",
+      "screen": "trade"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "zh",
+      "screen": "combat"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "en",
+      "screen": "title"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "en",
+      "screen": "adventure"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "en",
+      "screen": "map"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "en",
+      "screen": "inventory"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "en",
+      "screen": "crafting"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "en",
+      "screen": "character"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "en",
+      "screen": "chronicle"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "en",
+      "screen": "settings"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "en",
+      "screen": "trade"
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "lang": "en",
+      "screen": "combat"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "zh",
+      "screen": "title"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "zh",
+      "screen": "adventure"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "zh",
+      "screen": "map"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "zh",
+      "screen": "inventory"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "zh",
+      "screen": "crafting"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "zh",
+      "screen": "character"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "zh",
+      "screen": "chronicle"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "zh",
+      "screen": "settings"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "zh",
+      "screen": "trade"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "zh",
+      "screen": "combat"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "en",
+      "screen": "title"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "en",
+      "screen": "adventure"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "en",
+      "screen": "map"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "en",
+      "screen": "inventory"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "en",
+      "screen": "crafting"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "en",
+      "screen": "character"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "en",
+      "screen": "chronicle"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "en",
+      "screen": "settings"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "en",
+      "screen": "trade"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "lang": "en",
+      "screen": "combat"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "zh",
+      "screen": "title"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "zh",
+      "screen": "adventure"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "zh",
+      "screen": "map"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "zh",
+      "screen": "inventory"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "zh",
+      "screen": "crafting"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "zh",
+      "screen": "character"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "zh",
+      "screen": "chronicle"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "zh",
+      "screen": "settings"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "zh",
+      "screen": "trade"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "zh",
+      "screen": "combat"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "en",
+      "screen": "title"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "en",
+      "screen": "adventure"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "en",
+      "screen": "map"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "en",
+      "screen": "inventory"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "en",
+      "screen": "crafting"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "en",
+      "screen": "character"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "en",
+      "screen": "chronicle"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "en",
+      "screen": "settings"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "en",
+      "screen": "trade"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "lang": "en",
+      "screen": "combat"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "zh",
+      "screen": "title"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "zh",
+      "screen": "adventure"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "zh",
+      "screen": "map"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "zh",
+      "screen": "inventory"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "zh",
+      "screen": "crafting"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "zh",
+      "screen": "character"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "zh",
+      "screen": "chronicle"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "zh",
+      "screen": "settings"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "zh",
+      "screen": "trade"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "zh",
+      "screen": "combat"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "en",
+      "screen": "title"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "en",
+      "screen": "adventure"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "en",
+      "screen": "map"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "en",
+      "screen": "inventory"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "en",
+      "screen": "crafting"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "en",
+      "screen": "character"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "en",
+      "screen": "chronicle"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "en",
+      "screen": "settings"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "en",
+      "screen": "trade"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "en",
+      "screen": "combat"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "zh",
+      "screen": "title"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "zh",
+      "screen": "adventure"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "zh",
+      "screen": "map"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "zh",
+      "screen": "inventory"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "zh",
+      "screen": "crafting"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "zh",
+      "screen": "character"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "zh",
+      "screen": "chronicle"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "zh",
+      "screen": "settings"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "zh",
+      "screen": "trade"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "zh",
+      "screen": "combat"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "en",
+      "screen": "title"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "en",
+      "screen": "adventure"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "en",
+      "screen": "map"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "en",
+      "screen": "inventory"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "en",
+      "screen": "crafting"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "en",
+      "screen": "character"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "en",
+      "screen": "chronicle"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "en",
+      "screen": "settings"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "en",
+      "screen": "trade"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "lang": "en",
+      "screen": "combat"
+    }
+  ],
+  "failures": []
+}

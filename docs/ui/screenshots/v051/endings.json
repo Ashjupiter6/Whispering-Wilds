@@ -1,0 +1,98 @@
+[
+  {
+    "lang": "zh",
+    "ending": "VICTORY_BEACON",
+    "art": "ending_escape",
+    "committed": true
+  },
+  {
+    "lang": "zh",
+    "ending": "VICTORY_COVENANT",
+    "art": "ending_covenant",
+    "committed": true
+  },
+  {
+    "lang": "zh",
+    "ending": "VICTORY_DAWN_WARDEN",
+    "art": "ending_dawn_warden",
+    "committed": true
+  },
+  {
+    "lang": "zh",
+    "ending": "VICTORY_VERDANT_CYCLE",
+    "art": "ending_verdant_cycle",
+    "committed": true
+  },
+  {
+    "lang": "zh",
+    "ending": "VICTORY_ABYSSAL_SOVEREIGN",
+    "art": "ending_abyssal_sovereign",
+    "committed": true
+  },
+  {
+    "lang": "zh",
+    "ending": "VICTORY_ASHEN_LONER",
+    "art": "ending_ashen_loner",
+    "committed": true
+  },
+  {
+    "lang": "zh",
+    "ending": "DEATH_NORMAL",
+    "art": "blizzard",
+    "committed": true
+  },
+  {
+    "lang": "zh",
+    "ending": "DEVOURED_BY_WILDS",
+    "art": "blizzard",
+    "committed": true
+  },
+  {
+    "lang": "en",
+    "ending": "VICTORY_BEACON",
+    "art": "ending_escape",
+    "committed": true
+  },
+  {
+    "lang": "en",
+    "ending": "VICTORY_COVENANT",
+    "art": "ending_covenant",
+    "committed": true
+  },
+  {
+    "lang": "en",
+    "ending": "VICTORY_DAWN_WARDEN",
+    "art": "ending_dawn_warden",
+    "committed": true
+  },
+  {
+    "lang": "en",
+    "ending": "VICTORY_VERDANT_CYCLE",
+    "art": "ending_verdant_cycle",
+    "committed": true
+  },
+  {
+    "lang": "en",
+    "ending": "VICTORY_ABYSSAL_SOVEREIGN",
+    "art": "ending_abyssal_sovereign",
+    "committed": true
+  },
+  {
+    "lang": "en",
+    "ending": "VICTORY_ASHEN_LONER",
+    "art": "ending_ashen_loner",
+    "committed": true
+  },
+  {
+    "lang": "en",
+    "ending": "DEATH_NORMAL",
+    "art": "blizzard",
+    "committed": true
+  },
+  {
+    "lang": "en",
+    "ending": "DEVOURED_BY_WILDS",
+    "art": "blizzard",
+    "committed": true
+  }
+]
