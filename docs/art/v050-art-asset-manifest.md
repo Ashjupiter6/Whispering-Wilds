@@ -1,4 +1,6 @@
-# Whispering Wilds V0.5.0 美术资产清单（第一批 + 第二批）
+# Whispering Wilds V0.5.0 美术资产清单（四批统一集成）
+
+统一集成分支 `integration/v050-full` 保留 `94e4266` 的全部原件。生产构建逐文件核对 35 个 WebP 与 5 个 SVG，共 2,903,204 字节。五个装饰分别用于舆图纸纹、分隔线、标题火漆、按钮边框和当前节点图钉。
 
 - **开发分支**：`feat/v050-art-assets`（基于 V0.5.0 UI 缺陷修复基线 `a9615c0`，未修改 `main`）
 - **视觉基准**：**古老暗黑奇幻冒险手记**（半写实手绘插画，低饱和度；主色调为墨黑 `#151310`、炭灰 `#2b2723`、雾白 `#d8d2c7`、旧纸米黄 `#e4d8bf`，辅以少量暖黄灯光 `#d4a259` 与暗红 `#8c322a` 点缀；远景柔化、薄雾纵深、旧纸颗粒与褪色纹理；禁止大面积墨绿/青绿、禁止 3D 建模、禁止传统国画山水卷轴构图）
@@ -9,7 +11,7 @@
 
 ```text
 src/assets/art/
-├── manifest.ts                     # 类型化资产注册表（世界地图、7 区域、12 物品图标与 5 UI 件）
+├── manifest.ts                     # 类型化资产注册表（世界地图、7 区域、19 物品图标、2 肖像、6 结局与 5 UI 件）
 ├── map/
 │   └── world_map.webp              # 世界地图底层羊皮纸地形图
 ├── environments/
@@ -26,6 +28,8 @@ src/assets/art/
 │   ├── wax_seal.svg                # 暗金/暗红罗盘印章
 │   ├── button_ornament.svg         # 手绘按钮装饰框
 │   └── map_pin.svg                 # 暗红舆图图钉与小旗
+├── npcs/                          # 艾琳与马罗肖像
+├── endings/                       # 六种胜利结局
 └── items/
     ├── icon_food_meat.webp         # 基础食物：熏烤野味与肉干
     ├── icon_food_berry.webp        # 基础食物：荒野浆果与块茎
@@ -39,6 +43,13 @@ src/assets/art/
     ├── icon_weapon_dagger.webp     # 基础武器：锈蚀匕首与短刃
     ├── icon_weapon_spear.webp      # 基础武器：猎骨长矛与长柄战刃
     ├── icon_weapon_axe.webp        # 基础武器：霜铁战斧与重型战器
+    ├── icon_flower_dark.webp
+    ├── icon_flower_wild.webp
+    ├── icon_spell_tome.webp
+    ├── icon_tool_lantern.webp
+    ├── icon_weapon_antler.webp
+    ├── icon_weapon_cursed.webp
+    ├── icon_weapon_life.webp
     └── README.md                   # 物品图标体系规格说明
 ```
 
@@ -106,7 +117,7 @@ src/assets/art/
 | 结局插画 | `ending_abyssal_sovereign` | `src/assets/art/endings/ending_abyssal_sovereign.webp` | 1280×720 | WebP | 146,246 B (142.8 KB) | 82.9% | `EndChronicleCard.tsx`（深渊王座 · `VICTORY_ABYSSAL_SOVEREIGN`） |
 | 结局插画 | `ending_ashen_loner` | `src/assets/art/endings/ending_ashen_loner.webp` | 1280×720 | WebP | 151,998 B (148.4 KB) | 82.6% | `EndChronicleCard.tsx`（灰烬孤行 · `VICTORY_ASHEN_LONER`） |
 
-> **全量收官总计**：世界地图（1）+ 区域环境（7）+ UI 矢量件（5）+ 物品图标（19）+ NPC 肖像（2）+ 6 种结局插画（6）= **40 件原创统一风格资产，总压缩体积仅 2.80 MB**。
+> **全量收官总计**：世界地图（1）+ 区域环境（7）+ UI 矢量件（5）+ 物品图标（19）+ NPC 肖像（2）+ 6 种结局插画（6）= **40 件原创统一风格资产，文件总量 2.77 MiB**。
 
 ## 六、14 节点与 7 张区域插画映射关系
 
