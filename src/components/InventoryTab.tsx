@@ -9,11 +9,11 @@ import {
   Utensils,
   Wrench,
 } from 'lucide-react';
-import { getWeaponAtkBonus, isUsableWeapon } from '../game/combat.ts';
-import { COMBAT_CONFIG, RESOURCE_CONFIG, STATUS_CONFIG } from '../game/config.ts';
+import { getWeaponAtkBonus, isUsableWeapon, sugarcaneStatus } from '../game/combat.ts';
+import { RESOURCE_CONFIG } from '../game/config.ts';
 import { FLOWERS_CATALOG } from '../game/data/flowers.ts';
 import { ITEMS_CATALOG } from '../game/data/items.ts';
-import { supplyUseError } from '../game/engine.ts';
+import { applyCoatingToWeapon, enhanceWeaponWithStone, repairWeaponWithWhetstone, supplyUseError } from '../game/engine.ts';
 import { getUiCopy } from '../game/i18n.ts';
 import type { FlowerId, GameState, Language } from '../game/types.ts';
 import { CraftingTab } from './CraftingTab.tsx';
@@ -61,9 +61,6 @@ export function InventoryTab({
     return cat !== 'weapon' && cat !== 'food' && cat !== 'flower';
   });
 
-  const hasWhetstone = state.inventory.some((it) => it.itemId === 'whetstone' && it.quantity > 0);
-  const hasEnhanceStone = state.inventory.some((it) => it.itemId === 'enhance_stone' && it.quantity > 0);
-  const hasCoating = state.inventory.some((it) => it.itemId === 'reinforced_coating' && it.quantity > 0);
 
   const filters: Array<{ id: SatchelFilter; label: string; count: number }> = [
     { id: 'all', label: copy.filterAll, count: state.inventory.length },
@@ -158,58 +155,13 @@ export function InventoryTab({
               const isEquipped = usable && state.equippedWeaponInstanceId === item.instanceId;
               const broken = item.durability !== undefined && item.durability <= 0;
               const totalAtk = getWeaponAtkBonus(item);
-              const canEnhance =
-                item.quantity > 0 &&
-                hasEnhanceStone &&
-                (item.enhanceLevel ?? 0) < COMBAT_CONFIG.enhanceMaxLevel;
-              const canRepair =
-                item.quantity > 0 &&
-                hasWhetstone &&
-                (item.durability ?? 0) < (item.maxDurability ?? 1);
+              const repairReason = repairWeaponWithWhetstone(state, item.instanceId).error?.[lang];
+              const enhanceReason = enhanceWeaponWithStone(state, item.instanceId).error?.[lang];
+              const coatReason = onCoatWeapon && applyCoatingToWeapon(state, item.instanceId).error?.[lang];
+              const canRepair = !repairReason;
+              const canEnhance = !enhanceReason;
+              const canCoat = !coatReason;
               const hasActiveCoating = (item.coatingCombatsLeft ?? 0) > 0;
-              const canCoat = Boolean(
-                onCoatWeapon && item.quantity > 0 && hasCoating && !hasActiveCoating
-              );
-              const repairReason = !canRepair
-                ? item.quantity <= 0
-                  ? lang === 'zh'
-                    ? '无可用数量'
-                    : 'None available'
-                  : (item.durability ?? 0) >= (item.maxDurability ?? 1)
-                    ? lang === 'zh'
-                      ? '耐久已满'
-                      : 'Full durability'
-                    : lang === 'zh'
-                      ? '缺少磨刀石'
-                      : 'Needs Whetstone'
-                : undefined;
-              const enhanceReason = !canEnhance
-                ? item.quantity <= 0
-                  ? lang === 'zh'
-                    ? '无可用数量'
-                    : 'None available'
-                  : (item.enhanceLevel ?? 0) >= COMBAT_CONFIG.enhanceMaxLevel
-                    ? lang === 'zh'
-                      ? '已达强化上限'
-                      : 'Max enhancement'
-                    : lang === 'zh'
-                      ? '缺少强化石'
-                      : 'Needs Enhance Stone'
-                : undefined;
-              const coatReason =
-                onCoatWeapon && !canCoat
-                  ? hasActiveCoating
-                    ? lang === 'zh'
-                      ? '已有生效涂层'
-                      : 'Already coated'
-                    : !hasCoating
-                      ? lang === 'zh'
-                        ? '缺少强化涂层'
-                        : 'Needs Coating'
-                      : lang === 'zh'
-                        ? '无可用数量'
-                        : 'None available'
-                  : undefined;
               const weaponHints: string[] = [];
               if (repairReason) {
                 weaponHints.push(lang === 'zh' ? `修复：${repairReason}` : `Repair: ${repairReason}`);
@@ -387,9 +339,7 @@ export function InventoryTab({
                 item.itemId === 'own_flesh' && state.sanity >= RESOURCE_CONFIG.cannibalSanityThreshold;
               const disabled = state.statuses.nauseaActions > 0 || isOwnFleshBlocked;
               const isSugarcane = item.itemId === 'sugarcane';
-              const caneRatio = isSugarcane
-                ? (item.charges ?? 1) / Math.max(1, item.maxCharges ?? STATUS_CONFIG.sugarcaneMaxUses)
-                : 0;
+              const cane = sugarcaneStatus(item);
               return (
                 <div
                   key={item.instanceId}
@@ -408,10 +358,10 @@ export function InventoryTab({
                     {isSugarcane && (
                       <div className="mt-1 font-ledger text-[10.5px] text-[#cfd6ac]">
                         {lang === 'zh'
-                          ? `剩余长度：${item.charges}/${item.maxCharges} (${Math.round(caneRatio * 100)}%) ${
-                              caneRatio > 0.5 ? '· 战斗追加打击生效中' : '· 不足50%无追加打击'
+                          ? `剩余长度：${cane.current}/${cane.max} (${Math.round(cane.ratio * 100)}%) ${
+                              cane.active ? '· 战斗追加打击生效中' : '· 当前无追加打击'
                             }`
-                          : `Length: ${item.charges}/${item.maxCharges} (${Math.round(caneRatio * 100)}%)`}
+                          : `Length: ${cane.current}/${cane.max} (${Math.round(cane.ratio * 100)}%) · ${cane.active ? 'Bonus strike active' : 'No bonus strike'}`}
                       </div>
                     )}
                     <p className="mt-1 font-prose text-xs text-[#b4ada0]">{def.description[lang]}</p>

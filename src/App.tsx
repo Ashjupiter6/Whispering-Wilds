@@ -32,6 +32,7 @@ import {
   sellItemToTradeSession,
   useSupplyItem,
 } from './game/engine.ts';
+import { previewChoice } from './game/actionPreviews.ts';
 import { getVisibleEventChoices } from './game/events/conditions.ts';
 import { getUiCopy } from './game/i18n.ts';
 import { MAX_IMPROVISE_CHARS } from './game/sharedCatalog.ts';
@@ -930,6 +931,17 @@ export default function App() {
   const currentNode = MAP_NODES[state.currentNodeId];
   const freezeActions = isActing || pendingTerminal !== null;
 
+  const previousTab = useRef(activeTab);
+  const contentRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (previousTab.current === activeTab) return;
+    previousTab.current = activeTab;
+    const battle = document.getElementById('text-combat');
+    (battle ?? contentRef.current)?.focus({ preventScroll: true });
+    if (battle) battle.scrollIntoView({ block: 'start' });
+    else window.scrollTo(0, 0);
+  }, [activeTab]);
+
   const tabLoadingFallback = (
     <div className="flex min-h-[260px] items-center justify-center gap-2 font-ledger text-xs text-[#9d9689]">
       <Loader2 className="h-4 w-4 animate-spin text-[#c9a66b]" />
@@ -941,7 +953,7 @@ export default function App() {
     <div className="flex min-h-dvh flex-col items-center justify-between px-2 py-2 sm:px-4 sm:py-4">
       <main
         key={hitShakeKey > 0 ? `shake-${hitShakeKey}` : 'folio'}
-        className={`ink-stage flex w-full max-w-[1220px] flex-1 flex-col overflow-hidden rounded-[2px] ${
+        className={`ink-stage flex w-full max-w-[1220px] flex-1 flex-col rounded-[2px] ${
           isLowSanity ? 'ink-stage-low-sanity' : ''
         } ${hitShakeKey > 0 && !reducedMotion ? 'animate-hit-shake' : ''}`}
       >
@@ -1038,8 +1050,13 @@ export default function App() {
               </div>
             )}
 
+            {isActing && (
+              <p role="status" className="px-4 py-2 text-xs text-[#e0c389]">
+                {lang === 'zh' ? '正在处理行动，请稍候…' : 'Resolving action, please wait…'}
+              </p>
+            )}
             {/* 主内容区 */}
-            <div className="flex-1">
+            <div ref={contentRef} tabIndex={-1} className="min-w-0 flex-1">
               {state.phase === 'VICTORY' || state.phase === 'GAME_OVER' ? (
                 <EndChronicleCard
                   lang={lang}
@@ -1054,7 +1071,7 @@ export default function App() {
                 /* 概念图核心布局：左 ~60% 冒险剧情/纯文字战斗，右 ~40% 羊皮纸荒野舆图 */
                 <div className="grid min-h-[580px] grid-cols-1 lg:grid-cols-12">
                   {/* 左侧 ~60%：环境、剧情、行动选项与纯文字战斗 */}
-                  <section className="flex flex-col gap-4 border-b border-[#c9a66b]/15 p-4 sm:p-6 lg:col-span-7 lg:border-b-0 lg:border-r">
+                  <section className="flex min-w-0 flex-col gap-4 border-b border-[#c9a66b]/15 p-4 sm:p-6 lg:col-span-7 lg:border-b-0 lg:border-r">
                     {state.lastOutcome && (
                       <section
                         key={state.lastOutcome.turnStamp}
@@ -1189,75 +1206,36 @@ export default function App() {
                         {/* 编号菱形行动选项（匹配概念图） */}
                         <div className="flex flex-col gap-2">
                           {(() => {
-                            const visibleChoices = getVisibleEventChoices(currentEvent, state, world);
-                            const checkEndingUnmet = (choiceId: string): boolean => {
-                              if (choiceId === 'ending_dawn_warden') {
-                                return !(
-                                  (state.factionReputations.wanderers ?? 0) >= 6 ||
-                                  (state.factionReputations.frost_kin ?? 0) >= 6 ||
-                                  state.companion?.npcId === 'erin' ||
-                                  state.companion?.npcId === 'kael'
-                                );
-                              }
-                              if (choiceId === 'ending_verdant_cycle') {
-                                const hasNatureRelic = state.inventory.some(
-                                  (i) => i.quantity > 0 && (i.itemId === 'life_blade' || i.itemId === 'tree_heart')
-                                );
-                                return !(
-                                  (state.factionReputations.wild_spirits ?? 0) >= 6 ||
-                                  (state.factionReputations.mycelium ?? 0) >= 6 ||
-                                  hasNatureRelic
-                                );
-                              }
-                              if (choiceId === 'ending_abyssal_sovereign') {
-                                return !(
-                                  (state.factionReputations.darkkin_court ?? 0) >= 6 ||
-                                  state.flowerLanguage.permanent.includes('shadow_meld') ||
-                                  state.wildsCall >= 75 ||
-                                  state.companion?.npcId === 'nyx'
-                                );
-                              }
-                              return false;
-                            };
-                            const firstFeaturedIdx = visibleChoices.findIndex(
-                              ({ choice, availability: av }) =>
-                                !freezeActions && !av.disabledReason && !checkEndingUnmet(choice.id)
+                            const choices = getVisibleEventChoices(currentEvent, state, world).map(entry => ({
+                              ...entry,
+                              ...previewChoice(state, world, currentEvent, entry.choice),
+                            }));
+                            const firstFeaturedIdx = choices.findIndex(
+                              ({ unmet, availability }) => !availability.disabledReason && !unmet
                             );
-                            return visibleChoices.map(
-                              ({ choice, displayIndex, availability: av }, idx) => {
+                            return choices.map(
+                              ({ choice, displayIndex, availability: av, unmet, delta }, idx) => {
                                 const disabled = freezeActions || Boolean(av.disabledReason);
                                 const pickedBefore = state.multiEventPickedChoiceIds.includes(choice.id);
-                                const unmetEnding = checkEndingUnmet(choice.id);
-                                const baseHint = !av.disabledReason ? choice.hint?.[lang] : undefined;
-                                const staminaCost = choice.staminaCost ?? 0;
-                                const hintMentionsStamina = baseHint
-                                  ? /体力|stamina/i.test(baseHint)
-                                  : false;
-                                const staminaPrefix =
-                                  !av.disabledReason && staminaCost > 0 && !hintMentionsStamina
-                                    ? state.flowerLanguage.inversionActionsLeft > 0
-                                      ? lang === 'zh'
-                                        ? `颠倒：体力 +${staminaCost}`
-                                        : `Inverted: +${staminaCost} Stamina`
-                                      : lang === 'zh'
-                                        ? `消耗 ${staminaCost} 体力`
-                                        : `-${staminaCost} Stamina`
-                                    : undefined;
-                                const costLabel =
-                                  staminaPrefix && baseHint
-                                    ? `${staminaPrefix} · ${baseHint}`
-                                    : staminaPrefix ?? baseHint;
-                                const subLabel = av.disabledReason
-                                  ? av.disabledReason[lang]
-                                  : unmetEnding
-                                    ? lang === 'zh'
-                                      ? `未达标 · 尝试仍消耗 ${staminaCost} 体力且不会触发该结局`
-                                      : `Unmet requirements · Attempting still costs ${staminaCost} Stamina and will not trigger this ending`
-                                    : pickedBefore
-                                      ? lang === 'zh'
-                                        ? '✓ 已探查过'
-                                        : '✓ Done'
-                                      : undefined;
+                                const hint = choice.hint?.[lang];
+                                const zh = lang === 'zh';
+                                const change = delta === null ? '' : `${delta > 0 ? '+' : ''}${delta}`;
+                                const spend = change && (zh ? `体力 ${change}` : `${change} Stamina`);
+                                // Preserve narrative hints. Suppress only a separate, redundant base fee.
+                                const detail = hint?.split(' · ').filter(part =>
+                                  !spend || (part !== `消耗 ${choice.staminaCost} 体力` &&
+                                    part !== `-${choice.staminaCost} Stamina`)
+                                ).join(' · ');
+                                const base = spend && delta !== -(choice.staminaCost ?? 0) &&
+                                  detail && /体力|stamina/i.test(detail);
+                                const costLabel = av.disabledReason ? undefined : [
+                                  spend,
+                                  base ? (zh ? '基础说明：' : 'Base hint: ') + detail : detail,
+                                ].filter(Boolean).join(' · ');
+                                const subLabel = av.disabledReason?.[lang] ?? (unmet
+                                  ? zh ? '条件未达标，尝试会推进回合且无法达成此结局'
+                                    : 'Requirements unmet. Trying spends a turn without reaching this ending.'
+                                  : pickedBefore ? (zh ? '✓ 已探查过' : '✓ Done') : undefined);
                                 return (
                                   <DiamondChoiceButton
                                     key={choice.id}
@@ -1266,7 +1244,7 @@ export default function App() {
                                     costLabel={costLabel}
                                     subLabel={subLabel}
                                     disabled={disabled}
-                                    featured={idx === firstFeaturedIdx && !disabled && !unmetEnding}
+                                    featured={idx === firstFeaturedIdx && !disabled && !unmet && !state.statuses.randomizeNextChoice}
                                     onClick={() => void handleChoiceSelect(choice.id)}
                                   />
                                 );
@@ -1340,7 +1318,7 @@ export default function App() {
                           <div className="mt-1.5 flex items-center justify-between font-ledger text-[10.5px] text-[#8c8578]">
                             <span className="inline-flex items-center gap-1">
                               <Sparkles className="h-3 w-3 text-[#c9a66b]" />
-                              {copy.improviseHint}
+                              {!improviseInput.trim() && (lang === 'zh' ? '输入行动后可发送。' : 'Enter an action to send. ')}{copy.improviseHint}
                             </span>
                             <span>
                               {improviseInput.length}/{MAX_IMPROVISE_CHARS}

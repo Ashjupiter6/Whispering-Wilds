@@ -76,12 +76,15 @@ export function getWeaponAtkBonus(weapon: InventoryItem | null): number {
  * 判断背包内是否持有剩余长度 >50% 的甘蔗（战斗每回合额外攻击一次）
  */
 export function hasActiveSugarcaneBonus(state: GameState): boolean {
-  return state.inventory.some((item) => {
-    if (item.itemId !== 'sugarcane' || item.quantity <= 0) return false;
-    const maxC = item.maxCharges ?? STATUS_CONFIG.sugarcaneMaxUses;
-    const curC = item.charges ?? maxC;
-    return maxC > 0 && curC / maxC > COMBAT_CONFIG.sugarcaneMinLengthRatioExclusive;
-  });
+  return state.inventory.some(item => sugarcaneStatus(item).active);
+}
+
+export function sugarcaneStatus(item: InventoryItem) {
+  const max = item.maxCharges ?? STATUS_CONFIG.sugarcaneMaxUses;
+  const current = item.charges ?? max;
+  const ratio = max > 0 ? current / max : 0;
+  const active = item.itemId === 'sugarcane' && item.quantity > 0 && ratio > COMBAT_CONFIG.sugarcaneMinLengthRatioExclusive;
+  return { max, current, ratio, active };
 }
 
 /**
@@ -125,6 +128,9 @@ export interface AttackDamagePreview {
   ravenDodgeHalved: boolean;
   finalDamage: number;
   sugarcaneExtraDamage: number;
+  totalDamage: number;
+  baseScaledDamage: number;
+  caneScaledDamage: number;
   isArmed: boolean;
   isCursedBlade: boolean;
 }
@@ -262,6 +268,7 @@ export function computePhysicalDamagePreview(state: GameState): AttackDamagePrev
         )
       )
     : 0;
+  const caneScaledDamage = sugarcaneExtraDamage;
   if ((pillbugShellHalved || ravenDodgeHalved) && sugarcaneExtraDamage > 0) {
     sugarcaneExtraDamage = Math.max(1, Math.ceil(sugarcaneExtraDamage / 2));
   }
@@ -289,6 +296,9 @@ export function computePhysicalDamagePreview(state: GameState): AttackDamagePrev
     ravenDodgeHalved,
     finalDamage,
     sugarcaneExtraDamage,
+    baseScaledDamage,
+    caneScaledDamage,
+    totalDamage: finalDamage + (state.combat && state.combat.enemyHp <= finalDamage ? 0 : sugarcaneExtraDamage),
     isArmed,
     isCursedBlade,
   };
@@ -349,6 +359,7 @@ export function getCombatSpellDisabledReason(
 ): LocalizedText | undefined {
   const spell = SPELLS_CATALOG[spellId];
   if (!spell) return undefined;
+  if (!spell.usableInCombat) return { zh: "仅可在战斗外施放", en: "Only usable outside combat" };
   const { canCast, sanityBlocked } = combatSpellAvailability(state, spellId);
   if (canCast) return undefined;
   if (sanityBlocked) {

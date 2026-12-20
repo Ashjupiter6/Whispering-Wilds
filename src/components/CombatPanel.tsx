@@ -7,6 +7,7 @@ import {
   getCombatSpellDisabledReason,
   getEquippedWeapon,
 } from '../game/combat.ts';
+import { COMBAT_CONFIG } from '../game/config.ts';
 import { ITEMS_CATALOG } from '../game/data/items.ts';
 import { SPELLS_CATALOG } from '../game/data/spells.ts';
 import type { GameState, Language, SpellId } from '../game/types.ts';
@@ -75,6 +76,7 @@ export function CombatPanel({
 
   return (
     <section
+      id="text-combat" tabIndex={-1}
       aria-label={lang === 'zh' ? '纯文字战斗' : 'Text Combat'}
       className="flex flex-col gap-3.5 rounded-[2px] border border-[#b54a3d]/40 bg-[#1d1a16] p-4 text-[#f3ede0]"
     >
@@ -222,10 +224,10 @@ export function CombatPanel({
             </strong>
           </span>
           <span className="font-semibold text-[#e0c389]">
-            {preview.sugarcaneExtraDamage > 0
+            {preview.totalDamage > preview.finalDamage
               ? lang === 'zh'
-                ? `预计物理：主击 ${preview.finalDamage} + 甘蔗 ${preview.sugarcaneExtraDamage}（主击未致死合计 ${preview.finalDamage + preview.sugarcaneExtraDamage}）`
-                : `Est. Phys: ${preview.finalDamage} + Cane ${preview.sugarcaneExtraDamage} (Total ${preview.finalDamage + preview.sugarcaneExtraDamage} if alive)`
+                ? `预计物理：主击 ${preview.finalDamage} + 甘蔗 ${preview.sugarcaneExtraDamage}（预计合计 ${preview.totalDamage}）`
+                : `Est. Phys: ${preview.finalDamage} + Cane ${preview.sugarcaneExtraDamage} (Total ${preview.totalDamage})`
               : lang === 'zh'
                 ? `预计物理伤害 ${preview.finalDamage}`
                 : `Est. Physical ${preview.finalDamage}`}
@@ -233,8 +235,8 @@ export function CombatPanel({
         </div>
         <div className="mt-1 text-[10.5px] text-[#9d9689]">
           {lang === 'zh'
-            ? `公式：(基础${preview.baseCombat} + 武器${preview.weaponAtk}) × 增益${preview.buffMultiplier.toFixed(2)} × 饱食${preview.satietyMultiplier.toFixed(2)}`
-            : `Formula: (${preview.baseCombat} + ${preview.weaponAtk}) × ${preview.buffMultiplier.toFixed(2)} × ${preview.satietyMultiplier.toFixed(2)}`}
+            ? `公式：(基础${preview.baseCombat} + 武器${preview.weaponAtk}) × 增益${preview.buffMultiplier.toFixed(2)} × 饱食${preview.satietyMultiplier.toFixed(2)} → 四舍五入 = ${preview.baseScaledDamage}`
+            : `Formula: (${preview.baseCombat} + ${preview.weaponAtk}) × ${preview.buffMultiplier.toFixed(2)} × ${preview.satietyMultiplier.toFixed(2)} → round = ${preview.baseScaledDamage}`}
           {preview.empowerBonus > 0 && (
             <span className="ml-2 text-[#e0c389]">
               + {lang === 'zh' ? `强力 ${preview.empowerBonus}` : `Empower +${preview.empowerBonus}`}
@@ -271,12 +273,17 @@ export function CombatPanel({
             </span>
           )}
           {preview.sugarcaneExtraDamage > 0 && (
-            <span className="ml-2 text-[#e0c389]">
-              +{' '}
-              {lang === 'zh'
-                ? `甘蔗追加 ${preview.sugarcaneExtraDamage}${preview.pillbugShellHalved || preview.ravenDodgeHalved ? ' (减半向上取整)' : ''}`
-                : `Sugarcane +${preview.sugarcaneExtraDamage}${preview.pillbugShellHalved || preview.ravenDodgeHalved ? ' (halved, ceil)' : ''}`}
-            </span>
+            <div className="mt-1 text-[#e0c389]">
+              {preview.totalDamage === preview.finalDamage
+                ? (lang === 'zh' ? '主击致死，甘蔗不追加' : 'Lethal primary hit. No cane strike.')
+                : <>
+                    {lang === 'zh' ? '甘蔗追加（主击未致死）' : 'Cane if target survives'}
+                    {` (${preview.baseCombat} + ${COMBAT_CONFIG.sugarcaneBonusBaseDamage}) × ${preview.buffMultiplier.toFixed(2)} × ${preview.satietyMultiplier.toFixed(2)} → ${lang === 'zh' ? '四舍五入' : 'round'} = ${preview.caneScaledDamage}`}
+                    {(preview.pillbugShellHalved || preview.ravenDodgeHalved) &&
+                      (lang === 'zh' ? ' → 减半向上取整' : ' → half, ceil')}
+                    {' = '}{preview.sugarcaneExtraDamage}
+                  </>}
+            </div>
           )}
           {preview.isCursedBlade && (
             <span className="ml-2 text-[#d4c3e8]">
@@ -297,10 +304,10 @@ export function CombatPanel({
         >
           <Sword className="h-4 w-4" />
           <span>
-            {preview.disabledReason?.[lang] ??
+            {preview.disabledReason ? (lang === 'zh' ? '物理攻击 · ' : 'Strike · ') + preview.disabledReason[lang] :
               (lang === 'zh'
                 ? `${preview.isCursedBlade ? '咒刃斩击' : '物理攻击'} (${staminaChange}体力 / ${-preview.satietyCost}饱食)`
-                : `Strike (${preview.finalDamage} DMG, ${staminaChange} Stam / ${-preview.satietyCost} Sat)`)}
+                : `Strike (${preview.totalDamage} DMG, ${staminaChange} Stam / ${-preview.satietyCost} Sat)`)}
           </span>
         </button>
 

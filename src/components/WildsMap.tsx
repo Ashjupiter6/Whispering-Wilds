@@ -1,13 +1,15 @@
 import { memo } from 'react';
 import { X, Search, Moon, Skull, Lock, AlertTriangle } from 'lucide-react';
-import { actionStaminaError } from '../game/actionRules.ts';
+import { previewSpend } from '../game/actionPreviews.ts';
 import { RESOURCE_CONFIG } from '../game/config.ts';
 import { MAP_NODES, MAP_NODE_LIST } from '../game/data/map.ts';
-import { computeEffectiveStaminaCost } from '../game/engine.ts';
+import { staminaAfterRest } from '../game/engine.ts';
 import { getAvailableCorpseItems } from '../game/events/worldRelations.ts';
 import { getUiCopy } from '../game/i18n.ts';
 import { RichProse } from './SceneArtwork.tsx';
 import type { GameState, Language, LastOutcome, WorldHistory } from '../game/types.ts';
+
+const signed = (delta: number) => delta > 0 ? `+${delta}` : String(delta);
 
 interface WildsMapProps {
   lang: Language;
@@ -37,32 +39,13 @@ export const WildsMap = memo(function WildsMap({
   const copy = getUiCopy(lang);
   const currentNode = MAP_NODES[state.currentNodeId];
   const isLowSanity = state.sanity < RESOURCE_CONFIG.lowSanityThreshold;
-  const moveCost = computeEffectiveStaminaCost(state, RESOURCE_CONFIG.moveStaminaCost, true);
-  const investigateCost = computeEffectiveStaminaCost(state, RESOURCE_CONFIG.investigateStaminaCost);
-  const inverted = state.flowerLanguage.inversionActionsLeft > 0;
-  const moveGain = inverted && moveCost > 0 ? Math.min(moveCost, state.maxStamina - state.stamina) : 0;
-  const investigateGain =
-    inverted && investigateCost > 0 ? Math.min(investigateCost, state.maxStamina - state.stamina) : 0;
-  const moveError =
-    !inverted && state.stamina < moveCost
-      ? {
-          zh: `体力不足（需 ${moveCost}，当前 ${state.stamina}）`,
-          en: `Not enough Stamina (need ${moveCost})`,
-        }
-      : undefined;
-  const investigateError = actionStaminaError(state, RESOURCE_CONFIG.investigateStaminaCost);
-  const moveDeltaText =
-    moveCost === 0
-      ? '0'
-      : inverted
-        ? `+${moveGain}`
-        : `-${moveCost}`;
-  const investigateDeltaText =
-    investigateCost === 0
-      ? '0'
-      : inverted
-        ? `+${investigateGain}`
-        : `-${investigateCost}`;
+  const move = previewSpend(state, RESOURCE_CONFIG.moveStaminaCost, true);
+  const search = previewSpend(state, RESOURCE_CONFIG.investigateStaminaCost);
+  const moveError = move.error;
+  const investigateError = search.error;
+  const moveDeltaText = signed(move.delta);
+  const investigateDeltaText = signed(search.delta);
+  const restGain = staminaAfterRest(state) - state.stamina;
   const alreadyInvestigated = state.investigatedNodeIds.includes(state.currentNodeId);
 
   const edges: Array<{ from: string; to: string }> = [];
@@ -391,7 +374,7 @@ export const WildsMap = memo(function WildsMap({
                   ? '已调查'
                   : 'Searched'
                 : investigateError
-                  ? investigateError[lang]
+                  ? (lang === 'zh' ? '调查 · ' : 'Search · ') + investigateError[lang]
                   : lang === 'zh'
                     ? `调查 (${investigateDeltaText}体)`
                     : `Search (${investigateDeltaText})`}
@@ -415,8 +398,8 @@ export const WildsMap = memo(function WildsMap({
                   ? '无法睡眠'
                   : 'No Sleep'
                 : lang === 'zh'
-                  ? `休整 (+${RESOURCE_CONFIG.restStaminaGain}体)`
-                  : `Rest (+${RESOURCE_CONFIG.restStaminaGain})`}
+                  ? `休整 (+${restGain}体)`
+                  : `Rest (+${restGain})`}
             </span>
           </button>
         </div>

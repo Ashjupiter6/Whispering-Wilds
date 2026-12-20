@@ -179,7 +179,7 @@ export function HudAndMemory({
       {/* Top Concept-Art Vital Ribbon: Brand Crest + 5 Vitals */}
       <div className="flex flex-col lg:flex-row lg:items-stretch border-b border-[#f3ede0]/10">
         {/* Brand Crest */}
-        <div className="flex items-center justify-between gap-3 px-3.5 py-2 lg:border-r lg:border-[#c9a66b]/20 lg:min-w-[215px]">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2 lg:border-r lg:border-[#c9a66b]/20 lg:min-w-[215px]">
           <div className="flex items-center gap-2.5">
             <span
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#c9a66b]/55 bg-[#1e1b16] text-[#e0c389]"
@@ -213,7 +213,7 @@ export function HudAndMemory({
         </div>
 
         {/* 5 Core Vitals with Bars */}
-        <div className="grid flex-1 grid-cols-2 gap-px bg-[#f3ede0]/10 min-[420px]:grid-cols-3 md:grid-cols-5">
+        <div className="grid flex-1 grid-cols-1 min-[330px]:grid-cols-2 gap-px bg-[#f3ede0]/10 min-[420px]:grid-cols-3 md:grid-cols-5">
           <VitalCell
             icon={<Heart className="h-3.5 w-3.5 text-[#c75c4f]" />}
             label={copy.hp}

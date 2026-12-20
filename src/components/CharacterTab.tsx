@@ -57,7 +57,7 @@ export function CharacterTab({
             <Sword className="h-3.5 w-3.5 text-[#c9a66b]" />
           </div>
           <div className="mt-1 font-ledger text-2xl font-bold text-[#f6f1e6]">
-            {preview.finalDamage}
+            {preview.totalDamage}
           </div>
           <div className="mt-1 font-ledger text-[11px] text-[#c2bbb0]">
             {lang === 'zh'
@@ -71,10 +71,10 @@ export function CharacterTab({
                 ? ' · 化羽闪避 ×0.5'
                 : ' · Feather Dodge ×0.5'
               : ''}
-            {preview.sugarcaneExtraDamage > 0
+            {preview.totalDamage > preview.finalDamage
               ? lang === 'zh'
-                ? ` · 主击 ${preview.finalDamage} + 甘蔗 ${preview.sugarcaneExtraDamage}（主击未致死合计 ${preview.finalDamage + preview.sugarcaneExtraDamage}）`
-                : ` · Primary ${preview.finalDamage} + Cane ${preview.sugarcaneExtraDamage} (${preview.finalDamage + preview.sugarcaneExtraDamage} if non-lethal)`
+                ? ` · 主击 ${preview.finalDamage} + 甘蔗 ${preview.sugarcaneExtraDamage}（主击未致死合计 ${preview.totalDamage}）`
+                : ` · Primary ${preview.finalDamage} + Cane ${preview.sugarcaneExtraDamage} (${preview.totalDamage} if non-lethal)`
               : ''}
           </div>
         </div>

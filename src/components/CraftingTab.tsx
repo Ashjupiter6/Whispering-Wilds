@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Flame, FlaskConical, Hammer } from 'lucide-react';
 import { STATUS_CONFIG } from '../game/config.ts';
 import { COOKING_RECIPES, CRAFT_RECIPES, FIELD_CRAFT_RECIPES, ITEMS_CATALOG } from '../game/data/items.ts';
+import { previewSpend } from '../game/actionPreviews.ts';
 import { canAct } from '../game/actionRules.ts';
 import {
   FREE_ALCHEMY_NODE_IDS,
@@ -209,11 +210,12 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
           </h3>
           <div className="flex flex-col gap-2">
             {forgingRecipes.map((recipe) => {
-              const { ingredients: ingredientStates, effectiveStaminaCost, fireCost, error } =
-                previewCraftRecipe(state, recipe);
+              const { ingredients: ingredientStates, rawStaminaCost, fireCost, error } = previewCraftRecipe(state, recipe);
+              const { delta: change } = previewSpend(state, rawStaminaCost);
+              const effectiveStaminaCost = change > 0 ? '+' + change : String(change);
               const canCraft = !error;
               const costTags: string[] = [];
-              if (effectiveStaminaCost > 0) {
+              if (rawStaminaCost > 0) {
                 costTags.push(lang === 'zh' ? `${effectiveStaminaCost}体力` : `${effectiveStaminaCost} Stam`);
               }
               if (fireCost > 0) {
@@ -353,8 +355,9 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
           </h3>
           <div className="flex flex-col gap-2">
             {alchemyRecipes.map((recipe) => {
-              const { ingredients: ingredientStates, effectiveStaminaCost, freeByShelter, error } =
-                previewCraftRecipe(state, recipe);
+              const { ingredients: ingredientStates, rawStaminaCost, freeByShelter, error } = previewCraftRecipe(state, recipe);
+              const { delta: change } = previewSpend(state, rawStaminaCost);
+              const effectiveStaminaCost = change > 0 ? '+' + change : String(change);
               const canBrew = !error;
               return (
                 <div

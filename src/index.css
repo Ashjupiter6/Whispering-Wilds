@@ -54,7 +54,7 @@
     background-color: var(--ink-void);
     color: var(--paper-light);
     min-height: 100dvh;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   body {
@@ -80,7 +80,13 @@
 }
 
 /* Ink-wash primary shell */
+html { scroll-padding-block: 5rem 8rem; }
+@media (min-width: 40rem) {
+  html { scroll-padding-bottom: 4.5rem; }
+}
+
 .ink-stage {
+  overflow-wrap: anywhere;
   background-color: var(--ink-surface);
   background-image:
     radial-gradient(circle at 25% 18%, rgba(243, 237, 224, 0.03) 0%, transparent 45%),

@@ -60,11 +60,11 @@ export function computeEffectiveStaminaCost(
   return resolved;
 }
 
-export function actionStaminaError(state: GameState, rawCost: number): LocalizedText | undefined {
+export function actionStaminaError(state: GameState, rawCost: number, isMove = false): LocalizedText | undefined {
   if (!Number.isFinite(rawCost) || rawCost < 0) {
     return { zh: '无效的体力消耗', en: 'Invalid stamina cost' };
   }
-  const cost = computeEffectiveStaminaCost(state, rawCost);
+  const cost = computeEffectiveStaminaCost(state, rawCost, isMove);
   if (state.flowerLanguage.inversionActionsLeft <= 0 && state.stamina < cost) {
     return {
       zh: `体力不足（需 ${cost}，当前 ${state.stamina}）`,

@@ -2932,6 +2932,10 @@ export function investigateCurrentNode(
   return finalizeDeathCheck(next, nextWorld, { zh: '调查节点时力竭', en: 'Exhausted while investigating' }, rng);
 }
 
+export function staminaAfterRest(state: GameState) {
+  return clamp(state.stamina + RESOURCE_CONFIG.restStaminaGain, 0, state.maxStamina);
+}
+
 /**
  * 在当前节点扎营休整（低理智 < 35 禁止睡眠）
  */
@@ -2961,7 +2965,7 @@ export function restAtCurrentNode(
   next = {
     ...next,
     turn: nextTurn,
-    stamina: clamp(next.stamina + RESOURCE_CONFIG.restStaminaGain, 0, next.maxStamina),
+    stamina: staminaAfterRest(next),
     satiety: Math.max(0, next.satiety - RESOURCE_CONFIG.restSatietyCost),
   };
 

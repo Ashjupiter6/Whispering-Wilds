@@ -58,7 +58,7 @@ export function BottomNav({
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex min-h-[46px] sm:min-h-[54px] flex-col md:flex-row items-center justify-center gap-0.5 sm:gap-1 md:gap-2 px-1.5 py-2 text-center transition-colors cursor-pointer ${
+              className={`relative flex min-w-0 min-h-[46px] sm:min-h-[54px] flex-col md:flex-row items-center justify-center gap-0.5 sm:gap-1 md:gap-2 px-1.5 py-2 text-center transition-colors cursor-pointer ${
                 active
                   ? 'bg-[#252018] text-[#e6ca91]'
                   : 'bg-[#141311] text-[#c2bbb0] hover:bg-[#1e1b17] hover:text-[#f6f1e6]'
@@ -73,7 +73,7 @@ export function BottomNav({
               <span className={active ? 'text-[#e6ca91]' : 'text-[#9d9689]'}>
                 {item.icon}
               </span>
-              <span className="font-display text-[11px] sm:text-xs md:text-sm font-medium leading-tight tracking-wide break-words">
+              <span className="nav-label min-w-0 max-w-full [overflow-wrap:anywhere] font-display text-[11px] sm:text-xs md:text-sm font-medium leading-tight tracking-wide break-words">
                 {item.label}
               </span>
               {item.badge !== undefined && (
