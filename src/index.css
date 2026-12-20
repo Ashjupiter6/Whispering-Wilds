@@ -140,6 +140,39 @@ html { scroll-padding-block: 5rem 8rem; }
     inset 0 0 0 1px rgba(255, 250, 240, 0.45);
 }
 
+/* V0.6.0 Unified Tactile Button System */
+button:not(:disabled) {
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease,
+    filter 140ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+button:focus-visible {
+  outline: 2px solid rgba(224, 195, 137, 0.85);
+  outline-offset: 2px;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: 75ms;
+}
+
+button:disabled {
+  transform: none !important;
+  filter: none !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ink-btn:hover:not(:disabled) {
+    filter: brightness(1.07);
+    border-color: rgba(224, 195, 137, 0.62);
+  }
+}
+
 /* Concept-art pale-gold active/hover choice ribbon */
 .ink-choice-row {
   position: relative;
@@ -147,10 +180,14 @@ html { scroll-padding-block: 5rem 8rem; }
   border-bottom: 1px solid rgba(201, 166, 107, 0.14);
   background: linear-gradient(90deg, rgba(28, 25, 21, 0.72) 0%, rgba(24, 22, 19, 0.42) 100%);
   color: var(--paper-light);
-  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 160ms ease;
+  transition:
+    background-color 145ms ease,
+    border-color 145ms ease,
+    color 145ms ease,
+    box-shadow 145ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.ink-choice-row:hover:not(:disabled),
 .ink-choice-row:focus-visible:not(:disabled),
 .ink-choice-row-featured:not(:disabled) {
   background: linear-gradient(90deg, #dfc389 0%, #c8a464 56%, #b68e4d 100%);
@@ -161,18 +198,37 @@ html { scroll-padding-block: 5rem 8rem; }
     inset 0 1px 0 rgba(255, 248, 228, 0.55);
 }
 
-.ink-choice-row:hover:not(:disabled) .ink-choice-cost,
 .ink-choice-row:focus-visible:not(:disabled) .ink-choice-cost,
 .ink-choice-row-featured:not(:disabled) .ink-choice-cost {
   color: #2b2113;
 }
 
-.ink-choice-row:hover:not(:disabled) .ink-choice-diamond,
 .ink-choice-row:focus-visible:not(:disabled) .ink-choice-diamond,
 .ink-choice-row-featured:not(:disabled) .ink-choice-diamond {
   background-color: #231d15;
   border-color: #231d15;
   color: #ecd4a2;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ink-choice-row:hover:not(:disabled) {
+    background: linear-gradient(90deg, #dfc389 0%, #c8a464 56%, #b68e4d 100%);
+    border-color: #e9d29f;
+    color: var(--gold-ink);
+    box-shadow:
+      0 4px 18px rgba(0, 0, 0, 0.38),
+      inset 0 1px 0 rgba(255, 248, 228, 0.55);
+  }
+
+  .ink-choice-row:hover:not(:disabled) .ink-choice-cost {
+    color: #2b2113;
+  }
+
+  .ink-choice-row:hover:not(:disabled) .ink-choice-diamond {
+    background-color: #231d15;
+    border-color: #231d15;
+    color: #ecd4a2;
+  }
 }
 
 /* Ink-wash illustration bottom & side fade into dark ink canvas */
@@ -240,16 +296,57 @@ html { scroll-padding-block: 5rem 8rem; }
   }
 }
 
-@keyframes hitShake {
+@keyframes hitShakeLight {
   0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-3px); }
-  55% { transform: translateX(3px); }
+  25% { transform: translateX(-2.5px); }
+  55% { transform: translateX(2.5px); }
   80% { transform: translateX(-1px); }
+}
+
+@keyframes hitShakeHeavy {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+  88% { transform: translateX(1.5px); }
+}
+
+@keyframes heavyEdgeVignette {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes vitalFlashGain {
+  0% { background-color: rgba(201, 166, 107, 0.22); }
+  100% { background-color: transparent; }
+}
+
+@keyframes vitalFlashLoss {
+  0% { background-color: rgba(181, 74, 61, 0.24); }
+  100% { background-color: transparent; }
+}
+
+@keyframes combatHitPulse {
+  0% { border-color: rgba(224, 195, 137, 0.8); }
+  100% { border-color: rgba(181, 74, 61, 0.4); }
 }
 
 @keyframes lowSanityPulse {
   0%, 100% { opacity: 0.82; }
   50% { opacity: 1; }
+}
+
+.vital-bar-fill {
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vital-flash-gain {
+  animation: vitalFlashGain 520ms ease-out;
+}
+
+.vital-flash-loss {
+  animation: vitalFlashLoss 520ms ease-out;
 }
 
 .animate-ink-reveal {
@@ -260,20 +357,37 @@ html { scroll-padding-block: 5rem 8rem; }
   animation: mistDrift 12s ease-in-out infinite;
 }
 
-.animate-hit-shake {
-  animation: hitShake 200ms cubic-bezier(0.16, 1, 0.3, 1);
+.animate-hit-shake-light {
+  animation: hitShakeLight 105ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-hit-shake-heavy {
+  animation: hitShakeHeavy 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-heavy-vignette {
+  animation: heavyEdgeVignette 320ms ease-out forwards;
+}
+
+.animate-combat-hit-pulse {
+  animation: combatHitPulse 220ms ease-out;
 }
 
 .animate-sanity-whisper {
   animation: lowSanityPulse 3s ease-in-out infinite;
 }
 
-/* Reduced-motion support (system preference OR in-app Settings toggle) */
+/* Reduced-motion & UI-animations-off support */
 @media (prefers-reduced-motion: reduce) {
   .animate-ink-reveal,
   .animate-mist-drift,
-  .animate-hit-shake,
-  .animate-sanity-whisper {
+  .animate-hit-shake-light,
+  .animate-hit-shake-heavy,
+  .animate-heavy-vignette,
+  .animate-combat-hit-pulse,
+  .animate-sanity-whisper,
+  .vital-flash-gain,
+  .vital-flash-loss {
     animation: none !important;
   }
   * {
@@ -284,12 +398,23 @@ html { scroll-padding-block: 5rem 8rem; }
 
 [data-reduced-motion="true"] .animate-ink-reveal,
 [data-reduced-motion="true"] .animate-mist-drift,
-[data-reduced-motion="true"] .animate-hit-shake,
-[data-reduced-motion="true"] .animate-sanity-whisper {
+[data-reduced-motion="true"] .animate-hit-shake-light,
+[data-reduced-motion="true"] .animate-hit-shake-heavy,
+[data-reduced-motion="true"] .animate-heavy-vignette,
+[data-reduced-motion="true"] .animate-combat-hit-pulse,
+[data-reduced-motion="true"] .animate-sanity-whisper,
+[data-reduced-motion="true"] .vital-flash-gain,
+[data-reduced-motion="true"] .vital-flash-loss,
+[data-ui-animations="false"] .animate-ink-reveal,
+[data-ui-animations="false"] .animate-mist-drift,
+[data-ui-animations="false"] .animate-combat-hit-pulse,
+[data-ui-animations="false"] .vital-flash-gain,
+[data-ui-animations="false"] .vital-flash-loss {
   animation: none !important;
 }
 
-[data-reduced-motion="true"] * {
+[data-reduced-motion="true"] *,
+[data-ui-animations="false"] * {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }

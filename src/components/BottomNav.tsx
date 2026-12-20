@@ -58,10 +58,10 @@ export function BottomNav({
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex min-w-0 min-h-[46px] sm:min-h-[54px] flex-col md:flex-row items-center justify-center gap-0.5 sm:gap-1 md:gap-2 px-0.5 min-[330px]:px-1.5 py-2 text-center transition-colors cursor-pointer ${
+              className={`ink-btn relative flex min-w-0 min-h-[46px] sm:min-h-[54px] flex-col md:flex-row items-center justify-center gap-0.5 sm:gap-1 md:gap-2 px-0.5 min-[330px]:px-1.5 py-2 text-center cursor-pointer ${
                 active
                   ? 'bg-[#252018] text-[#e6ca91]'
-                  : 'bg-[#141311] text-mist-soft hover:bg-paper-ink hover:text-paper-light'
+                  : 'bg-[#141311] text-mist-soft'
               }`}
             >
               {active && (

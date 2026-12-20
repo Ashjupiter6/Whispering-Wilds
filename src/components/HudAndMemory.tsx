@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Heart,
   Zap,
@@ -15,6 +16,7 @@ import {
 import { getModifierDefinition, RESOURCE_CONFIG } from '../game/config.ts';
 import { FLOWER_LANGUAGES_META } from '../game/data/flowers.ts';
 import { MAP_NODES } from '../game/data/map.ts';
+import type { ResourceDeltaItem, ResourceKey } from '../game/feedbackEngine.ts';
 import { getUiCopy } from '../game/i18n.ts';
 import type { GameState, Language } from '../game/types.ts';
 
@@ -32,6 +34,11 @@ interface HudAndMemoryProps {
   worldRememberedPulse: boolean;
   onOpenMobileMap?: () => void;
   showMobileMapToggle?: boolean;
+  resourceDeltas?: readonly ResourceDeltaItem[];
+  resourceDeltaStamp?: number;
+  resourceFeedbackEnabled?: boolean;
+  animationsEnabled?: boolean;
+  hpBarEmphasis?: boolean;
 }
 
 interface VitalItemProps {
@@ -42,6 +49,11 @@ interface VitalItemProps {
   barColor: string;
   danger?: boolean;
   pulse?: boolean;
+  delta?: number;
+  deltaStamp?: number;
+  resourceFeedbackEnabled?: boolean;
+  animationsEnabled?: boolean;
+  emphasizeBar?: boolean;
 }
 
 function VitalCell({
@@ -52,31 +64,71 @@ function VitalCell({
   barColor,
   danger = false,
   pulse = false,
+  delta = 0,
+  deltaStamp = 0,
+  resourceFeedbackEnabled = true,
+  animationsEnabled = true,
+  emphasizeBar = false,
 }: VitalItemProps) {
   const pct = max > 0 ? Math.max(0, Math.min(100, Math.round((current / max) * 100))) : 0;
+  const showDelta = resourceFeedbackEnabled && delta !== 0 && deltaStamp > 0;
+  const isGain = delta > 0;
+
   return (
-    <div className="flex min-w-0 items-center gap-2 bg-[#141311] px-2.5 py-1.5 sm:px-3">
+    <div
+      className={`relative flex min-w-0 items-center gap-2 bg-[#141311] px-2.5 py-1.5 sm:px-3 transition-colors duration-200 ${
+        showDelta
+          ? isGain
+            ? 'vital-flash-gain'
+            : 'vital-flash-loss'
+          : emphasizeBar
+            ? 'vital-flash-loss'
+            : ''
+      }`}
+    >
       <div className="shrink-0 opacity-90">{icon}</div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5 leading-tight">
           <span className="font-display text-[11px] sm:text-xs text-mist-light">
             {label}
           </span>
-          <span
-            className={`font-ledger text-[11px] sm:text-xs font-semibold tabular-nums whitespace-nowrap ${
-              pulse
-                ? 'animate-sanity-whisper text-[#c5addf]'
-                : danger
-                  ? 'text-[#e5877b]'
-                  : 'text-paper-light'
-            }`}
-          >
-            {current}/{max}
-          </span>
+          <div className="flex items-baseline gap-1.5">
+            <AnimatePresence initial={false}>
+              {showDelta && (
+                <motion.span
+                  key={`${deltaStamp}-${delta}`}
+                  initial={animationsEnabled ? { opacity: 0, y: 4 } : false}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={animationsEnabled ? { opacity: 0, y: -4 } : { opacity: 0 }}
+                  transition={{ duration: animationsEnabled ? 0.2 : 0.01 }}
+                  className={`font-ledger text-[10px] font-bold tabular-nums ${
+                    isGain ? 'text-gold-bright' : 'text-[#e5877b]'
+                  }`}
+                >
+                  {isGain ? `+${delta}` : delta}
+                </motion.span>
+              )}
+            </AnimatePresence>
+            <span
+              className={`font-ledger text-[11px] sm:text-xs font-semibold tabular-nums whitespace-nowrap ${
+                pulse
+                  ? 'animate-sanity-whisper text-[#c5addf]'
+                  : danger
+                    ? 'text-[#e5877b]'
+                    : 'text-paper-light'
+              }`}
+            >
+              {current}/{max}
+            </span>
+          </div>
         </div>
-        <div className="mt-1.5 h-[5px] w-full overflow-hidden rounded-[1px] bg-[#2f2b25]">
+        <div
+          className={`mt-1.5 h-[5px] w-full overflow-hidden rounded-[1px] bg-[#2f2b25] ${
+            emphasizeBar ? 'ring-1 ring-[#d46960]/70' : ''
+          }`}
+        >
           <div
-            className="h-full transition-all duration-300"
+            className="vital-bar-fill h-full"
             style={{ width: `${pct}%`, backgroundColor: barColor }}
           />
         </div>
@@ -91,7 +143,18 @@ export function HudAndMemory({
   worldRememberedPulse,
   onOpenMobileMap,
   showMobileMapToggle = false,
+  resourceDeltas = [],
+  resourceDeltaStamp = 0,
+  resourceFeedbackEnabled = true,
+  animationsEnabled = true,
+  hpBarEmphasis = false,
 }: HudAndMemoryProps) {
+  const deltaByKey = new Map<ResourceKey, number>();
+  for (const item of resourceDeltas) {
+    deltaByKey.set(item.key, item.delta);
+  }
+  const goldDelta = deltaByKey.get('gold') ?? 0;
+  const showGoldDelta = resourceFeedbackEnabled && goldDelta !== 0 && resourceDeltaStamp > 0;
   const copy = getUiCopy(lang);
   const currentNode = MAP_NODES[state.currentNodeId];
   const isLowSanity = state.sanity < RESOURCE_CONFIG.lowSanityThreshold;
@@ -221,6 +284,11 @@ export function HudAndMemory({
             max={state.maxHp}
             barColor="var(--vital-hp)"
             danger={state.hp <= 7}
+            delta={deltaByKey.get('hp') ?? 0}
+            deltaStamp={resourceDeltaStamp}
+            resourceFeedbackEnabled={resourceFeedbackEnabled}
+            animationsEnabled={animationsEnabled}
+            emphasizeBar={hpBarEmphasis}
           />
           <VitalCell
             icon={<Zap className="h-3.5 w-3.5 text-[#a4ad79]" />}
@@ -229,6 +297,10 @@ export function HudAndMemory({
             max={state.maxStamina}
             barColor="var(--vital-stamina)"
             danger={isLowStamina}
+            delta={deltaByKey.get('stamina') ?? 0}
+            deltaStamp={resourceDeltaStamp}
+            resourceFeedbackEnabled={resourceFeedbackEnabled}
+            animationsEnabled={animationsEnabled}
           />
           <VitalCell
             icon={<Wheat className="h-3.5 w-3.5 text-[#d4a957]" />}
@@ -237,6 +309,10 @@ export function HudAndMemory({
             max={state.maxSatiety}
             barColor="var(--vital-satiety)"
             danger={state.satiety <= 15}
+            delta={deltaByKey.get('satiety') ?? 0}
+            deltaStamp={resourceDeltaStamp}
+            resourceFeedbackEnabled={resourceFeedbackEnabled}
+            animationsEnabled={animationsEnabled}
           />
           <VitalCell
             icon={<Eye className="h-3.5 w-3.5 text-[#8eb2c7]" />}
@@ -245,6 +321,10 @@ export function HudAndMemory({
             max={state.maxSanity}
             barColor="var(--vital-sanity)"
             pulse={isLowSanity}
+            delta={deltaByKey.get('sanity') ?? 0}
+            deltaStamp={resourceDeltaStamp}
+            resourceFeedbackEnabled={resourceFeedbackEnabled}
+            animationsEnabled={animationsEnabled}
           />
           <VitalCell
             icon={<Moon className="h-3.5 w-3.5 text-[#b197cf]" />}
@@ -252,6 +332,10 @@ export function HudAndMemory({
             current={state.mana}
             max={state.maxMana}
             barColor="var(--vital-mana)"
+            delta={deltaByKey.get('mana') ?? 0}
+            deltaStamp={resourceDeltaStamp}
+            resourceFeedbackEnabled={resourceFeedbackEnabled}
+            animationsEnabled={animationsEnabled}
           />
         </div>
       </div>
@@ -289,9 +373,29 @@ export function HudAndMemory({
             <Flame className="h-3.5 w-3.5 text-gold-base" />
             {copy.wildsCall} {state.wildsCall}/100
           </span>
-          <span className="inline-flex items-center gap-1 text-gold-bright">
+          <span
+            className={`inline-flex items-center gap-1 rounded-[2px] px-1 text-gold-bright transition-colors ${
+              showGoldDelta ? (goldDelta > 0 ? 'vital-flash-gain' : 'vital-flash-loss') : ''
+            }`}
+          >
             <Coins className="h-3.5 w-3.5 text-gold-base" />
-            {state.gold}
+            <span>{state.gold}</span>
+            <AnimatePresence initial={false}>
+              {showGoldDelta && (
+                <motion.span
+                  key={`${resourceDeltaStamp}-gold-${goldDelta}`}
+                  initial={animationsEnabled ? { opacity: 0, y: 3 } : false}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={animationsEnabled ? { opacity: 0, y: -3 } : { opacity: 0 }}
+                  transition={{ duration: animationsEnabled ? 0.2 : 0.01 }}
+                  className={`font-ledger text-[10px] font-bold ${
+                    goldDelta > 0 ? 'text-gold-bright' : 'text-[#e5877b]'
+                  }`}
+                >
+                  {goldDelta > 0 ? `+${goldDelta}` : goldDelta}
+                </motion.span>
+              )}
+            </AnimatePresence>
           </span>
         </div>
       </div>

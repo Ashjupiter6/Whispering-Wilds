@@ -9,6 +9,7 @@ interface ItemIconProps {
   lang?: Language;
   alt?: string;
   size?: 'sm' | 'md';
+  showArtwork?: boolean;
 }
 
 export function ItemIcon({
@@ -17,14 +18,19 @@ export function ItemIcon({
   lang = 'zh',
   alt,
   size = 'md',
+  showArtwork = true,
 }: ItemIconProps) {
   const iconKey = resolveItemIconKey(itemId, category);
-  const asset = iconKey ? ITEM_ICON_ASSETS[iconKey] : undefined;
+  const asset = showArtwork && iconKey ? ITEM_ICON_ASSETS[iconKey] : undefined;
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setFailed(false);
   }, [iconKey]);
+
+  if (!showArtwork) {
+    return null;
+  }
 
   const boxClass = size === 'sm' ? 'h-9 w-9' : 'h-11 w-11';
   const fallbackIconClass = size === 'sm' ? 'h-4 w-4' : 'h-5 w-5';

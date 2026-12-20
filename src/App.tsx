@@ -47,11 +47,26 @@ import {
   type StorageSnapshot,
 } from './game/storage.ts';
 import type { GameState, ItemId, Language, SpellId, WorldHistory } from './game/types.ts';
+import {
+  computeCommittedFeedback,
+  mergeItemFeedbackQueue,
+  type CommittedActionKind,
+  type CommittedFeedbackBundle,
+  type ItemFeedbackEvent,
+  type ResourceDeltaItem,
+} from './game/feedbackEngine.ts';
+import {
+  loadPresentationSettings,
+  resolveEffectiveVisuals,
+  savePresentationSettings,
+  type PresentationSettings,
+} from './game/presentationSettings.ts';
 import { MapDialog } from './components/MapDialog.tsx';
 import { BottomNav } from './components/BottomNav.tsx';
 import { CombatPanel } from './components/CombatPanel.tsx';
 import { EndChronicleCard } from './components/EndChronicleCard.tsx';
 import { HudAndMemory, type ActiveTab } from './components/HudAndMemory.tsx';
+import { ItemFeedbackToast } from './components/ItemFeedbackToast.tsx';
 import { EventChoices } from './components/EventChoices.tsx';
 import { resolveNodeSceneArtKey, RichProse, SceneArtwork } from './components/SceneArtwork.tsx';
 import { TitleCard } from './components/TitleCard.tsx';
@@ -75,8 +90,6 @@ const SettingsTab = lazy(() =>
   import('./components/SettingsTab.tsx').then((m) => ({ default: m.SettingsTab }))
 );
 
-const UI_REDUCED_MOTION_KEY = 'ww_ui_reduced_motion';
-
 interface PublicStats {
   expeditionsStarted: number;
   survivorsEvacuated: number;
@@ -88,15 +101,10 @@ interface PendingTerminalCommit {
   reason?: StorageFailureReason;
 }
 
-function loadReducedMotionPref(): boolean {
-  try {
-    const saved = window.localStorage.getItem(UI_REDUCED_MOTION_KEY);
-    if (saved === 'true') return true;
-    if (saved === 'false') return false;
-    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  } catch {
-    return false;
-  }
+interface ActionFeedbackMeta {
+  actionKind: CommittedActionKind;
+  spellId?: SpellId;
+  targetItemId?: ItemId;
 }
 
 function formatFailureMessage(reason: StorageFailureReason | undefined, lang: Language): string {
@@ -138,8 +146,12 @@ function formatFailureMessage(reason: StorageFailureReason | undefined, lang: La
 
 export default function App() {
   const [lang, setLang] = useState<Language>('zh');
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
-  const [reducedMotion, setReducedMotion] = useState<boolean>(() => loadReducedMotionPref());
+  const [presentation, setPresentation] = useState<PresentationSettings>(() =>
+    loadPresentationSettings()
+  );
+  const visuals = resolveEffectiveVisuals(presentation);
+  const soundEnabled = !presentation.muted && presentation.masterVolume > 0;
+  const reducedMotion = visuals.effectiveReducedMotion;
   const [activeTab, setActiveTab] = useState<ActiveTab>('adventure');
   const [mobileMapOpen, setMobileMapOpen] = useState(false);
   const closeMobileMap = useCallback(() => setMobileMapOpen(false), []);
@@ -174,8 +186,16 @@ export default function App() {
 
   const [chronicleLoading, setChronicleLoading] = useState(false);
   const [chronicleError, setChronicleError] = useState<string | null>(null);
-  const [shaking, setShaking] = useState(false);
+  const [shakeMode, setShakeMode] = useState<'none' | 'light' | 'heavy'>('none');
+  const [heavyVignetteKey, setHeavyVignetteKey] = useState(0);
+  const [hpBarEmphasis, setHpBarEmphasis] = useState(false);
   const [memoryPulse, setMemoryPulse] = useState(false);
+  const [resourceDeltas, setResourceDeltas] = useState<ResourceDeltaItem[]>([]);
+  const [resourceDeltaStamp, setResourceDeltaStamp] = useState(0);
+  const [itemToasts, setItemToasts] = useState<ItemFeedbackEvent[]>([]);
+  const feedbackSeqRef = useRef(0);
+  const resourceTimerRef = useRef<number | null>(null);
+  const hpEmphasisTimerRef = useRef<number | null>(null);
 
   const [publicStats, setPublicStats] = useState<PublicStats | null>(null);
   const evacuationReportedRef = useRef(false);
@@ -212,13 +232,15 @@ export default function App() {
   }, [lang]);
 
   useEffect(() => {
-    document.documentElement.dataset.reducedMotion = reducedMotion ? 'true' : 'false';
-    try {
-      window.localStorage.setItem(UI_REDUCED_MOTION_KEY, reducedMotion ? 'true' : 'false');
-    } catch {
-      // 忽略本地存储写入受限
-    }
-  }, [reducedMotion]);
+    document.documentElement.dataset.reducedMotion = visuals.effectiveReducedMotion ? 'true' : 'false';
+    document.documentElement.dataset.uiAnimations = visuals.animationsEnabled ? 'true' : 'false';
+    document.documentElement.dataset.textOnly = presentation.textOnlyMode ? 'true' : 'false';
+    savePresentationSettings(presentation);
+  }, [presentation, visuals.animationsEnabled, visuals.effectiveReducedMotion]);
+
+  const dismissItemToast = useCallback((id: string) => {
+    setItemToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
 
   const invalidatePendingChronicle = useCallback(() => {
     chronicleReqSeqRef.current += 1;
@@ -232,6 +254,10 @@ export default function App() {
   const applyLoadedSnapshot = useCallback(
     (snap: StorageSnapshot, toastMessage?: string) => {
       invalidatePendingChronicle();
+      setResourceDeltas([]);
+      setItemToasts([]);
+      setShakeMode('none');
+      setHpBarEmphasis(false);
       const death = loadPendingDeath(snap);
       if (death) {
         setSnapshot(snap);
@@ -437,24 +463,79 @@ export default function App() {
     }
   }, [state, pendingTerminal, chronicleLoading, chronicleError, fetchChronicle, lang, reportPublicStat]);
 
-  const triggerFeedback = useCallback(
-    (next: GameState) => {
-      if (next.lastOutcome?.wasDamage) {
-        wildsAudio.playDamage();
-        if (!reducedMotion) {
-          setShaking(true);
+  const dispatchCommittedFeedback = useCallback(
+    (bundle: CommittedFeedbackBundle) => {
+      try {
+        // 1. Resource delta highlight
+        if (visuals.resourceFeedbackEnabled && bundle.resourceDeltas.length > 0) {
+          const stamp = ++feedbackSeqRef.current;
+          setResourceDeltas(bundle.resourceDeltas);
+          setResourceDeltaStamp(stamp);
+          if (resourceTimerRef.current !== null) window.clearTimeout(resourceTimerRef.current);
+          resourceTimerRef.current = window.setTimeout(() => {
+            setResourceDeltas([]);
+          }, 1600);
         }
-      } else if (next.lastOutcome?.worldRemembered) {
-        wildsAudio.playMemoryEcho();
-      } else {
-        wildsAudio.playStep();
-      }
-      if (next.lastOutcome?.worldRemembered || next.lastHighlightedFlag) {
-        setMemoryPulse(true);
-        window.setTimeout(() => setMemoryPulse(false), 1800);
+
+        // 2. Item feedback toast stack (merged within 1800ms)
+        if (visuals.itemNotificationsEnabled && bundle.itemEvents.length > 0) {
+          setItemToasts((prev) => mergeItemFeedbackQueue(prev, bundle.itemEvents));
+          for (const ev of bundle.itemEvents) {
+            const evId = ev.id;
+            window.setTimeout(() => {
+              setItemToasts((prev) => prev.filter((item) => item.id !== evId));
+            }, 3200);
+          }
+        }
+
+        // 3. Combat damage severity visual feedback (never triggered on 0 damage / immune / non-combat)
+        if (bundle.combat.damageSeverity === 'minor') {
+          setHpBarEmphasis(true);
+          if (hpEmphasisTimerRef.current !== null) window.clearTimeout(hpEmphasisTimerRef.current);
+          hpEmphasisTimerRef.current = window.setTimeout(() => setHpBarEmphasis(false), 450);
+        } else if (bundle.combat.damageSeverity === 'medium') {
+          setHpBarEmphasis(true);
+          if (hpEmphasisTimerRef.current !== null) window.clearTimeout(hpEmphasisTimerRef.current);
+          hpEmphasisTimerRef.current = window.setTimeout(() => setHpBarEmphasis(false), 500);
+          if (visuals.effectiveHitShake !== 'off') {
+            setShakeMode('light');
+          }
+        } else if (bundle.combat.damageSeverity === 'heavy') {
+          setHpBarEmphasis(true);
+          if (hpEmphasisTimerRef.current !== null) window.clearTimeout(hpEmphasisTimerRef.current);
+          hpEmphasisTimerRef.current = window.setTimeout(() => setHpBarEmphasis(false), 600);
+          if (visuals.effectiveHitShake === 'standard') {
+            setShakeMode('heavy');
+            setHeavyVignetteKey((k) => k + 1);
+          } else if (visuals.effectiveHitShake === 'light') {
+            setShakeMode('light');
+          }
+        }
+
+        // 4. Memory echo pulse
+        if (bundle.memoryEcho) {
+          setMemoryPulse(true);
+          window.setTimeout(() => setMemoryPulse(false), 1800);
+        }
+
+        // 5. Audio cues (Batch 1 compatibility bridge, upgraded to Howler AudioManager in Batch 3)
+        const primaryCue = bundle.soundCues[0];
+        if (primaryCue === 'combat_heavy_hit' || primaryCue === 'combat_hit') {
+          wildsAudio.playDamage();
+        } else if (primaryCue === 'combat_heal' || primaryCue === 'item_eat' || primaryCue === 'item_drink') {
+          wildsAudio.playHeal();
+        } else if (primaryCue === 'item_craft' || primaryCue === 'item_repair' || primaryCue === 'item_enhance') {
+          wildsAudio.playCraft();
+        } else if (primaryCue === 'explore_special') {
+          wildsAudio.playMemoryEcho();
+        } else if (primaryCue) {
+          wildsAudio.playStep();
+        }
+      } catch {
+        // Red-line #10: presentation failures must never block game progression
       }
     },
-    [reducedMotion]
+    [visuals.effectiveHitShake, visuals.itemNotificationsEnabled, visuals.resourceFeedbackEnabled]
   );
 
   /**
@@ -532,7 +613,10 @@ export default function App() {
   }, [state, world, pendingTerminal, isActing, commitSessionAsync]);
 
   const applyEngineResult = useCallback(
-    async (res: { state: GameState; world?: WorldHistory; error?: { zh: string; en: string } }) => {
+    async (
+      res: { state: GameState; world?: WorldHistory; error?: { zh: string; en: string } },
+      meta: ActionFeedbackMeta = { actionKind: 'choice' }
+    ) => {
       if (pendingTerminal) {
         setActionToast(
           lang === 'zh' ? '请先完成或重试当前的终局保存。' : 'Resolve pending terminal save first.'
@@ -543,23 +627,44 @@ export default function App() {
         setActionToast(res.error[lang]);
         return false;
       }
+      const beforeState = state;
       const next = checkCombatContinuation(res.state, res.world ?? world);
       const ok = await commitSessionAsync(next.state, next.world);
       if (ok) {
-        triggerFeedback(next.state);
+        const bundle = computeCommittedFeedback({
+          actionKind: meta.actionKind,
+          before: beforeState,
+          after: next.state,
+          commitSeq: ++feedbackSeqRef.current,
+          spellId: meta.spellId,
+          targetItemId: meta.targetItemId,
+        });
+        dispatchCommittedFeedback(bundle);
       }
       return ok;
     },
-    [commitSessionAsync, lang, pendingTerminal, triggerFeedback, world]
+    [commitSessionAsync, dispatchCommittedFeedback, lang, pendingTerminal, state, world]
   );
 
   const commitCharacterChange = useCallback(
-    async (next: GameState) => {
+    async (next: GameState, meta?: ActionFeedbackMeta) => {
+      const beforeState = state;
       const checked = checkCombatContinuation(next, world);
       const ok = await commitSessionAsync(checked.state, checked.world);
+      if (ok && meta) {
+        const bundle = computeCommittedFeedback({
+          actionKind: meta.actionKind,
+          before: beforeState,
+          after: checked.state,
+          commitSeq: ++feedbackSeqRef.current,
+          spellId: meta.spellId,
+          targetItemId: meta.targetItemId,
+        });
+        dispatchCommittedFeedback(bundle);
+      }
       return ok && checked.state.phase === 'PLAYING';
     },
-    [commitSessionAsync, world]
+    [commitSessionAsync, dispatchCommittedFeedback, state, world]
   );
 
   const handleStartNew = useCallback(async () => {
@@ -782,7 +887,7 @@ export default function App() {
     async (choiceId: string) => {
       if (isActing || state.phase !== 'PLAYING' || pendingTerminal) return;
       const res = resolveEventChoice(state, world, choiceId);
-      await applyEngineResult(res);
+      await applyEngineResult(res, { actionKind: 'choice' });
     },
     [applyEngineResult, isActing, pendingTerminal, state, world]
   );
@@ -792,7 +897,7 @@ export default function App() {
       if (isActing || state.phase !== 'PLAYING' || pendingTerminal) return;
       setMapOutcome(null);
       const res = moveToMapNode(state, world, nodeId);
-      const ok = await applyEngineResult(res);
+      const ok = await applyEngineResult(res, { actionKind: 'move' });
       if (ok) {
         setActiveTab('adventure');
         setMobileMapOpen(false);
@@ -804,7 +909,7 @@ export default function App() {
   const handleInvestigate = useCallback(async () => {
     if (isActing || state.phase !== 'PLAYING' || pendingTerminal) return;
     const res = investigateCurrentNode(state, world);
-    const ok = await applyEngineResult(res);
+    const ok = await applyEngineResult(res, { actionKind: 'investigate' });
     if (ok && res.state.phase === 'PLAYING' && res.state.lastOutcome) {
       setMapOutcome(res.state.lastOutcome);
     }
@@ -813,7 +918,7 @@ export default function App() {
   const handleRest = useCallback(async () => {
     if (isActing || state.phase !== 'PLAYING' || pendingTerminal) return;
     const res = restAtCurrentNode(state, world);
-    const ok = await applyEngineResult(res);
+    const ok = await applyEngineResult(res, { actionKind: 'rest' });
     if (ok && res.state.phase === 'PLAYING' && res.state.lastOutcome) {
       setMapOutcome(res.state.lastOutcome);
     }
@@ -822,9 +927,9 @@ export default function App() {
   const handleUseItem = useCallback(
     async (instanceId: string) => {
       if (isActing || state.phase !== 'PLAYING' || pendingTerminal) return;
+      const target = state.inventory.find((i) => i.instanceId === instanceId);
       const res = useSupplyItem(state, world, instanceId);
-      const ok = await applyEngineResult(res);
-      if (ok && res.state.phase === 'PLAYING') wildsAudio.playHeal();
+      await applyEngineResult(res, { actionKind: 'use_item', targetItemId: target?.itemId });
     },
     [applyEngineResult, isActing, pendingTerminal, state, world]
   );
@@ -833,8 +938,7 @@ export default function App() {
     async (recipeId: string, method: 'torch' | 'stamina') => {
       if (isActing || state.phase !== 'PLAYING' || pendingTerminal) return;
       const res = cookFoodWithMethod(state, world, recipeId, method);
-      const ok = await applyEngineResult(res);
-      if (ok && res.state.phase === 'PLAYING') wildsAudio.playCraft();
+      await applyEngineResult(res, { actionKind: 'cook' });
     },
     [applyEngineResult, isActing, pendingTerminal, state, world]
   );
@@ -843,8 +947,7 @@ export default function App() {
     async (recipeId: string) => {
       if (isActing || state.phase !== 'PLAYING' || pendingTerminal) return;
       const res = attemptCraftRecipe(state, world, recipeId);
-      const ok = await applyEngineResult(res);
-      if (ok && res.state.phase === 'PLAYING') wildsAudio.playCraft();
+      await applyEngineResult(res, { actionKind: 'craft' });
     },
     [applyEngineResult, isActing, pendingTerminal, state, world]
   );
@@ -852,14 +955,14 @@ export default function App() {
   const handleCombatAttack = useCallback(async () => {
     if (isActing || !state.combat || pendingTerminal) return;
     const res = performCombatAttack(state, world);
-    await applyEngineResult(res);
+    await applyEngineResult(res, { actionKind: 'combat_attack' });
   }, [applyEngineResult, isActing, pendingTerminal, state, world]);
 
   const handleCombatSpell = useCallback(
     async (spellId: SpellId) => {
       if (isActing || !state.combat || pendingTerminal) return;
       const res = performCombatSpell(state, world, spellId);
-      await applyEngineResult(res);
+      await applyEngineResult(res, { actionKind: 'combat_spell', spellId });
     },
     [applyEngineResult, isActing, pendingTerminal, state, world]
   );
@@ -867,7 +970,7 @@ export default function App() {
   const handleCombatRetreat = useCallback(async () => {
     if (isActing || !state.combat || pendingTerminal) return;
     const res = attemptCombatRetreat(state, world);
-    await applyEngineResult(res);
+    await applyEngineResult(res, { actionKind: 'combat_retreat' });
   }, [applyEngineResult, isActing, pendingTerminal, state, world]);
 
   const handleImproviseSubmit = async (e: React.FormEvent) => {
@@ -967,11 +1070,42 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-between px-2 py-2 sm:px-4 sm:py-4">
+      {/* Non-blocking item notification stack */}
+      <ItemFeedbackToast
+        lang={lang}
+        items={itemToasts}
+        animationsEnabled={visuals.animationsEnabled}
+        artworkVisible={visuals.artworkVisible}
+        onDismiss={dismissItemToast}
+      />
+
+      {/* Brief dark crimson edge vignette on heavy combat hits (>= 25% maxHp) */}
+      {heavyVignetteKey > 0 && visuals.effectiveHitShake === 'standard' && (
+        <div
+          key={heavyVignetteKey}
+          aria-hidden="true"
+          className="animate-heavy-vignette pointer-events-none fixed inset-0 z-30"
+          style={{
+            boxShadow: 'inset 0 0 72px rgba(154, 52, 42, 0.42)',
+          }}
+        />
+      )}
+
       <main
-        onAnimationEnd={e => { if (e.animationName === 'hitShake') setShaking(false); }}
+        onAnimationEnd={(e) => {
+          if (e.animationName === 'hitShakeLight' || e.animationName === 'hitShakeHeavy') {
+            setShakeMode('none');
+          }
+        }}
         className={`ink-stage flex w-full max-w-[1220px] flex-1 flex-col rounded-[2px] ${
           isLowSanity ? 'ink-stage-low-sanity' : ''
-        } ${shaking && !reducedMotion ? 'animate-hit-shake' : ''}`}
+        } ${
+          shakeMode === 'heavy'
+            ? 'animate-hit-shake-heavy'
+            : shakeMode === 'light'
+              ? 'animate-hit-shake-light'
+              : ''
+        }`}
       >
         {state.phase === 'TITLE' ? (
           <TitleCard
@@ -987,8 +1121,15 @@ export default function App() {
             world={world}
             notice={actionToast}
             onToggleLang={() => setLang((p) => (p === 'zh' ? 'en' : 'zh'))}
-            onToggleSound={() => setSoundEnabled((s) => !s)}
-            onToggleReducedMotion={() => setReducedMotion((r) => !r)}
+            onToggleSound={() => setPresentation((p) => ({ ...p, muted: !p.muted }))}
+            onToggleReducedMotion={() =>
+              setPresentation((p) => ({
+                ...p,
+                reducedMotion: !p.reducedMotion,
+                uiAnimations: p.reducedMotion,
+                hitShake: p.reducedMotion ? 'standard' : 'off',
+              }))
+            }
             onRerollOrigin={() => setOriginIndex((i) => (i + 1) % CHARACTER_ORIGINS.length)}
             onStartNew={handleStartNew}
             onResume={handleResume}
@@ -1004,6 +1145,11 @@ export default function App() {
               state={state}
               worldRememberedPulse={memoryPulse}
               showMobileMapToggle={state.phase === 'PLAYING'}
+              resourceDeltas={resourceDeltas}
+              resourceDeltaStamp={resourceDeltaStamp}
+              resourceFeedbackEnabled={visuals.resourceFeedbackEnabled}
+              animationsEnabled={visuals.animationsEnabled}
+              hpBarEmphasis={hpBarEmphasis}
               onOpenMobileMap={() => {
                 wildsAudio.playClick();
                 setMobileMapOpen(true);
@@ -1138,12 +1284,19 @@ export default function App() {
                         world={world}
                         onBuy={(itemId: ItemId) => {
                           if (!freezeActions) {
-                            void applyEngineResult(buyFromTradeSessionWithWorld(state, world, itemId));
+                            void applyEngineResult(buyFromTradeSessionWithWorld(state, world, itemId), {
+                              actionKind: 'buy',
+                              targetItemId: itemId,
+                            });
                           }
                         }}
                         onSell={(instanceId: string) => {
                           if (!freezeActions) {
-                            void commitCharacterChange(sellItemToTradeSession(state, instanceId, world));
+                            const sold = state.inventory.find((i) => i.instanceId === instanceId);
+                            void commitCharacterChange(sellItemToTradeSession(state, instanceId, world), {
+                              actionKind: 'sell',
+                              targetItemId: sold?.itemId,
+                            });
                           }
                         }}
                         onClose={() => {
@@ -1326,19 +1479,47 @@ export default function App() {
                       onReturnToCombat={() => setActiveTab('adventure')}
                       onUseItem={(id) => void handleUseItem(id)}
                       onEquipWeapon={(id) => {
-                        if (!freezeActions) void commitCharacterChange(equipWeapon(state, id));
+                        if (!freezeActions) {
+                          const target = state.inventory.find((i) => i.instanceId === id);
+                          void commitCharacterChange(equipWeapon(state, id), {
+                            actionKind: 'equip',
+                            targetItemId: target?.itemId,
+                          });
+                        }
                       }}
                       onRepairWeapon={(id) => {
-                        if (!freezeActions) void applyEngineResult(repairWeaponWithWhetstone(state, id));
+                        if (!freezeActions) {
+                          const target = state.inventory.find((i) => i.instanceId === id);
+                          void applyEngineResult(repairWeaponWithWhetstone(state, id), {
+                            actionKind: 'repair',
+                            targetItemId: target?.itemId,
+                          });
+                        }
                       }}
                       onEnhanceWeapon={(id) => {
-                        if (!freezeActions) void applyEngineResult(enhanceWeaponWithStone(state, id));
+                        if (!freezeActions) {
+                          const target = state.inventory.find((i) => i.instanceId === id);
+                          void applyEngineResult(enhanceWeaponWithStone(state, id), {
+                            actionKind: 'enhance',
+                            targetItemId: target?.itemId,
+                          });
+                        }
                       }}
                       onCoatWeapon={(id) => {
-                        if (!freezeActions) void applyEngineResult(applyCoatingToWeapon(state, id));
+                        if (!freezeActions) {
+                          const target = state.inventory.find((i) => i.instanceId === id);
+                          void applyEngineResult(applyCoatingToWeapon(state, id), {
+                            actionKind: 'coat',
+                            targetItemId: target?.itemId,
+                          });
+                        }
                       }}
                       onDiscardItem={(id) => {
-                        if (!freezeActions) void commitCharacterChange(discardInventoryItem(state, id));
+                        if (!freezeActions) {
+                          void commitCharacterChange(discardInventoryItem(state, id), {
+                            actionKind: 'discard',
+                          });
+                        }
                       }}
                     />
                   ) : activeTab === 'crafting' ? (
@@ -1358,7 +1539,10 @@ export default function App() {
                       onCastExplorationSpell={(spellId) => {
                         if (!freezeActions) {
                           const res = castExplorationSpell(state, world, spellId);
-                          void applyEngineResult(res);
+                          void applyEngineResult(res, {
+                            actionKind: 'exploration_spell',
+                            spellId,
+                          });
                         }
                       }}
                     />
@@ -1372,8 +1556,15 @@ export default function App() {
                       reducedMotion={reducedMotion}
                       isBusy={freezeActions}
                       onToggleLang={() => setLang((p) => (p === 'zh' ? 'en' : 'zh'))}
-                      onToggleSound={() => setSoundEnabled((s) => !s)}
-                      onToggleReducedMotion={() => setReducedMotion((r) => !r)}
+                      onToggleSound={() => setPresentation((p) => ({ ...p, muted: !p.muted }))}
+                      onToggleReducedMotion={() =>
+                        setPresentation((p) => ({
+                          ...p,
+                          reducedMotion: !p.reducedMotion,
+                          uiAnimations: p.reducedMotion,
+                          hitShake: p.reducedMotion ? 'standard' : 'off',
+                        }))
+                      }
                       onRestart={() => void handleStartNew()}
                       onReturnToTitle={() => void handleReturnToTitle()}
                       onResetWorld={() => void handleResetWorld()}
