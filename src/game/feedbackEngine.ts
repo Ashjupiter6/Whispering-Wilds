@@ -11,7 +11,6 @@
  */
 
 import { ITEMS_CATALOG } from './data/items.ts';
-import { SPELLS_CATALOG } from './data/spells.ts';
 import type { GameState, ItemCategory, ItemId, SpellId } from './types.ts';
 
 export type CommittedActionKind =
@@ -186,12 +185,8 @@ export function classifySpellFeedbackKind(spellId: SpellId): SpellFeedbackKind {
     case 'charm':
     case 'empower':
       return 'utility';
-    default: {
-      const def = SPELLS_CATALOG[spellId];
-      if (def && def.category === 'heal') return 'heal';
-      if (def && def.category === 'defense') return 'defense';
+    default:
       return 'damage';
-    }
   }
 }
 
@@ -413,7 +408,7 @@ export function computeCommittedFeedback(opts: ComputeFeedbackOptions): Committe
   const enemyDefeated = combatVictory || bossPhaseTransition;
 
   const playerHitLanded =
-    (actionKind === 'combat_attack' || (actionKind === 'combat_spell' && spellId && classifySpellFeedbackKind(spellId) === 'damage')) &&
+    (actionKind === 'combat_attack' || (actionKind === 'combat_spell' && spellId !== undefined && classifySpellFeedbackKind(spellId) === 'damage')) &&
     (enemyHpDelta < 0 || enemyDefeated);
 
   const newStatusAlerts = detectNewStatusAlerts(before, after);
@@ -507,6 +502,8 @@ export function computeCommittedFeedback(opts: ComputeFeedbackOptions): Committe
       }
     }
 
+    if (bossPhaseTransition) cues.add('explore_special');
+
     // Secondary combat impact / dodge cues
     if (dodgedOrImmune) {
       cues.add('combat_dodge');
@@ -527,7 +524,8 @@ export function computeCommittedFeedback(opts: ComputeFeedbackOptions): Committe
         cues.add('item_rare_pickup');
       } else if (gainedItems.length > 0) {
         cues.add('item_pickup');
-      } else if (goldDelta > 0) {
+      }
+      if (goldDelta > 0) {
         cues.add('item_gold');
       }
     }

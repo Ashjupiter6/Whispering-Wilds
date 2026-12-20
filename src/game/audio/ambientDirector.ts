@@ -14,7 +14,7 @@
 
 import type { AmbientSceneId } from '../../assets/audio/manifest.ts';
 import { RESOURCE_CONFIG } from '../config.ts';
-import type { GameState, WeatherType } from '../types.ts';
+import type { GameState, Weather } from '../types.ts';
 
 export interface AmbientPlan {
   scene: AmbientSceneId | null;
@@ -47,10 +47,10 @@ export const NODE_TO_AMBIENT_SCENE: Record<string, AmbientSceneId> = {
  */
 export function resolveAmbientSceneForNode(
   nodeId: string,
-  weather: WeatherType
+  weather: Weather
 ): AmbientSceneId {
   const baseScene = NODE_TO_AMBIENT_SCENE[nodeId] ?? 'pine_forest';
-  if (weather === 'BLIZZARD' && baseScene !== 'wilds_core' && baseScene !== 'camp') {
+  if (weather === 'Blizzard' && baseScene !== 'wilds_core' && baseScene !== 'camp') {
     return 'snowfield';
   }
   return baseScene;
@@ -62,12 +62,12 @@ export function resolveAmbientSceneForNode(
  */
 export function computeAmbientIntensity(
   wildsCall: number,
-  weather: WeatherType,
+  weather: Weather,
   sanity: number
 ): number {
   const clampedCall = Math.max(0, Math.min(100, Number.isFinite(wildsCall) ? wildsCall : 0));
   const callBoost = (clampedCall / 100) * 0.28; // +0.00 to +0.28
-  const weatherBoost = weather === 'BLIZZARD' ? 0.08 : weather === 'FOG' ? 0.03 : 0;
+  const weatherBoost = weather === 'Blizzard' ? 0.08 : weather === 'Fog' ? 0.03 : 0;
   const sanityTension = sanity < RESOURCE_CONFIG.lowSanityThreshold ? 0.04 : 0;
   const raw = 0.9 + callBoost + weatherBoost + sanityTension;
   return Math.round(Math.max(0.85, Math.min(1.32, raw)) * 100) / 100;

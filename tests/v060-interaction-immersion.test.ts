@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  AMBIENT_ASSET_LIST,
   AMBIENT_ASSET_MANIFEST,
-  SFX_ASSET_LIST,
   SFX_ASSET_MANIFEST,
 } from '../src/assets/audio/manifest.ts';
 import {
@@ -22,9 +20,10 @@ import {
   synthesizeAmbientSamples,
   synthesizeSfxSamples,
 } from '../src/game/audio/naturalFoleySynth.ts';
+import { createCombatState } from '../src/game/combat.ts';
 import { MAP_NODE_LIST } from '../src/game/data/map.ts';
 import { createNewRun } from '../src/game/engine.ts';
-import { validateEventRegistry } from '../src/game/events/registry.ts';
+import { GAME_EVENTS, validateEventRegistry } from '../src/game/events/registry.ts';
 import {
   classifyDamageSeverity,
   classifySpellFeedbackKind,
@@ -155,7 +154,7 @@ function createMemoryStorage(): Storage {
 
 function makePlayingState(): GameState {
   const world = createInitialWorldHistory();
-  return createNewRun(world, 'hunter', 'PLAYING');
+  return createNewRun(world, 'exiled_hunter', 'PLAYING', () => 0.95);
 }
 
 test('Presentation settings persist under an independent key isolated from game saves', () => {
@@ -226,7 +225,7 @@ test('Text-Only Mode is independent from audio and animations and respects prefe
 
 test('Legacy ww_ui_reduced_motion migrates cleanly on first load', () => {
   const storage = createMemoryStorage();
-  storage.setItem('ww_ui_reduced_motion', '1');
+  storage.setItem('ww_ui_reduced_motion', 'true');
   const loaded = loadPresentationSettings(storage);
   assert.equal(loaded.reducedMotion, true);
   assert.equal(loaded.uiAnimations, false);
@@ -266,6 +265,7 @@ test('Feedback engine is pure and never consumes Math.random() (Red-line #9)', (
       ],
     };
 
+    randomCalls = 0; // Count only the committed feedback computation.
     const bundle = computeCommittedFeedback({
       actionKind: 'choice',
       before,
@@ -279,9 +279,9 @@ test('Feedback engine is pure and never consumes Math.random() (Red-line #9)', (
     assert.ok(bundle.resourceDeltas.some((d) => d.key === 'stamina' && d.delta === -4));
     assert.ok(bundle.resourceDeltas.some((d) => d.key === 'gold' && d.delta === 15));
     assert.equal(bundle.itemEvents.length, 1);
-    assert.equal(bundle.itemEvents[0].rare, true);
+    assert.equal(bundle.itemEvents[0].isRare, true);
     assert.equal(isRareItem('life_blade'), true);
-    assert.ok(bundle.soundCues.includes('item_pickup_rare'));
+    assert.ok(bundle.soundCues.includes('item_rare_pickup'));
     assert.ok(bundle.soundCues.includes('item_gold'));
   } finally {
     Math.random = originalRandom;
@@ -292,21 +292,25 @@ test('Item feedback queue merges identical items within 1800ms window', () => {
   const first = [
     {
       id: 'ev1',
-      itemId: 'dried_meat' as const,
+      itemId: 'raw_meat' as const,
       quantity: 1,
-      verb: 'acquire' as const,
-      rare: false,
-      createdAt: 1000,
+      verb: 'pickup' as const,
+      name: { zh: '生肉', en: 'Raw Meat' },
+      category: 'food' as const,
+      isRare: false,
+      timestamp: 1000,
     },
   ];
   const merged = mergeItemFeedbackQueue(first, [
     {
       id: 'ev2',
-      itemId: 'dried_meat' as const,
+      itemId: 'raw_meat' as const,
       quantity: 2,
-      verb: 'acquire' as const,
-      rare: false,
-      createdAt: 1600,
+      verb: 'pickup' as const,
+      name: { zh: '生肉', en: 'Raw Meat' },
+      category: 'food' as const,
+      isRare: false,
+      timestamp: 1600,
     },
   ]);
   assert.equal(merged.length, 1);
@@ -314,26 +318,14 @@ test('Item feedback queue merges identical items within 1800ms window', () => {
 });
 
 test('Combat feedback detects spell types, BOSS phase transition, dodge/immune and victory/retreat/death', () => {
-  assert.equal(classifySpellFeedbackKind('fireball'), 'damage');
-  assert.equal(classifySpellFeedbackKind('healing_light'), 'heal');
-  assert.equal(classifySpellFeedbackKind('frost_ward'), 'defense');
+  assert.equal(classifySpellFeedbackKind('ember_bolt'), 'damage');
+  assert.equal(classifySpellFeedbackKind('whisper_mend'), 'heal');
+  assert.equal(classifySpellFeedbackKind('lucid_ward'), 'defense');
 
   const before = makePlayingState();
   const inBoss1: GameState = {
     ...before,
-    combat: {
-      enemyId: 'boss_wilds_heart_form1',
-      enemyName: { zh: '荒野之心·初相', en: 'Heart of the Wilds (Form I)' },
-      enemyHp: 12,
-      enemyMaxHp: 60,
-      enemyAtk: 10,
-      round: 3,
-      counterCount: 2,
-      canRetreat: false,
-      enemyDodgesNext: false,
-      enemyWeakenedTurns: 0,
-      log: [],
-    },
+    combat: { ...createCombatState('boss_wilds_heart_form1', before).combat, enemyHp: 12, round: 3 },
   };
   const inBoss2: GameState = {
     ...inBoss1,
@@ -358,7 +350,7 @@ test('Combat feedback detects spell types, BOSS phase transition, dodge/immune a
   // Zero damage in combat -> dodged/immune, no shake
   const zeroDmgBundle = computeCommittedFeedback({
     actionKind: 'combat_attack',
-    before: inBoss1,
+    before: { ...inBoss1, combat: { ...inBoss1.combat!, shadowDodgePending: true } },
     after: {
       ...inBoss1,
       combat: { ...inBoss1.combat!, enemyHp: 6, round: 4 },
@@ -439,10 +431,10 @@ test('AudioManager enforces deduplication, throttling, concurrency limit, volume
 });
 
 test('Audio manifest covers all 35 SFX + 7 ambient scenes and foley synthesizer emits valid PCM WAV headers', () => {
-  assert.equal(SFX_ASSET_LIST.length, 35);
-  assert.equal(AMBIENT_ASSET_LIST.length, 7);
+  assert.equal(Object.values(SFX_ASSET_MANIFEST).length, 35);
+  assert.equal(Object.values(AMBIENT_ASSET_MANIFEST).length, 7);
 
-  for (const sfx of SFX_ASSET_LIST) {
+  for (const sfx of Object.values(SFX_ASSET_MANIFEST)) {
     assert.ok(SFX_ASSET_MANIFEST[sfx.id]);
     assert.equal(sfx.license, 'CC0-1.0');
     const wav = encodePcm16Wav(synthesizeSfxSamples(sfx.id));
@@ -450,7 +442,7 @@ test('Audio manifest covers all 35 SFX + 7 ambient scenes and foley synthesizer 
     assert.equal(Buffer.from(wav.slice(8, 12)).toString('ascii'), 'WAVE');
   }
 
-  for (const amb of AMBIENT_ASSET_LIST) {
+  for (const amb of Object.values(AMBIENT_ASSET_MANIFEST)) {
     assert.ok(AMBIENT_ASSET_MANIFEST[amb.id]);
     assert.equal(amb.license, 'CC0-1.0');
     const wav = encodePcm16Wav(synthesizeAmbientSamples(amb.id));
@@ -464,18 +456,18 @@ test('AmbientDirector maps all 14 map nodes across all 7 ambient scenes and cros
   const resolvedScenes = new Set<string>();
   for (const node of MAP_NODE_LIST) {
     assert.ok(NODE_TO_AMBIENT_SCENE[node.id], `Missing ambient mapping for ${node.id}`);
-    resolvedScenes.add(resolveAmbientSceneForNode(node.id, 'CLEAR'));
+    resolvedScenes.add(resolveAmbientSceneForNode(node.id, 'Clear'));
   }
   assert.equal(resolvedScenes.size, 7);
 
   // Blizzard shifts exposed trails to snowfield, but keeps camp shelter & wilds_core distinct
-  assert.equal(resolveAmbientSceneForNode('pine_trail', 'BLIZZARD'), 'snowfield');
-  assert.equal(resolveAmbientSceneForNode('camp_edge', 'BLIZZARD'), 'camp');
-  assert.equal(resolveAmbientSceneForNode('wilds_core', 'BLIZZARD'), 'wilds_core');
+  assert.equal(resolveAmbientSceneForNode('pine_trail', 'Blizzard'), 'snowfield');
+  assert.equal(resolveAmbientSceneForNode('camp_edge', 'Blizzard'), 'camp');
+  assert.equal(resolveAmbientSceneForNode('wilds_core', 'Blizzard'), 'wilds_core');
 
   // wildsCall raises intensity smoothly within restrained bounds
-  const lowCall = computeAmbientIntensity(0, 'CLEAR', 80);
-  const highCall = computeAmbientIntensity(100, 'CLEAR', 80);
+  const lowCall = computeAmbientIntensity(0, 'Clear', 80);
+  const highCall = computeAmbientIntensity(100, 'Clear', 80);
   assert.ok(highCall > lowCall && highCall <= 1.32);
 
   // Crossfade transition via AudioManager
@@ -512,8 +504,7 @@ test('AmbientDirector maps all 14 map nodes across all 7 ambient scenes and cros
 });
 
 test('Event registry integrity remains intact after V0.6.0 presentation changes', () => {
-  const report = validateEventRegistry();
-  assert.equal(report.ok, true);
-  assert.equal(report.totalEvents, 192);
-  assert.equal(report.totalChoices, 560);
+  assert.deepEqual(validateEventRegistry(), []);
+  assert.equal(GAME_EVENTS.length, 192);
+  assert.equal(GAME_EVENTS.flatMap(event => event.choices).length, 560);
 });
