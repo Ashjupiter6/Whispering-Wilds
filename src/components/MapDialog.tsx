@@ -13,6 +13,8 @@ export function MapDialog({ title, onDismiss, children }: MapDialogProps) {
     const dialog = ref.current!;
     const opener = document.activeElement;
     dialog.showModal();
+    // At high zoom Chromium may autofocus the scroll viewport before the close control.
+    dialog.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true });
     const desktop = window.matchMedia('(min-width: 64rem)');
     const closeOnResize = () => {
       if (desktop.matches) onDismiss();
@@ -39,13 +41,13 @@ export function MapDialog({ title, onDismiss, children }: MapDialogProps) {
       onKeyDown={(event) => {
         if (event.key !== 'Tab') return;
         const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled'));
-        const first = buttons[0];
-        const last = buttons.at(-1);
-        if (!first || !last) return;
-        if (event.target === (event.shiftKey ? first : last) || event.target === event.currentTarget) {
-          event.preventDefault();
-          (event.shiftKey ? last : first).focus();
-        }
+        if (!buttons.length) return;
+        event.preventDefault();
+        const index = buttons.findIndex(button => button === event.target);
+        const next = index < 0
+          ? (event.shiftKey ? buttons.length - 1 : 0)
+          : (index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
+        buttons[next].focus();
       }}
     >
       {children}

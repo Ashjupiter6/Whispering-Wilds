@@ -21,8 +21,9 @@ export async function checkMapDialog(page) {
   await page.getByText('继续上次远征', { exact: true }).click();
   const before = await storage();
   const dialog = page.getByRole('dialog');
-  for (const width of [360, 390, 768]) {
-    await page.setViewportSize({ width, height: 800 });
+  // Include the reduced effective viewport at 125% and 150%, where the dialog scrolls.
+  for (const [width, height] of [[360,800], [390,844], [768,1024], [312,675], [240,533]]) {
+    await page.setViewportSize({ width, height });
     const triggers = page.getByRole('button', { name: '展开舆图' });
     for (let i = 0; i < 2; i++) {
       const opener = triggers.nth(i);
