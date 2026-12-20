@@ -26,6 +26,7 @@ interface WildsMapProps {
   onRest: () => void;
   compact?: boolean;
   artworkVisible?: boolean;
+  textOnlyMode?: boolean;
 }
 
 export const WildsMap = memo(function WildsMap({
@@ -40,6 +41,7 @@ export const WildsMap = memo(function WildsMap({
   onRest,
   compact = false,
   artworkVisible = true,
+  textOnlyMode = false,
 }: WildsMapProps) {
   const [mapArtFailed, setMapArtFailed] = useState(false);
   const copy = getUiCopy(lang);
@@ -123,6 +125,9 @@ export const WildsMap = memo(function WildsMap({
       )}
 
       {/* Interactive Parchment SVG Chart with Ink Mountains & Mist */}
+      {textOnlyMode ? (
+        <p className="my-2 text-xs font-semibold">{lang === 'zh' ? `移动 ${moveDeltaText} 体力` : `Move ${moveDeltaText} Stam`}</p>
+      ) : (
       <div className="relative my-2.5 overflow-hidden rounded-[2px] border border-paper-ink/20 bg-[#ebe0ca]/70">
         <AtlasViewport key={currentNode.id} lang={lang}>
           <defs>
@@ -245,6 +250,8 @@ export const WildsMap = memo(function WildsMap({
           <strong>{lang === 'zh' ? `移动 ${moveDeltaText} 体力` : `Move ${moveDeltaText} Stam`}</strong>
         </div>
       </div>
+
+      )}
 
       {/* Current Node Summary, Map Feedback & Actions */}
       <div className="flex flex-col gap-2.5 border-t border-paper-ink/15 pt-2.5">
@@ -399,7 +406,7 @@ export const WildsMap = memo(function WildsMap({
                           : `Wilds Call ${target.depthWildsCall}`
                     })`}
                   </span>
-                  {hasCorpse && <Skull className="h-3 w-3 text-seal-crimson" />}
+                  {hasCorpse && (textOnlyMode ? (lang === 'zh' ? '遗体' : 'Corpse') : <Skull className="h-3 w-3 text-seal-crimson" />)}
                 </button>
               );
             })}

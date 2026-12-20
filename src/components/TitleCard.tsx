@@ -408,7 +408,7 @@ export function TitleCard({
             {previewOrigin.description[lang]}
           </p>
 
-          <InkDivider className="my-3.5" />
+          <InkDivider artworkVisible={artworkVisible} className="my-3.5" />
 
           <div className="flex flex-wrap gap-2 font-ledger text-xs text-[#e7dfd1]">
             <span className="rounded-[2px] border border-gold-base/22 bg-[#161411] px-2.5 py-1">
@@ -449,7 +449,7 @@ export function TitleCard({
               disabled={isBusy}
               aria-describedby={isBusy ? 'title-busy-status' : undefined}
               onClick={onResume}
-              style={{ '--ornament': `url(${UI_ART_ASSETS.buttonOrnament})` } as React.CSSProperties}
+              style={artworkVisible ? { '--ornament': `url(${UI_ART_ASSETS.buttonOrnament})` } as React.CSSProperties : undefined}
               className="title-ornament ink-choice-row ink-choice-row-featured group flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[2px] px-5 py-3 font-display text-base font-bold transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span>{copy.resumeExpedition}</span>
@@ -468,7 +468,7 @@ export function TitleCard({
               disabled={isBusy}
               aria-describedby={isBusy ? 'title-busy-status' : undefined}
               onClick={hasSavedRun ? confirmRestart : onStartNew}
-              style={{ '--ornament': `url(${UI_ART_ASSETS.buttonOrnament})` } as React.CSSProperties}
+              style={artworkVisible ? { '--ornament': `url(${UI_ART_ASSETS.buttonOrnament})` } as React.CSSProperties : undefined}
               className={`group flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[2px] px-5 py-3 font-display text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                 hasSavedRun && confirmStartNew
                   ? 'border border-vital-hp bg-seal-crimson text-[#fdf8ec]'

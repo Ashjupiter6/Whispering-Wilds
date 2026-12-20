@@ -1,19 +1,14 @@
 # 项目交接与工程状态
 
-## V0.5.1 荒野手记 · 本地验收完成，未发布
+## V0.6.0 统一集成候选（`feat/v060-interaction-immersion` · 含 V0.5.1 视觉 + V0.6.0 交互与 42 份本地 WAV · 待本地终端复验）· 2026-12-20
 
-沿用 `feat/v060-interaction-immersion` 的最新工作树，基准 `275f657`，验收时 HEAD 为 `196db96`，另含未提交文件。并行批次已带入部分展示片段，交接时须一起保留新增组件、样式、图标与锁文件。旧章节反映各批次当时的状态。
+独立分支 `feat/v060-interaction-immersion` 已在基线 `integration/v050-full`（`3cd3672`）之上完整统一集成 **V0.5.1 荒野手记视觉升级**（`fa09be3` / `686ccd7` / `e1d7634`）与 **V0.6.0 六批交互沉浸工程**（`f3e5558..196db96`），并完成版本号 `V0.6.0` 三处对齐、42 份本地自然材质 WAV 资产落盘、`AudioManager` 竞态与调音加固、纯文字模式全组件收口及 `tests/browser/v060.mjs` 浏览器验收套件收编；同时已在独立干净 worktree（`work/v060-clean-verify`）核验零未提交依赖。暂未合并 `main`、未推送、未打发布标签、未删除任何历史分支或 worktree。
 
-第二轮已补齐毛笔标题、宋体叙事、站酷小薇道具名及旧纸撕边。交付时请包含 `public/type/` 的字形与许可、`public/paper/` 及 `src/folio.css`。
+- **待本地终端复验项**：因本轮宿主运行器策略服务异常阻断 `node`/`npm` 执行，`npm.cmd install`、`npm.cmd run lint`、`npm.cmd test`、`npm.cmd run build` 及 12 项隔离浏览器实测均如实标记为**待验收**，完整审计与复验命令见 [V060_ACCEPTANCE_REPORT.md](V060_ACCEPTANCE_REPORT.md)。
 
-本轮类型检查、生产构建、520 项自动化、原画 40 份、中文和英文各 560 项点击、140 组浏览器布局及双语六胜两死均通过。未验收实体设备、真实外部服务或预生成 WAV。详见[验收与修改清单](ui/v051-acceptance-report.md)和[截图对照](ui/v051-comparison.html)。
+## V0.5.1 荒野手记 · 历史阶段记录
 
-## V0.6.0 全面交互与沉浸体验工程（`feat/v060-interaction-immersion` · 待本地验收）· 2026-12-20
-
-独立分支 `feat/v060-interaction-immersion` 基于 `integration/v050-full`（`3cd3672`）在独立 worktree（`D:\codex\2026-12-19\whispering-wilds-v0-5-0-ui\work\v060-interaction-immersion`）完成全部 6 个批次代码、回归测试与交付文档，暂未合并 `main`、未推送、未打发布标签、未删除历史分支与 worktree。
-
-- **已完成 6 个独立批次**：Batch 1 基础交互反馈（触感按钮、六项资源增减高亮、Motion 物品提示栈）、Batch 2 纯文字战斗分级反馈（`<10%` / `10–25%` / `≥25%`、法术分类、BOSS 转阶段强调、可跳过死亡过渡）、Batch 3 统一 Howler.js 音效系统（35 项自然材质 SFX、四通道音量、节流/去重/并发限制/页面隐藏淡出/静默降级）、Batch 4 七类区域与天气环境音（1.5–3s 交叉淡入淡出与 `wildsCall` 克制调制）、Batch 5 一键纯文字模式与独立表现设置中心（独立键 `whispering_wilds_presentation_v060`，不写入游戏存档，尊重 `prefers-reduced-motion`）、Batch 6 回归测试（`tests/v060-interaction-immersion.test.ts`）与全套交付文档（[交互设计](V060_INTERACTION_DESIGN.md)、[音频资产清单](V060_AUDIO_ASSET_MANIFEST.md)、[验收报告](V060_ACCEPTANCE_REPORT.md)）。
-- **待本地终端验收项**：因本轮宿主运行器策略服务异常阻断 `npm`/`node` 执行，`npm.cmd install`、`node --experimental-strip-types scripts/generate-audio-assets.mjs`、`npm.cmd run lint`、`npm.cmd test`、`npm.cmd run build` 与隔离浏览器验收均标记为**待验收**，具体复验命令见 [V060_ACCEPTANCE_REPORT.md](V060_ACCEPTANCE_REPORT.md)。
+沿用 `feat/v060-interaction-immersion` 的最新工作树，基准 `275f657`，验收时 HEAD 为 `196db96`，后已于 `fa09be3`、`686ccd7`、`e1d7634` 完整提交纳入 V0.6.0 统一集成树。详见[验收与修改清单](ui/v051-acceptance-report.md)和[截图对照](ui/v051-comparison.html)。
 
 ## V0.5.0 统一集成候选 · 2026-12-20
 

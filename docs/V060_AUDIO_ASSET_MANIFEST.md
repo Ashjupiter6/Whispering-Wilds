@@ -37,7 +37,7 @@
 | Cue ID | 文件路径 | 材质风格 | 来源 | 音频授权 | 用途 |
 | --- | --- | --- | --- | --- | --- |
 | `item_pickup` | `/src/assets/audio/sfx/item_pickup.wav` | 布袋收物摩擦 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 获得普通物品 |
-| `item_pickup_rare` | `/src/assets/audio/sfx/item_pickup_rare.wav` | 轻柔黄铜铃鸣 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 获得稀有装备/遗物/终局材料 |
+| `item_rare_pickup` | `/src/assets/audio/sfx/item_rare_pickup.wav` | 轻柔黄铜铃鸣 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 获得稀有装备/遗物/终局材料 |
 | `item_gold` | `/src/assets/audio/sfx/item_gold.wav` | 金属硬币轻碰 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 金币收入 |
 | `item_buy` | `/src/assets/audio/sfx/item_buy.wav` | 钱袋与布包 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 交易购买成功 |
 | `item_sell` | `/src/assets/audio/sfx/item_sell.wav` | 银币落盘 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 交易出售成功 |
@@ -58,7 +58,7 @@
 | `combat_heavy_hit` | `/src/assets/audio/sfx/combat_heavy_hit.wav` | 沉重骨甲撞击 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 重击受创（≥25% 最大生命） |
 | `combat_dodge` | `/src/assets/audio/sfx/combat_dodge.wav` | 衣袍急掠 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 闪避或零伤害免疫 |
 | `combat_block` | `/src/assets/audio/sfx/combat_block.wav` | 木盾/铁器格挡 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 防御/护盾类法术与格挡 |
-| `combat_cast` | `/src/assets/audio/sfx/combat_cast.wav` | 低沉古钟气流 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 施放攻击或探索法术 |
+| `combat_spell` | `/src/assets/audio/sfx/combat_spell.wav` | 低沉古钟气流 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 施放攻击或探索法术 |
 | `combat_heal` | `/src/assets/audio/sfx/combat_heal.wav` | 温润木笛泛音 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 治疗法术与生命恢复 |
 | `combat_enemy_death` | `/src/assets/audio/sfx/combat_enemy_death.wav` | 沉闷倒地声 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 敌人被击杀 |
 | `combat_victory` | `/src/assets/audio/sfx/combat_victory.wav` | 沉稳号角和弦 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 战斗胜利或通关胜利 |
@@ -74,7 +74,7 @@
 | `explore_map_open` | `/src/assets/audio/sfx/explore_map_open.wav` | 羊皮纸展开 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 展开移动端荒野舆图 |
 | `explore_map_close` | `/src/assets/audio/sfx/explore_map_close.wav` | 羊皮纸卷合 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 收起移动端荒野舆图 |
 | `explore_rest` | `/src/assets/audio/sfx/explore_rest.wav` | 柴火轻爆与轻叹 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 节点休整 |
-| `explore_loot_corpse` | `/src/assets/audio/sfx/explore_loot_corpse.wav` | 旧行囊与扣环 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 搜刮前代遗体遗物 |
+| `explore_corpse_loot` | `/src/assets/audio/sfx/explore_corpse_loot.wav` | 旧行囊与扣环 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 搜刮前代遗体遗物 |
 | `explore_special` | `/src/assets/audio/sfx/explore_special.wav` | 空谷石鸣 | Whispering Wilds 原创自然拟音 | CC0-1.0 | 世界记忆铭刻、BOSS 转阶段与特殊事件 |
 
 ---

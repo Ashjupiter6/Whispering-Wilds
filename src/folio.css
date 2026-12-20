@@ -196,7 +196,9 @@ html:lang(en) :is(.relic-name,.ingredient) {
 [data-art=true] .parchment-map-sheet button[class*="bg-paper-light"] {
   background-color:#fff1cb88; border:1px solid #82603c88; color:var(--carbon);
 }
-[data-art=true] .parchment-map-sheet button[class*="bg-paper-light"]:hover:not(:disabled) { background-color:#ffe6a8; }
+@media (hover:hover) and (pointer:fine) {
+  [data-art=true] .parchment-map-sheet button[class*="bg-paper-light"]:hover:not(:disabled) { background-color:#ffe6a8; }
+}
 .journal-caption p span, .journal-result p span { font-family:var(--relic); font-size:1.06em; }
 .journal-caption p span { font-weight:500; }
 @media(max-width:23.5rem) {

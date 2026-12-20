@@ -11,10 +11,10 @@ import { MAP_NODE_LIST } from '../src/game/data/map.ts';
 
 const read = (name: string) => readFileSync(new URL('..' + name, import.meta.url));
 
-test('V0.5.1 display and package metadata agree', () => {
+test('V0.6.0 display and package metadata agree', () => {
   const pkg = JSON.parse(read('/package.json').toString());
   const lock = JSON.parse(read('/package-lock.json').toString());
-  assert.equal(APP_VERSION, 'V0.5.1');
+  assert.equal(APP_VERSION, 'V0.6.0');
   for (const version of [pkg.version, lock.version, lock.packages[''].version]) {
     assert.equal('V' + version, APP_VERSION);
   }

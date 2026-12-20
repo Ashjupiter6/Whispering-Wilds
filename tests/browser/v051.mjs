@@ -16,7 +16,7 @@ import {decodeArt,checkImageStability} from './v050-image-stability.mjs';
 const {chromium} = createRequire(import.meta.url)(process.env.WW_PLAYWRIGHT || 'playwright');
 const mode = process.argv[2] || 'after';
 const base = mode === 'before' ? 'build/qa051/before' : 'dist';
-const output = 'docs/ui/screenshots/v051';
+const output = process.env.WW_QA_OUTPUT || 'docs/ui/screenshots/v051';
 fs.mkdirSync(output,{recursive:true});
 const mime = {woff2:'font/woff2',txt:'text/plain;charset=utf-8',wav:'audio/wav',html:'text/html;charset=utf-8',js:'text/javascript',css:'text/css',svg:'image/svg+xml',jpg:'image/jpeg',webp:'image/webp',ico:'image/x-icon'};
 const server = http.createServer((req,res)=>{
@@ -37,6 +37,14 @@ const browser=await chromium.launch();
 const issues=[];
 const fresh=async(width=1440,height=900,options={})=>{
   const context=await browser.newContext({viewport:{width,height},...options});
+  if(mode==='v060'){
+    const { observeAudio }=await import('./v060.mjs');
+    await context.addInitScript(observeAudio);
+    context.on('response',r=>{if(r.status()>=400) issues.push([r.status(),r.url()]);});
+    context.on('requestfailed',r=>{
+      if(r.url().startsWith(url)&&r.failure()?.errorText!=='net::ERR_ABORTED')issues.push(r.url());
+    });
+  }
   const p=await context.newPage();
   p.setDefaultTimeout(4500);
   context.on('weberror',e=>issues.push(e.error().message.split('\n')[0]));
@@ -127,6 +135,7 @@ async function verify(){
 }
 try {
   const suites={verify,endings:checkEndings,matrix:checkMatrix,interaction:checkInteraction};
+  if(mode==='v060') suites.v060=(await import('./v060.mjs')).checkImmersion;
   assert.ok([...Object.keys(suites),'before','after','choices'].includes(mode));
   if(Object.hasOwn(suites,mode)){
     const result=await suites[mode]({fresh,resume,shot});

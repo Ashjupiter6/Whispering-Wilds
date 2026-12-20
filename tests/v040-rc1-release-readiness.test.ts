@@ -39,10 +39,10 @@ function installIsolatedStorage(t: TestContext) {
   });
 }
 
-test('DEF-002：APP_VERSION 与双语版本标签已同步更新为 V0.5.1', () => {
-  assert.equal(APP_VERSION, 'V0.5.1');
-  assert.equal(APP_VERSION_LABEL.zh, 'V0.5.1 荒野手札');
-  assert.equal(APP_VERSION_LABEL.en, 'V0.5.1 Edition');
+test('DEF-002：APP_VERSION 与双语版本标签已同步更新为 V0.6.0', () => {
+  assert.equal(APP_VERSION, 'V0.6.0');
+  assert.equal(APP_VERSION_LABEL.zh, 'V0.6.0 荒野手札');
+  assert.equal(APP_VERSION_LABEL.en, 'V0.6.0 Edition');
 });
 
 test('V0.4.0 RC1 全目录与事件注册表完整性门禁', () => {

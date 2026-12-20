@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -438,6 +439,7 @@ test('Audio manifest covers all 35 SFX + 7 ambient scenes and foley synthesizer 
     assert.ok(SFX_ASSET_MANIFEST[sfx.id]);
     assert.equal(sfx.license, 'CC0-1.0');
     const wav = encodePcm16Wav(synthesizeSfxSamples(sfx.id));
+    assert.deepEqual(readFileSync(new URL('..' + sfx.file, import.meta.url)), Buffer.from(wav));
     assert.equal(Buffer.from(wav.slice(0, 4)).toString('ascii'), 'RIFF');
     assert.equal(Buffer.from(wav.slice(8, 12)).toString('ascii'), 'WAVE');
   }
@@ -446,6 +448,7 @@ test('Audio manifest covers all 35 SFX + 7 ambient scenes and foley synthesizer 
     assert.ok(AMBIENT_ASSET_MANIFEST[amb.id]);
     assert.equal(amb.license, 'CC0-1.0');
     const wav = encodePcm16Wav(synthesizeAmbientSamples(amb.id));
+    assert.deepEqual(readFileSync(new URL('..' + amb.file, import.meta.url)), Buffer.from(wav));
     assert.equal(Buffer.from(wav.slice(0, 4)).toString('ascii'), 'RIFF');
     assert.equal(Buffer.from(wav.slice(8, 12)).toString('ascii'), 'WAVE');
   }

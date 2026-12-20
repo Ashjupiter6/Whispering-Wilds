@@ -56,7 +56,7 @@ body { font-family: var(--serif); background: radial-gradient(ellipse at 40% 0%,
 @media(hover:hover) {
   .journal-entry .ink-choice-row:hover:not(:disabled) { background:#373328; color:#fff6e2; box-shadow:inset 3px 0 #c5ac77; }
 }
-.journal-entry .ink-choice-row:active:not(:disabled) { transform:translateY(1px); }
+.journal-entry .ink-choice-row:active:not(:disabled) { transform:translateY(1px) scale(.97); }
 .journal-atlas { background:linear-gradient(90deg,#11120f,#29271f 4%,#1c1c18); padding:clamp(.8rem,1.5vw,1.35rem); }
 .parchment-map-sheet {
   height:auto; min-height:100%; justify-content:flex-start; gap:.45rem;

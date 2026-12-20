@@ -300,6 +300,7 @@ export default function App() {
       setResourceDeltas([]);
       setItemToasts([]);
       setShakeMode('none');
+      setHeavyVignetteKey(0);
       setHpBarEmphasis(false);
       setCombatFeedback(null);
       setCombatEndBanner(null);
@@ -756,6 +757,7 @@ export default function App() {
       latestSnap.activeRunId !== snapshot.activeRunId || latestSnap.hasActiveRunFlag !== snapshot.hasActiveRunFlag ||
       latestSnap.world.generation !== snapshot.world.generation
     )) {
+      audioManager.playCue('ui_reject');
       applyLoadedSnapshot(latestSnap, formatFailureMessage('VERSION_CONFLICT', lang));
       return;
     }
@@ -764,6 +766,7 @@ export default function App() {
       const localVer = state.storageVersion ?? 0;
       const localCommit = state.storageCommitId ?? null;
       if (latestSnap.version !== localVer || (localCommit && latestSnap.commitId !== localCommit)) {
+        audioManager.playCue('ui_reject');
         applyLoadedSnapshot(latestSnap, formatFailureMessage('VERSION_CONFLICT', lang));
         return;
       }
@@ -1116,6 +1119,7 @@ export default function App() {
   const mapProps = {
     lang, state, world, mapOutcome, isBusy: freezeActions || state.combat !== null,
     artworkVisible: visuals.artworkVisible,
+    textOnlyMode: presentation.textOnlyMode,
     onDismissOutcome: dismissMapOutcome, onMoveNode: handleMoveNode,
     onInvestigate: handleInvestigate, onRest: handleRest,
   };
@@ -1161,6 +1165,7 @@ export default function App() {
         <div
           key={heavyVignetteKey}
           aria-hidden="true"
+          onAnimationEnd={() => setHeavyVignetteKey(0)}
           className="animate-heavy-vignette pointer-events-none fixed inset-0 z-30"
           style={{
             boxShadow: 'inset 0 0 72px rgba(154, 52, 42, 0.42)',

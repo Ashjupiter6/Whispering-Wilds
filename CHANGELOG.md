@@ -2,21 +2,19 @@
 
 游戏版本取自 [`APP_VERSION`](src/game/config.ts)。下表日期使用本地提交时间（UTC+8）。
 
-## 未发布 · V0.5.1 荒野手记
+## 未发布 · V0.6.0 统一集成候选（`feat/v060-interaction-immersion` · 待本地终端复验）· 2026-12-20
+
+- **统一集成 V0.5.1 荒野手记 + V0.6.0 六批交互沉浸**：完整保留 40 份原始美术、V0.5.1 古籍排版/手绘舆图/手势缩放/低理智视觉与 V0.6.0 六批交互反馈、纯文字战斗分层反馈、Howler.js 统一音效与 7 类环境音交叉淡入淡出、一键纯文字模式及独立表现设置中心。
+- **版本号对齐与 42 份本地 WAV 落盘**：`APP_VERSION`、`package.json` 与 `package-lock.json` 统一升至 `V0.6.0` / `0.6.0`；全部 35 项 SFX 与 7 类环境音本地 WAV（CC0-1.0）纳入版本控制并写入逐字节比对测试，修正 `docs/V060_AUDIO_ASSET_MANIFEST.md` 三处 Cue ID 对齐。
+- **音频与纯文字模式加固**：`AudioManager` 增加预取加载、活跃 SFX 实时音量同步、页面隐藏 300ms 淡出暂停、`A→B→A` 切场景防误停定时器与冷块首击重放；`App.tsx`、`TitleCard.tsx`、`WildsMap.tsx`、`EndChronicleCard.tsx`、`folio.css`、`journal.css` 收口纯文字装饰隐藏、冲突拒音与移动端防残留 hover；纳入 `tests/browser/v060.mjs` 浏览器验收脚本。
+- **验收状态**：已建立独立干净 worktree（`work/v060-clean-verify`）核验零未提交依赖；`npm install / lint / test / build` 与 12 项隔离浏览器实测待本地终端执行，详见 [V060_ACCEPTANCE_REPORT.md](docs/V060_ACCEPTANCE_REPORT.md)。
+
+## 未发布 · V0.5.1 荒野手记（已并入 V0.6.0 集成树）
 
 - 书名与事件标题使用马善政，道具名使用站酷小薇，叙事保持宋体。加入纸纤维、茶渍、撕边和朱砂山印。
 - 整合双语卷首、场景渐隐、行动费用、状态反馈、背包与制作索引、交易、跨代时间线和终局插画。低理智使用静态圈注与边缘染墨，动效尊重系统和游戏开关。
 - 舆图基于原节点数据绘制定种曲线、迷雾和已知地点标记，支持双指缩放、拖动与复位。保留原有战斗、经济、事件和存档。
 - 补齐表现层类型与测试兼容，新增 Chromium 双语点击与多视口回归。见[验收报告](docs/ui/v051-acceptance-report.md)。
-
-## 开发中 · V0.6.0 全面交互与沉浸体验工程（`feat/v060-interaction-immersion` · 待本地验收）· 2026-12-20
-
-- **Batch 1 — 基础交互反馈**：建立独立表现设置存储、确定性反馈引擎、按钮触感/焦点/移动端防残留状态、六项资源即时增减高亮与平滑条、Motion 非遮挡物品反馈提示栈（支持短时合并与稀有淡金强调）。
-- **Batch 2 — 纯文字战斗反馈**：新增 `<10%` / `10–25%` / `≥25%` 分级受击反馈与 220ms 防叠加冷却（0 伤/免疫/闪避/非战斗消耗绝不震动），支持法术分类反馈、武器损坏/状态异常提示、BOSS 二形态转阶段一次性强调，以及不阻断存档的可跳过死亡过渡。
-- **Batch 3 — 统一音效系统**：引入 Howler.js 封装独立 `AudioManager`，覆盖 UI/物品/战斗/探索共 35 项自然材质拟音（CC0-1.0），实现按需缓存、四通道音量、静音、节流、并发限制、去重、首次交互解锁、页面隐藏暂停与加载失败静默降级。
-- **Batch 4 — 环境与沉浸体验**：新增 `ambientDirector.ts` 覆盖 14 个地图节点与天气至 7 类区域声景，支持 1.5–3.0s 交叉淡入淡出与 `wildsCall` 克制压迫感调制。
-- **Batch 5 — 纯文字模式与设置中心**：在设置中心与标题页提供一键纯文字模式（与音效/动效独立，隐藏全部插画/肖像/头图/图标/地图底图并回收空间），提供 6 项视觉开关与 4 路 0–100 连续音量滑块，尊重 `prefers-reduced-motion`。
-- **Batch 6 — 回归测试与交付文档**：新增 `tests/v060-interaction-immersion.test.ts` 与 [V060_INTERACTION_DESIGN.md](docs/V060_INTERACTION_DESIGN.md)、[V060_AUDIO_ASSET_MANIFEST.md](docs/V060_AUDIO_ASSET_MANIFEST.md)、[V060_ACCEPTANCE_REPORT.md](docs/V060_ACCEPTANCE_REPORT.md)；保留原 509 项测试与 V0.5.0 玩法/存档语义，待本地终端执行 `install / generate-audio / lint / test / build` 与隔离浏览器验收。
 
 ## 未发布 · V0.5.0 统一集成 · 2026-12-20
 

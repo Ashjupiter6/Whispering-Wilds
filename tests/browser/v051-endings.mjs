@@ -17,7 +17,7 @@ const scenarios = [
   [null,'DEVOURED_BY_WILDS','blizzard'],
 ];
 
-export async function checkEndings({fresh,resume,shot}){
+export async function checkEndings({fresh,resume,shot,textOnly=false}){
   const event=GAME_EVENTS.find(e=>e.id==='main_wilds_core_finale');
   const results=[];
   for(const lang of ['zh','en']){
@@ -42,8 +42,13 @@ export async function checkEndings({fresh,resume,shot}){
       await card.waitFor();
       assert.equal(await card.getAttribute('data-ending'),ending);
       const picture=card.locator('[data-scene-art]');
-      assert.equal(await picture.getAttribute('data-scene-art'),art);
-      await picture.locator('img').evaluate(img=>img.decode());
+      if(textOnly){
+        assert.equal(await card.locator('img,image,[data-scene-art]').count(),0);
+      }else{
+        assert.equal(await picture.getAttribute('data-scene-art'),art);
+        await picture.locator('img').evaluate(img=>img.decode());
+      }
+      assert.ok((await card.innerText()).length>40);
       const result=await p.evaluate(([rk,wk])=>{
         const {world,hasActiveRun}=JSON.parse(localStorage.getItem(wk));
         return [world.pastRuns.at(-1)?.ending,world.generation,world.corpses.length,hasActiveRun,localStorage.getItem(rk)===null];
@@ -54,7 +59,7 @@ export async function checkEndings({fresh,resume,shot}){
         if(!id) await p.waitForTimeout(510);
         await shot(p,ending.toLowerCase());
       }
-      results.push({lang,ending,art,committed:true});
+      results.push({lang,ending,art:textOnly?null:art,committed:true});
     }
     await p.close();
   }

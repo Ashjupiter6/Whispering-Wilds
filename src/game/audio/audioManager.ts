@@ -189,6 +189,8 @@ export class AudioManager {
   private currentAmbientScene: AmbientSceneId | null = null;
   private currentAmbientMultiplier = 1;
   private currentAmbientVoiceId: number | null = null;
+  private pauseTimer?: ReturnType<typeof setTimeout>;
+  private fadingOut = new Map<HowlInstanceLike, ReturnType<typeof setTimeout>>();
 
   constructor(options?: { backend?: AudioBackend; maxConcurrentSfx?: number }) {
     this.maxConcurrentSfx = options?.maxConcurrentSfx ?? 6;
@@ -207,6 +209,9 @@ export class AudioManager {
       return;
     }
     this.listenersAttached = true;
+    this.pageHidden = document.hidden;
+    // Fetch the module early, leaving context activation to a user gesture.
+    void this.howlerBackend?.ensureLoaded();
 
     const handleUnlock = () => {
       this.unlock();
@@ -221,15 +226,19 @@ export class AudioManager {
   }
 
   public unlock(): void {
+    if (this.unlocked) {
+      this.backend?.unlock();
+      return;
+    }
     this.unlocked = true;
     if (this.howlerBackend) {
       void this.howlerBackend.ensureLoaded().then(() => {
         this.howlerBackend?.unlock();
         this.howlerBackend?.setGlobalMute(this.volumes.muted);
-        if (this.currentAmbientScene && !this.pageHidden) {
+        if (this.currentAmbientScene && !this.pageHidden && this.currentAmbientVoiceId === null) {
           this.ensureAmbientPlaying(this.currentAmbientScene, this.currentAmbientMultiplier, 1200);
         }
-      });
+      }).catch(() => {});
     } else {
       this.backend?.unlock();
     }
@@ -248,6 +257,10 @@ export class AudioManager {
       muted: Boolean(settings.muted),
     };
     this.backend?.setGlobalMute(this.volumes.muted);
+    for (const {cue, voiceId} of this.activeSfxVoices) {
+      const entry = SFX_ASSET_MANIFEST[cue];
+      this.sfxCache.get(cue)?.volume(this.computeEffectiveVolume(entry.channel, entry.baseGain), voiceId);
+    }
     this.refreshAmbientVolume();
   }
 
@@ -270,28 +283,29 @@ export class AudioManager {
   public setPageHidden(hidden: boolean): void {
     if (this.pageHidden === hidden) return;
     this.pageHidden = hidden;
-
-    if (this.currentAmbientScene) {
-      const howl = this.ambientCache.get(this.currentAmbientScene);
-      if (howl) {
-        try {
-          if (hidden) {
-            const from = howl.volume();
-            howl.fade(from, 0, 300);
-            howl.pause(this.currentAmbientVoiceId ?? undefined);
-          } else {
-            const target = this.getTargetAmbientVolume();
-            if (target > 0) {
-              if (!howl.playing(this.currentAmbientVoiceId ?? undefined)) {
-                this.currentAmbientVoiceId = howl.play();
-              }
-              howl.fade(0, target, 650, this.currentAmbientVoiceId ?? undefined);
-            }
-          }
-        } catch {
-          // Silent degradation
-        }
+    clearTimeout(this.pauseTimer);
+    const scene = this.currentAmbientScene;
+    if (!scene || !this.unlocked) return;
+    try {
+      if (!hidden) {
+        this.ensureAmbientPlaying(scene, this.currentAmbientMultiplier, 650);
+        return;
       }
+      for (const [old, timer] of this.fadingOut) {
+        clearTimeout(timer);
+        old.stop();
+      }
+      this.fadingOut.clear();
+      const howl = this.ambientCache.get(scene);
+      if (!howl?.playing()) return;
+      howl.fade(howl.volume(), 0, 300);
+      const pause = () => {
+        if (this.pageHidden && this.currentAmbientScene === scene) howl.pause();
+      };
+      if (typeof window === 'undefined') pause();
+      else this.pauseTimer = setTimeout(pause, 310);
+    } catch {
+      // The game remains usable without audio.
     }
   }
 
@@ -359,6 +373,14 @@ export class AudioManager {
 
       const now = options?.now ?? Date.now();
 
+      // A cold chunk may still be in flight on the first click.
+      if (this.howlerBackend && !this.howlerBackend.isReady()) {
+        void this.howlerBackend.ensureLoaded().then(mod => {
+          if (mod && Date.now() - now < 500) this.playCue(cue, options);
+        });
+        return false;
+      }
+
       // 1. Event deduplication (e.g. same commitKey:cueId)
       if (options?.dedupeKey) {
         this.pruneDedupeKeys(now);
@@ -409,16 +431,19 @@ export class AudioManager {
   private refreshAmbientVolume(): void {
     if (!this.currentAmbientScene) return;
     const howl = this.ambientCache.get(this.currentAmbientScene);
-    if (!howl) return;
+    if (!howl) {
+      if (this.unlocked && !this.pageHidden) this.ensureAmbientPlaying(this.currentAmbientScene, this.currentAmbientMultiplier, 650);
+      return;
+    }
     const target = this.getTargetAmbientVolume();
     try {
       if (target <= 0) {
-        howl.volume(0, this.currentAmbientVoiceId ?? undefined);
+        howl.volume(0);
       } else {
         if (!this.pageHidden && this.unlocked && !howl.playing(this.currentAmbientVoiceId ?? undefined)) {
           this.currentAmbientVoiceId = howl.play();
         }
-        howl.volume(target, this.currentAmbientVoiceId ?? undefined);
+        howl.volume(target);
       }
     } catch {
       // Silent degradation
@@ -455,7 +480,7 @@ export class AudioManager {
             if (this.currentAmbientScene === scene && this.unlocked && !this.pageHidden) {
               const target = this.getTargetAmbientVolume();
               this.currentAmbientVoiceId = fallbackHowl.play();
-              fallbackHowl.fade(0, target, 1800, this.currentAmbientVoiceId);
+              fallbackHowl.fade(0, target, 1800);
             }
           }
         }
@@ -471,10 +496,13 @@ export class AudioManager {
     this.currentAmbientMultiplier = Math.max(0.5, Math.min(1.4, intensityMultiplier));
     const target = this.getTargetAmbientVolume();
     if (target <= 0 || this.pageHidden) return;
-    if (!nextHowl.playing(this.currentAmbientVoiceId ?? undefined)) {
+    // One loop per Howl. A rapid A → B → A reuses A and cancels its pending stop.
+    clearTimeout(this.fadingOut.get(nextHowl));
+    this.fadingOut.delete(nextHowl);
+    if (!nextHowl.playing()) {
       this.currentAmbientVoiceId = nextHowl.play();
     }
-    nextHowl.fade(nextHowl.volume(), target, fadeMs, this.currentAmbientVoiceId ?? undefined);
+    nextHowl.fade(nextHowl.volume(), target, fadeMs);
   }
 
   /**
@@ -493,7 +521,7 @@ export class AudioManager {
           this.currentAmbientMultiplier = multiplier;
           const active = this.ambientCache.get(scene);
           if (active && active.playing(this.currentAmbientVoiceId ?? undefined)) {
-            active.fade(active.volume(), this.getTargetAmbientVolume(), 1200, this.currentAmbientVoiceId ?? undefined);
+            active.fade(active.volume(), this.getTargetAmbientVolume(), 1200);
           }
         }
         return;
@@ -503,17 +531,17 @@ export class AudioManager {
       if (this.currentAmbientScene) {
         const prevScene = this.currentAmbientScene;
         const prevHowl = this.ambientCache.get(prevScene);
-        const prevVoice = this.currentAmbientVoiceId;
-        if (prevHowl && prevHowl.playing(prevVoice ?? undefined)) {
-          prevHowl.fade(prevHowl.volume(), 0, fadeMs, prevVoice ?? undefined);
+        if (prevHowl && this.pageHidden) {
+          prevHowl.stop();
+        } else if (prevHowl?.playing()) {
+          prevHowl.fade(prevHowl.volume(), 0, fadeMs);
           if (typeof window !== 'undefined') {
-            window.setTimeout(() => {
-              if (this.currentAmbientScene !== prevScene) {
-                prevHowl.stop(prevVoice ?? undefined);
-              }
-            }, fadeMs + 80);
+            this.fadingOut.set(prevHowl, setTimeout(() => {
+              this.fadingOut.delete(prevHowl);
+              if (this.currentAmbientScene !== prevScene) prevHowl.stop();
+            }, fadeMs + 80));
           } else {
-            prevHowl.stop(prevVoice ?? undefined);
+            prevHowl.stop();
           }
         }
       }
@@ -542,6 +570,9 @@ export class AudioManager {
   }
 
   public dispose(): void {
+    clearTimeout(this.pauseTimer);
+    for (const timer of this.fadingOut.values()) clearTimeout(timer);
+    this.fadingOut.clear();
     for (const howl of this.sfxCache.values()) howl.unload();
     for (const howl of this.ambientCache.values()) howl.unload();
     this.sfxCache.clear();

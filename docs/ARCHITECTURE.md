@@ -10,9 +10,9 @@
 
 ## V0.6.0 表现层、统一音频与纯文字模式隔离边界
 
-- **提交后派生反馈（Committed-Action Feedback）**：[feedbackEngine.ts](../src/game/feedbackEngine.ts) 仅在 `commitSessionAsync` 返回成功后，基于 `(actionKind, before, after, commitSeq)` 纯函数派生资源增量、物品通知、战斗分级受击、BOSS 转阶段与音效队列，零调用 `Math.random()`，彻底杜绝 React 重渲染、StrictMode、读档刷新、跨标签同步与失败提交触发错误反馈。
-- **统一音频与环境音调度**：[audioManager.ts](../src/game/audio/audioManager.ts) 基于 Howler.js 单例缓存管理 35 项自然材质 SFX 与 7 类环境音（[manifest.ts](../src/assets/audio/manifest.ts)），提供四通道 0–100 音量、静音、单音效节流、6 路并发上限、`commitKey` 去重、首次交互解锁、页面隐藏暂停与加载失败自然拟音回退（[naturalFoleySynth.ts](../src/game/audio/naturalFoleySynth.ts)）。[ambientDirector.ts](../src/game/audio/ambientDirector.ts) 按 14 节点、天气与 `wildsCall` 调度 1.5–3.0s 交叉淡入淡出。
-- **独立表现设置与纯文字模式**：[presentationSettings.ts](../src/game/presentationSettings.ts) 使用独立本地键 `whispering_wilds_presentation_v060`，与游戏存档（`whispering_wilds_run_v01` / `whispering_wilds_world_v01`）完全隔离；纯文字模式在组件挂载前拦截插画、肖像、头图、图标与地图底图，避免加载不需要的图片并自动回收空间，且与音效、动效设置相互独立。详见 [V060_INTERACTION_DESIGN.md](V060_INTERACTION_DESIGN.md)。
+- **提交后派生反馈（Committed-Action Feedback）**：[feedbackEngine.ts](../src/game/feedbackEngine.ts) 仅在 `commitSessionAsync` 返回成功后，基于 `(actionKind, before, after, commitSeq)` 纯函数派生资源增量、物品通知、战斗分级受击、BOSS 转阶段与音效队列，零调用 `Math.random()`，读档与冲突同步时重置瞬态震动/边缘光晕并仅播 `ui_reject`。
+- **统一音频与环境音调度**：[audioManager.ts](../src/game/audio/audioManager.ts) 基于 Howler.js 单例缓存管理 35 项本地自然材质 SFX 与 7 类环境音 WAV（[manifest.ts](../src/assets/audio/manifest.ts)），提供预取加载、四通道 0–100 实时调音（含活跃 SFX）、静音、单音效节流、6 路并发上限、`commitKey` 去重、冷块首击重放、首次交互解锁、页面隐藏 300ms 淡出暂停、`A→B→A` 切场景防误停与加载失败自然拟音回退（[naturalFoleySynth.ts](../src/game/audio/naturalFoleySynth.ts)）。[ambientDirector.ts](../src/game/audio/ambientDirector.ts) 按 14 节点、天气与 `wildsCall` 调度 1.5–3.0s 交叉淡入淡出。
+- **独立表现设置与纯文字模式**：[presentationSettings.ts](../src/game/presentationSettings.ts) 使用独立本地键 `whispering_wilds_presentation_v060`，与游戏存档（`whispering_wilds_run_v01` / `whispering_wilds_world_v01`）完全隔离；纯文字模式在组件挂载前拦截插画、肖像、头图、图标、装饰纹样与手绘地图底图（`WildsMap` 切为极简纯文布局），避免加载不需要的图片并自动回收空间，且与音效、动效设置相互独立。详见 [V060_INTERACTION_DESIGN.md](V060_INTERACTION_DESIGN.md)。
 
 ## V0.5.0 资源加载与降级
 

@@ -241,7 +241,7 @@ export function EndChronicleCard({
             </div>
           </div>
 
-          <InkDivider className="mb-4" />
+          <InkDivider artworkVisible={artworkVisible} className="mb-4" />
 
           <div>
             <div className="flex items-center gap-1.5 font-ledger text-[11px] font-semibold tracking-[0.12em] text-gold-base">
