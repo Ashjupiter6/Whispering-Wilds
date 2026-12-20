@@ -1,5 +1,6 @@
+import { Insignia } from './Insignia.tsx';
 import { useState } from 'react';
-import { Flame, FlaskConical, Hammer } from 'lucide-react';
+import { Flame } from 'lucide-react';
 import { STATUS_CONFIG } from '../game/config.ts';
 import { COOKING_RECIPES, CRAFT_RECIPES, FIELD_CRAFT_RECIPES, ITEMS_CATALOG } from '../game/data/items.ts';
 import { previewSpend } from '../game/actionPreviews.ts';
@@ -22,9 +23,10 @@ interface CraftingTabProps {
   state: GameState;
   onCook: (recipeId: string, method: 'torch' | 'stamina') => void;
   onCraft: (recipeId: string) => void;
+  artworkVisible?: boolean;
 }
 
-export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) {
+export function CraftingTab({ lang, state, onCook, onCraft, artworkVisible = true }: CraftingTabProps) {
   const [station, setStation] = useState<CraftStationFilter>('all');
 
   const isFreeAlchemyShelter = FREE_ALCHEMY_NODE_IDS.has(state.currentNodeId);
@@ -82,6 +84,7 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
             <button
               key={t.id}
               type="button"
+              aria-pressed={active}
               onClick={() => setStation(t.id)}
               className={`rounded-[2px] border px-2.5 py-1 font-ledger text-xs transition-colors cursor-pointer ${
                 active
@@ -146,10 +149,10 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
                   key={recipe.id}
                   className="art-row items-center gap-2.5 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-3.5 py-2.5"
                 >
-                  <ItemIcon itemId={outDef.id} category={outDef.category} lang={lang} alt={outDef.name[lang]} size="sm" />
+                  <ItemIcon itemId={outDef.id} category={outDef.category} lang={lang} alt={outDef.name[lang]} size="sm" showArtwork={artworkVisible} />
                   <div className="min-w-0 flex-1">
                     <div className="font-display text-sm font-medium text-paper-light">
-                      <span className={hasRaw ? 'text-gold-bright' : 'text-[#8c857b]'}>
+                      <span className="ingredient" data-ready={hasRaw}>
                         {inDef.name[lang]}
                       </span>
                       <span className="mx-1.5 text-mist-dim">→</span>
@@ -207,7 +210,7 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
       {(station === 'all' || station === 'forging') && (
         <section className="flex flex-col gap-2.5">
           <h3 className="flex items-center gap-1.5 border-b border-gold-base/20 pb-1.5 font-display text-sm font-semibold text-gold-bright">
-            <Hammer className="h-4 w-4 text-gold-base" />
+            <Insignia glyph="anvil" />
             <span>{lang === 'zh' ? '锻造与整备' : 'Forging & Prep'}</span>
           </h3>
           <div className="flex flex-col gap-2">
@@ -228,16 +231,14 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
                   key={recipe.id}
                   className="art-row items-center gap-2.5 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-3.5 py-2.5"
                 >
-                  <ItemIcon itemId={recipe.result} category={ITEMS_CATALOG[recipe.result].category} lang={lang} alt={ITEMS_CATALOG[recipe.result].name[lang]} size="sm" />
+                  <ItemIcon itemId={recipe.result} category={ITEMS_CATALOG[recipe.result].category} lang={lang} alt={ITEMS_CATALOG[recipe.result].name[lang]} size="sm" showArtwork={artworkVisible} />
                   <div className="min-w-0 flex-1 text-xs">
                     <div className="flex flex-wrap items-baseline gap-1">
                       {ingredientStates.map((ing, idx) => (
                         <span key={ing.itemId}>
                           {idx > 0 ? <span className="text-mist-dim"> + </span> : ''}
                           <span
-                            className={
-                              ing.hasEnough ? 'font-semibold text-gold-bright' : 'text-[#8c857b]'
-                            }
+                            className="ingredient" data-ready={ing.hasEnough}
                           >
                             {ITEMS_CATALOG[ing.itemId].name[lang]}
                             {ing.quantity > 1 ? ` ×${ing.quantity}` : ''}
@@ -294,16 +295,14 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
                   key={recipe.id}
                   className="art-row items-center gap-2.5 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-3.5 py-2.5"
                 >
-                  <ItemIcon itemId={recipe.result} category={ITEMS_CATALOG[recipe.result].category} lang={lang} alt={ITEMS_CATALOG[recipe.result].name[lang]} size="sm" />
+                  <ItemIcon itemId={recipe.result} category={ITEMS_CATALOG[recipe.result].category} lang={lang} alt={ITEMS_CATALOG[recipe.result].name[lang]} size="sm" showArtwork={artworkVisible} />
                   <div className="min-w-0 flex-1 text-xs">
                     <div className="flex flex-wrap items-baseline gap-1">
                       {ingredientStates.map((ing, idx) => (
                         <span key={ing.itemId}>
                           {idx > 0 ? <span className="text-mist-dim"> + </span> : ''}
                           <span
-                            className={
-                              ing.hasEnough ? 'font-semibold text-gold-bright' : 'text-[#8c857b]'
-                            }
+                            className="ingredient" data-ready={ing.hasEnough}
                           >
                             {ITEMS_CATALOG[ing.itemId].name[lang]}
                             {ing.quantity > 1 ? ` ×${ing.quantity}` : ''}
@@ -350,7 +349,7 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
       {(station === 'all' || station === 'alchemy') && (
         <section className="flex flex-col gap-2.5">
           <h3 className="flex items-center gap-1.5 border-b border-vital-sanity/30 pb-1.5 font-display text-sm font-semibold text-[#bfd8e6]">
-            <FlaskConical className="h-4 w-4 text-[#8eb2c7]" />
+            <Insignia glyph="potion-ball" />
             <span>
               {lang === 'zh'
                 ? `荒野炼金（${isFreeAlchemyShelter ? '营地/猎屋免体力' : '野外消耗体力'}）`
@@ -368,16 +367,14 @@ export function CraftingTab({ lang, state, onCook, onCraft }: CraftingTabProps) 
                   key={recipe.id}
                   className="art-row items-center gap-2.5 rounded-[2px] border border-vital-sanity/25 bg-[#191d20] px-3.5 py-2.5"
                 >
-                  <ItemIcon itemId={recipe.result} category={ITEMS_CATALOG[recipe.result].category} lang={lang} alt={ITEMS_CATALOG[recipe.result].name[lang]} size="sm" />
+                  <ItemIcon itemId={recipe.result} category={ITEMS_CATALOG[recipe.result].category} lang={lang} alt={ITEMS_CATALOG[recipe.result].name[lang]} size="sm" showArtwork={artworkVisible} />
                   <div className="min-w-0 flex-1 text-xs">
                     <div className="flex flex-wrap items-baseline gap-1">
                       {ingredientStates.map((ing, idx) => (
                         <span key={ing.itemId}>
                           {idx > 0 ? <span className="text-mist-dim"> + </span> : ''}
                           <span
-                            className={
-                              ing.hasEnough ? 'font-semibold text-gold-bright' : 'text-[#8c857b]'
-                            }
+                            className="ingredient" data-ready={ing.hasEnough}
                           >
                             {ITEMS_CATALOG[ing.itemId].name[lang]}
                             {ing.quantity > 1 ? ` ×${ing.quantity}` : ''}

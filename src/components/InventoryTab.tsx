@@ -1,6 +1,6 @@
+import { Insignia } from './Insignia.tsx';
 import { useState } from 'react';
 import {
-  Flower2,
   Package,
   Shield,
   Sparkles,
@@ -9,7 +9,7 @@ import {
   Utensils,
   Wrench,
 } from 'lucide-react';
-import { getWeaponAtkBonus, isUsableWeapon, sugarcaneStatus } from '../game/combat.ts';
+import { getEquippedWeapon, getWeaponAtkBonus, isUsableWeapon, sugarcaneStatus } from '../game/combat.ts';
 import { RESOURCE_CONFIG } from '../game/config.ts';
 import { FLOWERS_CATALOG } from '../game/data/flowers.ts';
 import { ITEMS_CATALOG } from '../game/data/items.ts';
@@ -35,6 +35,7 @@ interface InventoryTabProps {
   onCraft?: (recipeId: string) => void;
   onReturnToCombat?: () => void;
   showEmbeddedCrafting?: boolean;
+  artworkVisible?: boolean;
 }
 
 export function InventoryTab({
@@ -50,10 +51,12 @@ export function InventoryTab({
   onCraft,
   onReturnToCombat,
   showEmbeddedCrafting = true,
+  artworkVisible = true,
 }: InventoryTabProps) {
   const copy = getUiCopy(lang);
   const [filter, setFilter] = useState<SatchelFilter>('all');
 
+  const equipped = getEquippedWeapon(state);
   const weapons = state.inventory.filter((it) => ITEMS_CATALOG[it.itemId].category === 'weapon');
   const foods = state.inventory.filter((it) => ITEMS_CATALOG[it.itemId].category === 'food');
   const flowers = state.inventory.filter((it) => ITEMS_CATALOG[it.itemId].category === 'flower');
@@ -117,6 +120,7 @@ export function InventoryTab({
             <button
               key={f.id}
               type="button"
+              aria-pressed={active}
               onClick={() => setFilter(f.id)}
               className={`rounded-[2px] border px-2.5 py-1 font-ledger text-xs transition-colors cursor-pointer ${
                 active
@@ -146,7 +150,7 @@ export function InventoryTab({
       {showWeapons && (
         <section className="flex flex-col gap-2.5">
           <h3 className="flex items-center gap-1.5 border-b border-gold-base/20 pb-1.5 font-display text-sm font-semibold text-gold-bright">
-            <Sword className="h-4 w-4 text-gold-base" />
+            <Insignia glyph="broadsword" />
             <span>{lang === 'zh' ? '武器与防身刃具' : 'Weapons & Gear'}</span>
           </h3>
           <div className="flex flex-col gap-2.5">
@@ -156,6 +160,7 @@ export function InventoryTab({
               const isEquipped = usable && state.equippedWeaponInstanceId === item.instanceId;
               const broken = item.durability !== undefined && item.durability <= 0;
               const totalAtk = getWeaponAtkBonus(item);
+              const difference = totalAtk - getWeaponAtkBonus(equipped);
               const repairReason = repairWeaponWithWhetstone(state, item.instanceId).error?.[lang];
               const enhanceReason = enhanceWeaponWithStone(state, item.instanceId).error?.[lang];
               const coatReason = onCoatWeapon && applyCoatingToWeapon(state, item.instanceId).error?.[lang];
@@ -178,7 +183,8 @@ export function InventoryTab({
               return (
                 <div
                   key={item.instanceId}
-                  className={`rounded-[2px] border p-3.5 ${
+                  data-equipped={isEquipped}
+                  className={`gear-entry rounded-[2px] border p-3.5 ${
                     isEquipped
                       ? 'border-gold-base/55 bg-[#231f19]'
                       : 'border-paper-warm/14 bg-[#1a1815]'
@@ -186,7 +192,7 @@ export function InventoryTab({
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2.5">
                     <div className="flex min-w-0 grow basis-64 items-start gap-3">
-                      <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} />
+                      <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} showArtwork={artworkVisible} />
                       <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-2">
                         <span className="font-display text-sm font-semibold text-paper-light">
@@ -201,6 +207,15 @@ export function InventoryTab({
                             ? `耐久 ${item.durability ?? 0}/${item.maxDurability ?? 0} · 已用 ${item.uses ?? 0} 次`
                             : `Dur ${item.durability ?? 0}/${item.maxDurability ?? 0} · Uses ${item.uses ?? 0}`}
                         </span>
+                        {usable && !isEquipped && equipped && (
+                          <span className={difference < 0 ? 'comparison loss' : 'comparison'}>
+                            {lang === 'zh' ? '较已装备攻击' : 'ATK vs equipped'} {difference > 0 ? '+' : ''}{difference}
+                          </span>
+                        )}
+                        {item.maxDurability && item.durability !== undefined ? (
+                          <meter className="wear" aria-label={lang === 'zh' ? '耐久' : 'Durability'}
+                            value={item.durability} min={0} max={item.maxDurability} />
+                        ) : null}
                         {hasActiveCoating && (
                           <span className="rounded-[2px] border border-vital-sanity/45 bg-vital-sanity/16 px-1.5 py-0.5 font-ledger text-[10px] text-[#bfd8e6]">
                             {lang === 'zh'
@@ -349,7 +364,7 @@ export function InventoryTab({
                   key={item.instanceId}
                   className="art-row items-start gap-3 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-3.5 py-2.5"
                 >
-                  <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} />
+                  <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} showArtwork={artworkVisible} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-2">
                       <span className="font-display text-sm font-medium text-paper-light">
@@ -410,7 +425,7 @@ export function InventoryTab({
       {showFlowers && (
         <section className="flex flex-col gap-2.5">
           <h3 className="flex items-center gap-1.5 border-b border-vital-mana/30 pb-1.5 font-display text-sm font-semibold text-[#d4c3e8]">
-            <Flower2 className="h-4 w-4 text-[#b197cf]" />
+            <Insignia glyph="lotus" />
             <span>
               {lang === 'zh'
                 ? '花卉与花语（每局每种限用 1 次，+50 理智）'
@@ -429,7 +444,7 @@ export function InventoryTab({
                   key={item.instanceId}
                   className="art-row items-start gap-3 rounded-[2px] border border-vital-mana/30 bg-[#1f1b24] px-3.5 py-2.5"
                 >
-                  <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} />
+                  <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} showArtwork={artworkVisible} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-2">
                       <span className="font-display text-sm font-medium text-paper-light">
@@ -507,7 +522,7 @@ export function InventoryTab({
                   key={item.instanceId}
                   className="art-row items-start gap-3 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-3.5 py-2.5"
                 >
-                  <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} />
+                  <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} showArtwork={artworkVisible} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-2">
                       <span className="font-display text-sm font-medium text-paper-light">

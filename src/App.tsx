@@ -60,6 +60,7 @@ import {
   type ResourceDeltaItem,
 } from './game/feedbackEngine.ts';
 import {
+  DEFAULT_PRESENTATION_SETTINGS,
   loadPresentationSettings,
   resolveEffectiveVisuals,
   savePresentationSettings,
@@ -1116,6 +1117,7 @@ export default function App() {
   const dismissMapOutcome = useCallback(() => setMapOutcome(null), []);
   const mapProps = {
     lang, state, world, mapOutcome, isBusy: freezeActions || state.combat !== null,
+    artworkVisible: visuals.artworkVisible,
     onDismissOutcome: dismissMapOutcome, onMoveNode: handleMoveNode,
     onInvestigate: handleInvestigate, onRest: handleRest,
   };
@@ -1193,6 +1195,8 @@ export default function App() {
             lang={lang}
             soundEnabled={soundEnabled}
             reducedMotion={reducedMotion}
+            artworkVisible={visuals.artworkVisible}
+            textOnlyMode={presentation.textOnlyMode}
             isBusy={isActing}
             snapshot={snapshot}
             hasSavedRun={savedRunPreview !== null}
@@ -1203,6 +1207,9 @@ export default function App() {
             notice={actionToast}
             onToggleLang={() => setLang((p) => (p === 'zh' ? 'en' : 'zh'))}
             onToggleSound={() => setPresentation((p) => ({ ...p, muted: !p.muted }))}
+            onToggleTextOnly={() =>
+              setPresentation((p) => ({ ...p, textOnlyMode: !p.textOnlyMode }))
+            }
             onToggleReducedMotion={() =>
               setPresentation((p) => ({
                 ...p,
@@ -1417,7 +1424,9 @@ export default function App() {
                       <article className="journal-entry flex flex-col gap-4">
                         {npcMeta ? (
                           <div className="flex flex-col gap-3 rounded-[2px] border border-gold-base/24 bg-[#1c1915] p-4 sm:flex-row sm:items-start">
-                            <SceneArtwork artKey={npcMeta.artKey} lang={lang} portrait />
+                            {visuals.artworkVisible && (
+                              <SceneArtwork artKey={npcMeta.artKey} lang={lang} portrait />
+                            )}
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2 font-ledger text-[11px]">
                                 <span className="rounded-[2px] border border-gold-base/35 bg-gold-base/10 px-1.5 py-0.5 text-gold-bright">
@@ -1448,12 +1457,18 @@ export default function App() {
                           </div>
                         ) : (
                           <div className="journal-scene flex flex-col">
-                            <SceneArtwork
-                              artKey={resolveNodeSceneArtKey(state.currentNodeId, state.weather, currentEvent.artKey)}
-                              lang={lang}
-                              hero
-                            />
-                            <div className="journal-caption relative z-10 px-1">
+                            {visuals.artworkVisible && (
+                              <SceneArtwork
+                                artKey={resolveNodeSceneArtKey(state.currentNodeId, state.weather, currentEvent.artKey)}
+                                lang={lang}
+                                hero
+                              />
+                            )}
+                            <div
+                              className={`relative z-10 px-1 ${
+                                visuals.artworkVisible ? 'journal-caption' : 'pt-1'
+                              }`}
+                            >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="journal-dateline text-xs tracking-[0.1em] text-gold-bright">
                                   {isLowSanity && <InkMark kind="ring" />}
@@ -1586,6 +1601,7 @@ export default function App() {
                       lang={lang}
                       state={state}
                       showEmbeddedCrafting={false}
+                      artworkVisible={visuals.artworkVisible}
                       onReturnToCombat={() => setActiveTab('adventure')}
                       onUseItem={(id) => void handleUseItem(id)}
                       onEquipWeapon={(id) => {
@@ -1636,6 +1652,7 @@ export default function App() {
                     <CraftingTab
                       lang={lang}
                       state={state}
+                      artworkVisible={visuals.artworkVisible}
                       onCook={(recipeId, method) => void handleCook(recipeId, method)}
                       onCraft={(recipeId) => void handleCraft(recipeId)}
                     />
@@ -1662,19 +1679,14 @@ export default function App() {
                     <SettingsTab
                       snapshot={snapshot}
                       lang={lang}
-                      soundEnabled={soundEnabled}
-                      reducedMotion={reducedMotion}
+                      presentation={presentation}
+                      systemPrefersReducedMotion={visuals.systemPrefersReducedMotion}
                       isBusy={freezeActions}
                       onToggleLang={() => setLang((p) => (p === 'zh' ? 'en' : 'zh'))}
-                      onToggleSound={() => setPresentation((p) => ({ ...p, muted: !p.muted }))}
-                      onToggleReducedMotion={() =>
-                        setPresentation((p) => ({
-                          ...p,
-                          reducedMotion: !p.reducedMotion,
-                          uiAnimations: p.reducedMotion,
-                          hitShake: p.reducedMotion ? 'standard' : 'off',
-                        }))
+                      onUpdatePresentation={(patch) =>
+                        setPresentation((p) => ({ ...p, ...patch }))
                       }
+                      onResetPresentation={() => setPresentation({ ...DEFAULT_PRESENTATION_SETTINGS })}
                       onRestart={() => void handleStartNew()}
                       onReturnToTitle={() => void handleReturnToTitle()}
                       onResetWorld={() => void handleResetWorld()}

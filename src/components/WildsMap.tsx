@@ -1,3 +1,5 @@
+import { AtlasViewport } from './AtlasViewport.tsx';
+import { chartBorder, nodeRings, trails } from './InkStrokes.tsx';
 import { memo, useId, useState } from 'react';
 import { X, Search, Moon, Skull, Lock, AlertTriangle } from 'lucide-react';
 import { previewSpend } from '../game/actionPreviews.ts';
@@ -23,6 +25,7 @@ interface WildsMapProps {
   onInvestigate: () => void;
   onRest: () => void;
   compact?: boolean;
+  artworkVisible?: boolean;
 }
 
 export const WildsMap = memo(function WildsMap({
@@ -36,6 +39,7 @@ export const WildsMap = memo(function WildsMap({
   onInvestigate,
   onRest,
   compact = false,
+  artworkVisible = true,
 }: WildsMapProps) {
   const [mapArtFailed, setMapArtFailed] = useState(false);
   const copy = getUiCopy(lang);
@@ -51,22 +55,17 @@ export const WildsMap = memo(function WildsMap({
   const restGain = staminaAfterRest(state) - state.stamina;
   const alreadyInvestigated = state.investigatedNodeIds.includes(state.currentNodeId);
 
-  const edges: Array<{ from: string; to: string }> = [];
-  const seenEdge = new Set<string>();
-  for (const node of MAP_NODE_LIST) {
-    for (const targetId of node.connections) {
-      const key = [node.id, targetId].sort().join('--');
-      if (!seenEdge.has(key)) {
-        seenEdge.add(key);
-        edges.push({ from: node.id, to: targetId });
-      }
-    }
-  }
+  const known = (id: string) => id === currentNode.id || Boolean(world.chartedNodes[id]) || state.visitedNodeIds.includes(id);
+  const hasRelics = (id: string) => world.corpses.some(
+    c => c.nodeId === id && !c.looted && getAvailableCorpseItems(c).length > 0
+  );
 
   return (
     <aside
       aria-label={copy.mapTitle}
-      style={{ '--grain': `url(${UI_ART_ASSETS.parchmentGrain})` } as React.CSSProperties}
+      style={artworkVisible ? ({ '--grain': `url(${UI_ART_ASSETS.parchmentGrain})` } as React.CSSProperties) : undefined}
+      data-compact={compact}
+      data-artwork-visible={artworkVisible}
       className={`parchment-map-sheet flex h-full flex-col justify-between rounded-[2px] p-3.5 sm:p-4 text-paper-ink ${
         isLowSanity ? 'ring-1 ring-[#6f5788]/50' : ''
       }`}
@@ -125,10 +124,7 @@ export const WildsMap = memo(function WildsMap({
 
       {/* Interactive Parchment SVG Chart with Ink Mountains & Mist */}
       <div className="relative my-2.5 overflow-hidden rounded-[2px] border border-paper-ink/20 bg-[#ebe0ca]/70">
-        <svg
-          viewBox="0 0 100 100"
-          className={`w-full select-none ${compact ? 'aspect-square max-h-[260px]' : 'h-[310px] xl:h-[350px]'}`}
-        >
+        <AtlasViewport key={currentNode.id} lang={lang}>
           <defs>
             <pattern id={chart + 'ChartGrid'} width="12" height="12" patternUnits="userSpaceOnUse">
               <path
@@ -139,14 +135,14 @@ export const WildsMap = memo(function WildsMap({
               />
             </pattern>
             <radialGradient id={chart + 'MistCloud'} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#353029" stopOpacity="0.58" />
-              <stop offset="55%" stopColor="#6c665d" stopOpacity="0.32" />
+              <stop offset="0%" stopColor="#ede0c5" stopOpacity="0.9" />
+              <stop offset="55%" stopColor="#e6d7ba" stopOpacity="0.56" />
               <stop offset="100%" stopColor="#ebe0ca" stopOpacity="0" />
             </radialGradient>
           </defs>
 
-          {/* Hand-painted parchment world map terrain layer with SVG fallback */}
-          {!mapArtFailed ? (
+          {/* Hand-painted parchment world map terrain layer (omitted in Text-Only Mode so no map image loads) */}
+          {artworkVisible && !mapArtFailed ? (
             <>
               <image
                 href={WORLD_MAP_ART.url}
@@ -173,153 +169,80 @@ export const WildsMap = memo(function WildsMap({
             </>
           )}
 
-          {/* Exploration Fog-of-War Mist over uncharted nodes */}
-          {MAP_NODE_LIST.map((node) => {
-            const isCharted = Boolean(world.chartedNodes[node.id]);
-            const isVisited = state.visitedNodeIds.includes(node.id);
-            const isCurrent = node.id === state.currentNodeId;
-            if (isCharted || isVisited || isCurrent) return null;
+          {/* Topography is decorative. No metadata is attached to an unknown site. */}
+          <path d="M41 2 Q34 11 40 18 T39 38 Q43 46 34 52 T30 71 Q24 83 10 93"
+            stroke="#496976" strokeWidth=".7" opacity=".35" fill="none" />
+          <path d={chartBorder} transform="scale(.1)" stroke="#614520" strokeWidth="2.5" opacity=".65" fill="none" />
+          {MAP_NODE_LIST.map(node => (
+            !known(node.id) && (
+              <ellipse key={node.id} cx={node.xPercent} cy={node.yPercent}
+                rx="22" ry="14" fill={`url(#${chart}MistCloud)`} />
+            )
+          ))}
+          <g fill="none" transform="scale(.1)" strokeLinecap="round" pointerEvents="none">
+            {trails.map(({ from, to, d }) => {
+              const reachable = (from === currentNode.id && currentNode.connections.includes(to)) ||
+                (to === currentNode.id && currentNode.connections.includes(from));
+              const traced = known(from) && known(to);
+              return (
+                <g key={from + '-' + to}>
+                  {reachable && <path d={d} stroke="#fff1cc" strokeWidth="12" opacity=".78" />}
+                  <path d={d} stroke={reachable ? '#742e1a' : '#483425'}
+                    opacity={reachable ? 1 : traced ? .76 : .34}
+                    strokeWidth={reachable ? 6 : 4}
+                    strokeDasharray={reachable ? '13 9 3 8' : traced ? '9 8' : '2 12'} />
+                </g>
+              );
+            })}
+          </g>
+          {MAP_NODE_LIST.map(node => {
+            const here = node.id === currentNode.id;
+            const linked = currentNode.connections.includes(node.id);
+            const explored = known(node.id);
+            const named = (explored || linked) && (!isLowSanity || !!world.chartedNodes[node.id]);
+            const actionable = linked && !isBusy && !moveError;
+            const marked = explored && named;
+            const special = marked && ['sanctuary','camp','ruins'].includes(node.type);
+            const danger = marked && ['core','ridge'].includes(node.type);
+            const color = here ? '#912718' : linked ? '#2c2118' : '#574432';
+            const label = named ? node.name[lang] : '?';
             return (
-              <ellipse
-                key={`mist-${node.id}`}
-                cx={node.xPercent}
-                cy={node.yPercent}
-                rx="11"
-                ry="7.5"
-                fill={`url(#${chart}MistCloud)`}
-              />
-            );
-          })}
-
-          {/* Dashed Ink Trails */}
-          {edges.map(({ from, to }) => {
-            const a = MAP_NODES[from];
-            const b = MAP_NODES[to];
-            const isReachable =
-              (from === state.currentNodeId && currentNode.connections.includes(to)) ||
-              (to === state.currentNodeId && currentNode.connections.includes(from));
-            const bothCharted = Boolean(world.chartedNodes[from] && world.chartedNodes[to]);
-            return (
-              <line
-                key={`${from}-${to}`}
-                x1={a.xPercent}
-                y1={a.yPercent}
-                x2={b.xPercent}
-                y2={b.yPercent}
-                stroke={isReachable ? '#1e1b17' : bothCharted ? '#5b5347' : 'rgba(30,27,23,0.22)'}
-                strokeWidth={isReachable ? 0.85 : 0.48}
-                strokeDasharray={isReachable ? '1.8 1.2' : bothCharted ? '1.2 1.2' : '0.9 1.4'}
-              />
-            );
-          })}
-
-          {/* Map Nodes */}
-          {MAP_NODE_LIST.map((node) => {
-            const isCurrent = node.id === state.currentNodeId;
-            const isConnected = currentNode.connections.includes(node.id);
-            const isCharted = Boolean(world.chartedNodes[node.id]);
-            const isVisitedThisRun = state.visitedNodeIds.includes(node.id);
-            const hasCorpse = world.corpses.some(
-              (c) => c.nodeId === node.id && !c.looted && getAvailableCorpseItems(c).length > 0
-            );
-            const showName = isCharted || isVisitedThisRun || isConnected || isCurrent;
-            const canClickNode = isConnected && !isBusy && !moveError;
-
-            return (
-              <g
-                key={node.id}
-                onClick={() => {
-                  if (canClickNode) onMoveNode(node.id);
-                }}
-                className={canClickNode ? 'cursor-pointer' : 'cursor-default'}
-              >
-                {/* Current Location Crimson Target & Flag (matching concept art) */}
-                {isCurrent && (
-                  <>
-                    <circle
-                      cx={node.xPercent}
-                      cy={node.yPercent}
-                      r={4.3}
-                      fill="rgba(154, 52, 42, 0.14)"
-                      stroke="#9a342a"
-                      strokeWidth={0.5}
-                    />
-                    <circle
-                      cx={node.xPercent}
-                      cy={node.yPercent}
-                      r={2.8}
-                      fill="none"
-                      stroke="#9a342a"
-                      strokeWidth={0.45}
-                    />
-                    {/* Miniature crimson banner flag */}
-                    <path
-                      d={`M ${node.xPercent} ${node.yPercent} L ${node.xPercent} ${node.yPercent - 5.2} L ${node.xPercent + 3.4} ${node.yPercent - 4.1} L ${node.xPercent} ${node.yPercent - 2.9}`}
-                      fill="#9a342a"
-                      stroke="#6d211a"
-                      strokeWidth="0.35"
-                    />
-                  </>
+              <g key={node.id} transform={`translate(${node.xPercent} ${node.yPercent})`}
+                onClick={() => { if (actionable) onMoveNode(node.id); }}
+                className={actionable ? 'atlas-route' : undefined}>
+                <circle r="5" fill="transparent" />
+                {(here || linked) && <path transform="translate(-3.4 -3.4) scale(.1)"
+                  d={nodeRings[node.id]} stroke={color} strokeWidth={here ? 5 : 3}
+                  fill="#f4e6c4" />}
+                <circle r={here ? 2 : linked ? 1.8 : explored ? 1.65 : 1.3}
+                  fill={here ? color : explored ? '#463120' : '#f6e9cc'}
+                  stroke={explored ? '#fcf0cf' : color} strokeWidth=".52" />
+                {here && <path d="M0 0 V-6 l4 1.1 -4 1.8" stroke={color} strokeWidth=".55" fill={color} />}
+                {special && <path d="M-7 0l1.8-2 1.8 2-1.8 2Z" fill="#69481f" stroke="#fff3d0" strokeWidth=".35"/>}
+                {danger && <path d="M-8 1l2-4 2 4Z" fill="#922714" stroke="#fff3d0" strokeWidth=".35"/>}
+                {marked && hasRelics(node.id) && (
+                  <Skull x={3} y={-4} width={5} height={5} fill="#fff0d3" stroke="#812319" strokeWidth="2.6" />
                 )}
-
-                <circle
-                  cx={node.xPercent}
-                  cy={node.yPercent}
-                  r={isCurrent ? 1.5 : isConnected ? 2.1 : 1.55}
-                  fill={
-                    isCurrent
-                      ? '#9a342a'
-                      : isConnected
-                        ? '#f6f1e6'
-                        : isCharted
-                          ? '#4a4339'
-                          : '#c5b79d'
-                  }
-                  stroke={isCurrent ? '#f6f1e6' : '#1e1b17'}
-                  strokeWidth={isConnected ? 0.65 : 0.4}
-                />
-
-                {/* Unlooted Corpse Pin */}
-                {hasCorpse && (
-                  <circle
-                    cx={node.xPercent + 2.5}
-                    cy={node.yPercent - 2.1}
-                    r={1.15}
-                    fill="#9a342a"
-                    stroke="#f6f1e6"
-                    strokeWidth="0.3"
-                  />
-                )}
-
-                <text
-                  x={node.xPercent}
-                  y={node.yPercent + 5.2}
-                  textAnchor="middle"
-                  fontSize={isCurrent ? '2.95' : '2.45'}
-                  fontWeight={isCurrent || isConnected ? '700' : '600'}
-                  fill={isCurrent ? '#7a2219' : isConnected ? '#181511' : '#3e372e'}
-                  stroke="#efe5cf"
-                  strokeWidth="0.95"
-                  strokeLinejoin="round"
-                  paintOrder="stroke"
-                >
-                  {showName ? (isLowSanity && !isCharted ? '???' : node.name[lang]) : '???'}
+                <text y={here || linked ? 6.8 : 5.6} textAnchor="middle"
+                  fontSize={lang === 'zh' ? 3.45 : 3.12} fontWeight={here || linked ? 800 : 600}
+                  textLength={lang === 'en' && label.length > 15 ? (node.type === 'core' ? 38 : 25) : undefined}
+                  lengthAdjust="spacingAndGlyphs" fill={color} stroke="#faedcf"
+                  strokeWidth="1.25" paintOrder="stroke" strokeLinejoin="round">
+                  {label}
                 </text>
               </g>
             );
           })}
-        </svg>
-
-        {/* Legend Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-paper-ink/14 bg-[#e2d4b8]/75 px-2.5 py-1 font-ledger text-[10px] text-[#4c4439]">
-          <span className="flex items-center gap-2">
-            <span><span className="text-seal-crimson">◎</span> {lang === 'zh' ? '当前' : 'Here'}</span>
-            <span>○ {lang === 'zh' ? '可达' : 'Route'}</span>
-            <span className="text-seal-crimson">● {lang === 'zh' ? '遗体' : 'Corpse'}</span>
-          </span>
-          <span>
-            {lang === 'zh' ? `移动 ${moveDeltaText} 体力` : `Move ${moveDeltaText} Stam`}
-          </span>
+        </AtlasViewport>
+        <div className="atlas-legend">
+          <b>◎ {lang === 'zh' ? '当前' : 'Here'}</b>
+          <span>○ {lang === 'zh' ? '可达' : 'Route'}</span>
+          <span>● {lang === 'zh' ? '已探' : 'Known'}</span>
+          <span>? {lang === 'zh' ? '未探' : 'Unknown'}</span>
+          <span>◆ {lang === 'zh' ? '地标' : 'Site'}</span>
+          <span>▲ {lang === 'zh' ? '险地' : 'Risk'}</span>
+          <span><Skull size={13} /> {lang === 'zh' ? '遗体' : 'Corpse'}</span>
+          <strong>{lang === 'zh' ? `移动 ${moveDeltaText} 体力` : `Move ${moveDeltaText} Stam`}</strong>
         </div>
       </div>
 
@@ -450,9 +373,8 @@ export const WildsMap = memo(function WildsMap({
             {currentNode.connections.map((targetId) => {
               const target = MAP_NODES[targetId];
               const isBacktrack = state.visitedNodeIds.includes(targetId);
-              const hasCorpse = world.corpses.some(
-                (c) => c.nodeId === targetId && !c.looted && getAvailableCorpseItems(c).length > 0
-              );
+              const obscured = isLowSanity && !world.chartedNodes[targetId];
+              const hasCorpse = known(targetId) && !obscured && hasRelics(targetId);
               return (
                 <button
                   key={targetId}
@@ -462,9 +384,9 @@ export const WildsMap = memo(function WildsMap({
                   onClick={() => onMoveNode(targetId)}
                   className="inline-flex min-h-[30px] items-center gap-1 rounded-[2px] border border-paper-ink/25 bg-paper-light/85 px-2 py-1 font-ledger text-[11px] font-medium text-paper-ink transition-colors hover:bg-[#dfc896] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  <span>{target.name[lang]}</span>
+                  <span>{obscured ? '?' : target.name[lang]}</span>
                   <span className="text-[10px] text-paper-ink-muted">
-                    {`(${
+                    {obscured ? '' : `(${
                       isBacktrack
                         ? lang === 'zh'
                           ? '折返'

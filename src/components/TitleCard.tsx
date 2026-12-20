@@ -2,6 +2,7 @@ import { UI_ART_ASSETS } from '../assets/art/manifest.ts';
 import { useRestartConfirmation } from './useRestartConfirmation.ts';
 import { useEffect, useState } from 'react';
 import {
+  BookOpenText,
   Volume2,
   VolumeX,
   ArrowRight,
@@ -26,6 +27,8 @@ interface TitleCardProps {
   lang: Language;
   soundEnabled: boolean;
   reducedMotion: boolean;
+  artworkVisible?: boolean;
+  textOnlyMode?: boolean;
   isBusy: boolean;
   snapshot: StorageSnapshot;
   hasSavedRun: boolean;
@@ -37,6 +40,7 @@ interface TitleCardProps {
   onToggleLang: () => void;
   onToggleSound: () => void;
   onToggleReducedMotion: () => void;
+  onToggleTextOnly?: () => void;
   onRerollOrigin: () => void;
   onStartNew: () => void;
   onResume: () => void;
@@ -50,6 +54,8 @@ export function TitleCard({
   lang,
   soundEnabled,
   reducedMotion,
+  artworkVisible = true,
+  textOnlyMode = false,
   isBusy,
   snapshot,
   hasSavedRun,
@@ -61,6 +67,7 @@ export function TitleCard({
   onToggleLang,
   onToggleSound,
   onToggleReducedMotion,
+  onToggleTextOnly,
   onRerollOrigin,
   onStartNew,
   onResume,
@@ -134,15 +141,17 @@ export function TitleCard({
   };
 
   return (
-    <div className="animate-ink-reveal flex flex-col bg-[#161411] text-[#f3ece0]">
+    <div className="journal-cover animate-ink-reveal flex flex-col bg-[#161411] text-[#f3ece0]">
       {/* 顶栏：版本、世代与语言/音效/动效控制 */}
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gold-base/20 bg-ink-void px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="h-8 w-8 shrink-0 bg-contain bg-center bg-no-repeat"
-            style={{ backgroundImage: `url(${UI_ART_ASSETS.waxSeal})` }}
-          />
+          {artworkVisible && (
+            <span
+              aria-hidden="true"
+              className="h-8 w-8 shrink-0 bg-contain bg-center bg-no-repeat"
+              style={{ backgroundImage: `url(${UI_ART_ASSETS.waxSeal})` }}
+            />
+          )}
           <span className="font-ledger text-[11px] tracking-[0.08em] text-[#b8b0a2]">
             {lang === 'zh'
               ? `${APP_VERSION_LABEL.zh} · 第 ${world.generation} 代探索者`
@@ -150,7 +159,31 @@ export function TitleCard({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {onToggleTextOnly && (
+            <button
+              type="button"
+              onClick={onToggleTextOnly}
+              className={`ink-btn inline-flex min-h-[32px] items-center gap-1 rounded-[2px] border px-2.5 py-1 font-ledger text-[11px] transition-colors ${
+                textOnlyMode
+                  ? 'border-gold-base/60 bg-gold-base/18 text-gold-bright'
+                  : 'border-gold-base/20 bg-[#1c1a16] text-[#b8b0a2] hover:border-gold-base/40 hover:text-[#f3ece0]'
+              }`}
+              aria-pressed={textOnlyMode}
+              aria-label={lang === 'zh' ? '纯文字模式' : 'Text-Only Mode'}
+            >
+              <BookOpenText className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">
+                {textOnlyMode
+                  ? lang === 'zh'
+                    ? '纯文字模式'
+                    : 'Text-Only'
+                  : lang === 'zh'
+                    ? '图文模式'
+                    : 'Illustrated'}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onToggleReducedMotion}
@@ -198,10 +231,14 @@ export function TitleCard({
         </div>
       </header>
 
-      {/* 水墨卷首主视觉区 */}
-      <div className="relative overflow-hidden border-b border-gold-base/18">
-        <SceneArtwork artKey="clear" lang={lang} hero />
-        <div className="relative z-10 -mt-14 px-5 pb-6 pt-2 text-center sm:-mt-20 sm:px-8">
+      {/* 水墨卷首主视觉区（纯文字模式自动隐藏插画并回收空间） */}
+      <div className="cover-plate relative overflow-hidden border-b border-gold-base/18">
+        {artworkVisible && <SceneArtwork artKey="clear" lang={lang} hero />}
+        <div
+          className={`relative z-10 px-5 pb-6 text-center sm:px-8 ${
+            artworkVisible ? '-mt-14 pt-2 sm:-mt-20' : 'pt-6'
+          }`}
+        >
           <p className="font-ledger text-[11px] uppercase tracking-[0.26em] text-gold-bright/85">
             WHISPERING WILDS
           </p>
@@ -311,7 +348,7 @@ export function TitleCard({
         )}
 
         {/* 跨周目世界历史概览 */}
-        <div className="grid grid-cols-3 divide-x divide-[#c9a66b]/18 rounded-[2px] border border-gold-base/20 bg-[#1c1a16]/90 py-3 text-center">
+        <div className="cover-history grid grid-cols-3 divide-x divide-[#c9a66b]/18 rounded-[2px] border border-gold-base/20 bg-[#1c1a16]/90 py-3 text-center">
           <div className="px-2">
             <div className="flex items-center justify-center gap-1 font-ledger text-[11px] text-mist-mid">
               <Compass className="h-3.5 w-3.5 text-gold-base" />
@@ -342,7 +379,7 @@ export function TitleCard({
         </div>
 
         {/* 角色出身创建卡 */}
-        <section className="rounded-[2px] border border-gold-base/28 bg-[#1c1915] p-4 sm:p-5">
+        <section className="origin-slip rounded-[2px] border border-gold-base/28 bg-[#1c1915] p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <span className="font-ledger text-[10.5px] font-semibold uppercase tracking-[0.16em] text-gold-base">

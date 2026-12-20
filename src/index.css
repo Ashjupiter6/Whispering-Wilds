@@ -419,6 +419,17 @@ button:disabled {
   scroll-behavior: auto !important;
 }
 
+/* Text-Only Mode: remove decorative hairline SVGs & parchment grain while preserving layout */
+[data-text-only="true"] .ink-hairline {
+  background-image: none !important;
+  height: 1px;
+  background-color: rgba(196, 168, 118, 0.22);
+}
+
+[data-text-only="true"] .parchment-map-sheet {
+  --grain: none;
+}
+
 /* Subtle custom scrollbars matching ink-wash palette */
 ::-webkit-scrollbar {
   width: 6px;

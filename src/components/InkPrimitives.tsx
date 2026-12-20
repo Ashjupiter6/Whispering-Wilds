@@ -19,7 +19,7 @@ export const InkSectionHeader: React.FC<InkSectionHeaderProps> = ({
   const borderColor = tone === 'light' ? 'border-paper-ink/15' : 'border-gold-base/20';
 
   return (
-    <div className={`flex flex-wrap items-end justify-between gap-2 pb-2.5 border-b ${borderColor}`}>
+    <div className={`folio-heading flex flex-wrap items-end justify-between gap-2 pb-2.5 border-b ${borderColor}`}>
       <div>
         <h2 className={`font-display text-lg sm:text-xl font-semibold tracking-wide ${titleColor}`}>
           {title}
@@ -35,8 +35,15 @@ export const InkSectionHeader: React.FC<InkSectionHeaderProps> = ({
   );
 };
 
-export const InkDivider: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <div style={{ backgroundImage: `url(${UI_ART_ASSETS.inkDivider})` }} className={`ink-hairline ${className}`} aria-hidden="true" />
+export const InkDivider: React.FC<{ className?: string; artworkVisible?: boolean }> = ({
+  className = '',
+  artworkVisible = true,
+}) => (
+  <div
+    style={artworkVisible ? { backgroundImage: `url(${UI_ART_ASSETS.inkDivider})` } : undefined}
+    className={`ink-hairline ${className}`}
+    aria-hidden="true"
+  />
 );
 
 export interface DiamondChoiceButtonProps {
@@ -44,6 +51,7 @@ export interface DiamondChoiceButtonProps {
   label: string;
   costLabel?: string;
   subLabel?: string;
+  picked?: boolean;
   featured?: boolean;
   disabled?: boolean;
   onClick: () => void;
@@ -61,6 +69,7 @@ export const DiamondChoiceButton: React.FC<DiamondChoiceButtonProps> = ({
   label,
   costLabel,
   subLabel,
+  picked = false,
   featured = false,
   disabled = false,
   onClick,
@@ -69,8 +78,9 @@ export const DiamondChoiceButton: React.FC<DiamondChoiceButtonProps> = ({
     <button
       type="button"
       disabled={disabled}
+      data-picked={picked}
       onClick={onClick}
-      className={`ink-choice-row w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 rounded-[2px] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+      className={`ink-choice-row w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 rounded-[2px] cursor-pointer disabled:cursor-not-allowed ${
         featured ? 'ink-choice-row-featured' : ''
       }`}
     >
@@ -88,7 +98,7 @@ export const DiamondChoiceButton: React.FC<DiamondChoiceButtonProps> = ({
             {label}
           </div>
           {subLabel && (
-            <div className="text-[11px] opacity-75 mt-0.5 leading-snug">
+            <div className="choice-condition text-xs mt-0.5 leading-snug">
               {subLabel}
             </div>
           )}
