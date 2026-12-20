@@ -1,7 +1,7 @@
-import { memo, useState } from 'react';
+import { memo, useId, useState } from 'react';
 import { X, Search, Moon, Skull, Lock, AlertTriangle } from 'lucide-react';
 import { previewSpend } from '../game/actionPreviews.ts';
-import { WORLD_MAP_ART } from '../assets/art/manifest.ts';
+import { UI_ART_ASSETS, WORLD_MAP_ART } from '../assets/art/manifest.ts';
 import { RESOURCE_CONFIG } from '../game/config.ts';
 import { MAP_NODES, MAP_NODE_LIST } from '../game/data/map.ts';
 import { staminaAfterRest } from '../game/engine.ts';
@@ -39,6 +39,7 @@ export const WildsMap = memo(function WildsMap({
 }: WildsMapProps) {
   const [mapArtFailed, setMapArtFailed] = useState(false);
   const copy = getUiCopy(lang);
+  const chart = useId();
   const currentNode = MAP_NODES[state.currentNodeId];
   const isLowSanity = state.sanity < RESOURCE_CONFIG.lowSanityThreshold;
   const move = previewSpend(state, RESOURCE_CONFIG.moveStaminaCost, true);
@@ -65,25 +66,26 @@ export const WildsMap = memo(function WildsMap({
   return (
     <aside
       aria-label={copy.mapTitle}
+      style={{ '--grain': `url(${UI_ART_ASSETS.parchmentGrain})` } as React.CSSProperties}
       className={`parchment-map-sheet flex h-full flex-col justify-between rounded-[2px] p-3.5 sm:p-4 text-paper-ink ${
         isLowSanity ? 'ring-1 ring-[#6f5788]/50' : ''
       }`}
     >
       {/* Top Parchment Header: Ornamental Title + Wilds Call + Compass Rose */}
       <div className="relative flex items-start justify-between gap-2 pb-2 border-b border-paper-ink/15">
-        <div className="flex-1 text-center pl-8 sm:pl-10">
-          <div className="flex items-center justify-center gap-2">
+        <div className="min-w-0 flex-1 text-center sm:pl-10">
+          <div className="hidden items-center justify-center gap-2 sm:flex">
             <span className="h-[1px] w-6 bg-paper-ink/35" aria-hidden="true" />
             <h2 className="font-display text-lg sm:text-xl font-bold tracking-[0.2em] text-paper-ink">
               {copy.mapTitle}
             </h2>
             <span className="h-[1px] w-6 bg-paper-ink/35" aria-hidden="true" />
           </div>
-          <div className="mt-0.5 flex items-center justify-center gap-2 font-ledger text-[11px] text-paper-ink-muted">
+          <div className="mt-0.5 flex flex-col items-center justify-center gap-1 font-ledger sm:flex-row sm:gap-2 text-[11px] text-paper-ink-muted">
             <span>
               {copy.wildsCall} <strong className="text-paper-ink">{state.wildsCall}</strong>
             </span>
-            <span>·</span>
+            <span className="hidden sm:inline">·</span>
             <span>
               {Object.keys(world.chartedNodes).length}/{MAP_NODE_LIST.length}{' '}
               {lang === 'zh' ? '已测绘' : 'Charted'}
@@ -94,7 +96,7 @@ export const WildsMap = memo(function WildsMap({
         {/* Ink Compass Rose */}
         <svg
           viewBox="0 0 48 48"
-          className="h-11 w-11 shrink-0 text-[#2b241b]"
+          className="h-9 w-9 shrink-0 text-paper-ink sm:h-11 sm:w-11"
           aria-hidden="true"
         >
           <circle cx="24" cy="24" r="14" fill="none" stroke="currentColor" strokeWidth="0.9" strokeOpacity="0.5" />
@@ -125,10 +127,10 @@ export const WildsMap = memo(function WildsMap({
       <div className="relative my-2.5 overflow-hidden rounded-[2px] border border-paper-ink/20 bg-[#ebe0ca]/70">
         <svg
           viewBox="0 0 100 100"
-          className={`w-full select-none ${compact ? 'h-[260px]' : 'h-[310px] xl:h-[350px]'}`}
+          className={`w-full select-none ${compact ? 'aspect-square max-h-[260px]' : 'h-[310px] xl:h-[350px]'}`}
         >
           <defs>
-            <pattern id="inkChartGrid" width="12" height="12" patternUnits="userSpaceOnUse">
+            <pattern id={chart + 'ChartGrid'} width="12" height="12" patternUnits="userSpaceOnUse">
               <path
                 d="M 12 0 L 0 0 0 12"
                 fill="none"
@@ -136,7 +138,7 @@ export const WildsMap = memo(function WildsMap({
                 strokeWidth="0.22"
               />
             </pattern>
-            <radialGradient id="inkMistCloud" cx="50%" cy="50%" r="50%">
+            <radialGradient id={chart + 'MistCloud'} cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="#353029" stopOpacity="0.58" />
               <stop offset="55%" stopColor="#6c665d" stopOpacity="0.32" />
               <stop offset="100%" stopColor="#ebe0ca" stopOpacity="0" />
@@ -148,6 +150,8 @@ export const WildsMap = memo(function WildsMap({
             <>
               <image
                 href={WORLD_MAP_ART.url}
+                aria-hidden="true"
+                pointerEvents="none"
                 x="0"
                 y="0"
                 width="100"
@@ -160,7 +164,7 @@ export const WildsMap = memo(function WildsMap({
             </>
           ) : (
             <>
-              <rect x="0" y="0" width="100" height="100" fill="url(#inkChartGrid)" />
+              <rect x="0" y="0" width="100" height="100" fill={`url(#${chart}ChartGrid)`} />
               <g fill="none" stroke="#3b342b" strokeOpacity="0.16" strokeWidth="0.45">
                 <path d="M 4 22 L 15 11 L 24 19 L 36 8 L 48 18 L 62 10 L 75 20 L 89 9 L 97 18" />
                 <path d="M 2 84 L 14 75 L 26 83 L 40 76 L 56 85 L 72 78 L 88 86 L 98 79" />
@@ -182,7 +186,7 @@ export const WildsMap = memo(function WildsMap({
                 cy={node.yPercent}
                 rx="11"
                 ry="7.5"
-                fill="url(#inkMistCloud)"
+                fill={`url(#${chart}MistCloud)`}
               />
             );
           })}
@@ -321,11 +325,13 @@ export const WildsMap = memo(function WildsMap({
 
       {/* Current Node Summary, Map Feedback & Actions */}
       <div className="flex flex-col gap-2.5 border-t border-paper-ink/15 pt-2.5">
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="font-display text-sm font-bold text-paper-ink">
+            <span aria-hidden="true" className="mr-1 inline-block h-5 w-5 bg-contain align-middle"
+              style={{ backgroundImage: `url(${UI_ART_ASSETS.mapPin})` }} />
             {currentNode.name[lang]}
           </span>
-          <span className="font-ledger text-[10.5px] text-[#6d542d]">
+          <span className="shrink-0 font-ledger text-[10.5px] text-[#6d542d]">
             {lang === 'zh'
               ? `呼唤深度 ${currentNode.depthWildsCall}`
               : `Depth ${currentNode.depthWildsCall}`}

@@ -572,7 +572,7 @@ test('V0.3.1-B3-02 连续剧情链跨周目世界印记在人物页与下一代�
 });
 
 test('V0.3.1-B4-01 野外锻造接口兼容既有配方并支持多数量/体力/火源耐久扩展', () => {
-  assert.equal(APP_VERSION, 'V0.4.0');
+  assert.equal(APP_VERSION, 'V0.5.0');
   assert.equal(FIELD_CRAFT_RECIPES.length, 2);
 
   // 既有两项配方数值与原料完全不变

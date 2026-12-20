@@ -1,3 +1,4 @@
+import { UI_ART_ASSETS } from '../assets/art/manifest.ts';
 import { useRestartConfirmation } from './useRestartConfirmation.ts';
 import { useEffect, useState } from 'react';
 import {
@@ -137,9 +138,11 @@ export function TitleCard({
       {/* 顶栏：版本、世代与语言/音效/动效控制 */}
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gold-base/20 bg-ink-void px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-6 w-6 items-center justify-center rounded-[2px] border border-gold-base/45 bg-[#1d1a16] font-display text-xs font-bold text-gold-bright">
-            荒
-          </span>
+          <span
+            aria-hidden="true"
+            className="h-8 w-8 shrink-0 bg-contain bg-center bg-no-repeat"
+            style={{ backgroundImage: `url(${UI_ART_ASSETS.waxSeal})` }}
+          />
           <span className="font-ledger text-[11px] tracking-[0.08em] text-[#b8b0a2]">
             {lang === 'zh'
               ? `${APP_VERSION_LABEL.zh} · 第 ${world.generation} 代探索者`
@@ -409,7 +412,8 @@ export function TitleCard({
               disabled={isBusy}
               aria-describedby={isBusy ? 'title-busy-status' : undefined}
               onClick={onResume}
-              className="ink-choice-row ink-choice-row-featured group flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[2px] px-5 py-3 font-display text-base font-bold transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+              style={{ '--ornament': `url(${UI_ART_ASSETS.buttonOrnament})` } as React.CSSProperties}
+              className="title-ornament ink-choice-row ink-choice-row-featured group flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[2px] px-5 py-3 font-display text-base font-bold transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span>{copy.resumeExpedition}</span>
               {savedOriginName && savedTurn !== null && (
@@ -427,12 +431,13 @@ export function TitleCard({
               disabled={isBusy}
               aria-describedby={isBusy ? 'title-busy-status' : undefined}
               onClick={hasSavedRun ? confirmRestart : onStartNew}
+              style={{ '--ornament': `url(${UI_ART_ASSETS.buttonOrnament})` } as React.CSSProperties}
               className={`group flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[2px] px-5 py-3 font-display text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                 hasSavedRun && confirmStartNew
                   ? 'border border-vital-hp bg-seal-crimson text-[#fdf8ec]'
                   : hasSavedRun
                     ? 'border border-gold-base/35 bg-ink-panel text-[#f3ece0] hover:border-gold-base/65 hover:bg-[#28241d]'
-                    : 'ink-choice-row ink-choice-row-featured font-bold hover:opacity-95'
+                    : 'title-ornament ink-choice-row ink-choice-row-featured font-bold hover:opacity-95'
               }`}
             >
               {hasSavedRun && <RotateCcw className="h-4 w-4 text-gold-base" />}

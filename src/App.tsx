@@ -1401,7 +1401,7 @@ export default function App() {
             {state.phase === 'PLAYING' && mobileMapOpen && (
               <MapDialog title={copy.mapTitle} onDismiss={closeMobileMap}>
                 <div className="relative max-h-[92dvh] w-full max-w-[540px] overflow-y-auto rounded-[2px] border border-gold-base/35 bg-[#161411] p-3">
-                  <div className="mb-2 flex items-center justify-between border-b border-gold-base/20 pb-2">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-gold-base/20 pb-2">
                     <span className="font-display text-sm font-bold text-[#f3ece0]">
                       {copy.mapTitle}
                     </span>

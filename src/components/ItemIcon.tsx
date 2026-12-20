@@ -32,11 +32,13 @@ export function ItemIcon({
   if (asset && !failed) {
     return (
       <div
-        className={`relative ${boxClass} shrink-0 overflow-hidden rounded-[2px] border border-[#c9a66b]/30 bg-[#151310] shadow-inner`}
+        className={`relative ${boxClass} shrink-0 overflow-hidden rounded-[2px] border border-gold-base/30 bg-[#151310] shadow-inner`}
         data-item-icon={iconKey}
       >
         <img
           src={asset.url}
+          width={asset.width}
+          height={asset.height}
           alt={alt ?? asset.alt[lang]}
           loading="lazy"
           decoding="async"
@@ -50,7 +52,7 @@ export function ItemIcon({
 
   return (
     <div
-      className={`flex ${boxClass} shrink-0 items-center justify-center rounded-[2px] border border-[#c9a66b]/22 bg-[#1c1915] text-[#c9a66b]/80`}
+      className={`flex ${boxClass} shrink-0 items-center justify-center rounded-[2px] border border-gold-base/22 bg-[#1c1915] text-gold-base/80`}
       aria-hidden="true"
     >
       {category === 'weapon' ? (

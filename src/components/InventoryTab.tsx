@@ -185,7 +185,7 @@ export function InventoryTab({
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2.5">
-                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <div className="flex min-w-0 grow basis-64 items-start gap-3">
                       <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} />
                       <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-2">
@@ -347,7 +347,7 @@ export function InventoryTab({
               return (
                 <div
                   key={item.instanceId}
-                  className="flex items-start justify-between gap-3 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-3.5 py-2.5"
+                  className="art-row items-start gap-3 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-3.5 py-2.5"
                 >
                   <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} />
                   <div className="min-w-0 flex-1">
@@ -371,7 +371,7 @@ export function InventoryTab({
                     )}
                     <p className="mt-1 font-prose text-xs text-[#b4ada0]">{def.description[lang]}</p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       disabled={disabled}
@@ -427,7 +427,7 @@ export function InventoryTab({
               return (
                 <div
                   key={item.instanceId}
-                  className="flex items-start justify-between gap-3 rounded-[2px] border border-vital-mana/30 bg-[#1f1b24] px-3.5 py-2.5"
+                  className="art-row items-start gap-3 rounded-[2px] border border-vital-mana/30 bg-[#1f1b24] px-3.5 py-2.5"
                 >
                   <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} />
                   <div className="min-w-0 flex-1">
@@ -454,12 +454,12 @@ export function InventoryTab({
                     </div>
                     <p className="mt-1 font-prose text-xs text-mist-soft">{def.description[lang]}</p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       disabled={alreadyUsed}
                       onClick={() => onUseItem(item.instanceId)}
-                      className={`min-h-[32px] shrink-0 rounded-[2px] border px-3 py-1 font-ledger text-xs font-semibold ${
+                      className={`min-h-[32px] max-w-full rounded-[2px] border px-3 py-1 font-ledger text-xs font-semibold ${
                         alreadyUsed
                           ? 'cursor-not-allowed border-paper-warm/10 bg-[#23201b] text-[#7a746a]'
                           : 'cursor-pointer border-[#b197cf]/50 bg-vital-mana/24 text-[#ede3f7] hover:bg-vital-mana/38'
@@ -505,7 +505,7 @@ export function InventoryTab({
               return (
                 <div
                   key={item.instanceId}
-                  className="flex items-start justify-between gap-3 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-3.5 py-2.5"
+                  className="art-row items-start gap-3 rounded-[2px] border border-paper-warm/14 bg-[#1a1815] px-3.5 py-2.5"
                 >
                   <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} />
                   <div className="min-w-0 flex-1">
@@ -535,7 +535,7 @@ export function InventoryTab({
                       </p>
                     )}
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {canUse && (
                       <button
                         type="button"
@@ -543,7 +543,7 @@ export function InventoryTab({
                         title={useErr?.[lang]}
                         aria-describedby={useErr ? `supply-disabled-${item.instanceId}` : undefined}
                         onClick={() => onUseItem(item.instanceId)}
-                        className={`min-h-[32px] shrink-0 rounded-[2px] px-3 py-1 font-ledger text-xs font-semibold ${
+                        className={`min-h-[32px] max-w-full rounded-[2px] px-3 py-1 font-ledger text-xs font-semibold ${
                           useBlocked
                             ? 'cursor-not-allowed border border-paper-warm/10 bg-[#23201b] text-[#7a746a]'
                             : 'cursor-pointer bg-gold-base text-gold-ink hover:bg-[#dfc389]'

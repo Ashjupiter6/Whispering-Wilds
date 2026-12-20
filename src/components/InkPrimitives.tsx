@@ -1,3 +1,4 @@
+import { UI_ART_ASSETS } from '../assets/art/manifest.ts';
 import React from 'react';
 
 export interface InkSectionHeaderProps {
@@ -35,7 +36,7 @@ export const InkSectionHeader: React.FC<InkSectionHeaderProps> = ({
 };
 
 export const InkDivider: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <div className={`ink-hairline ${className}`} aria-hidden="true" />
+  <div style={{ backgroundImage: `url(${UI_ART_ASSETS.inkDivider})` }} className={`ink-hairline ${className}`} aria-hidden="true" />
 );
 
 export interface DiamondChoiceButtonProps {

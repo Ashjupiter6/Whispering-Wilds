@@ -128,6 +128,7 @@ html { scroll-padding-block: 5rem 8rem; }
   background-color: var(--paper-base);
   color: var(--paper-ink);
   background-image:
+    var(--grain, none),
     radial-gradient(circle at 18% 14%, rgba(255, 252, 244, 0.72) 0%, transparent 46%),
     radial-gradient(circle at 84% 88%, rgba(168, 138, 90, 0.24) 0%, transparent 52%),
     radial-gradient(circle at 72% 24%, rgba(92, 84, 72, 0.14) 0%, transparent 42%),
@@ -187,8 +188,33 @@ html { scroll-padding-block: 5rem 8rem; }
 
 /* Ornamental hairline divider */
 .ink-hairline {
-  height: 1px;
-  background: linear-gradient(90deg, transparent 0%, rgba(201, 166, 107, 0.38) 20%, rgba(201, 166, 107, 0.38) 80%, transparent 100%);
+  height: 20px;
+  background: center / contain no-repeat;
+}
+
+.title-ornament::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background: var(--ornament) center / 100% 100% no-repeat;
+  mix-blend-mode: multiply;
+  opacity: .65;
+}
+
+/* Keep illustrations out of the action column on small screens. */
+.art-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.art-row > :last-child {
+  grid-column: 1 / -1;
+  justify-self: end;
+  max-width: 100%;
+}
+@media (min-width: 40rem) {
+  .art-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .art-row > :last-child { grid-column: 3; }
 }
 
 /* Animations */
