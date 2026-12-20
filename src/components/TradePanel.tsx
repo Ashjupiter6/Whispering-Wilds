@@ -1,3 +1,4 @@
+import { ItemIcon } from './ItemIcon.tsx';
 import { ShoppingBag, Coins, X, AlertOctagon } from 'lucide-react';
 import { getItemSellPrice, ITEMS_CATALOG } from '../game/data/items.ts';
 import { FACTION_LABELS, RACE_LABELS, tradeBelongsToRun } from '../game/data/npcs.ts';
@@ -7,12 +8,13 @@ interface TradePanelProps {
   lang: Language;
   state: GameState;
   world?: WorldHistory;
+  artworkVisible?: boolean;
   onBuy: (itemId: ItemId) => void;
   onSell: (instanceId: string) => void;
   onClose: () => void;
 }
 
-export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: TradePanelProps) {
+export function TradePanel({ lang, state, world, artworkVisible = true, onBuy, onSell, onClose }: TradePanelProps) {
   const trade = state.trade;
   if (!trade) return null;
 
@@ -27,7 +29,7 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
   return (
     <section
       aria-label={lang === 'zh' ? 'NPC 交易' : 'Merchant Trade'}
-      className="animate-ink-reveal flex flex-col gap-3.5 rounded-[2px] border border-gold-base/35 bg-[#1d1a16] p-4 text-paper-warm"
+      className="market animate-ink-reveal flex flex-col gap-3.5 rounded-[2px] border border-gold-base/35 bg-[#1d1a16] p-4 text-paper-warm"
     >
       <div className="flex items-start justify-between gap-2 border-b border-gold-base/20 pb-2.5">
         <div>
@@ -138,11 +140,12 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
                 return (
                   <div
                     key={offer.itemId}
-                    className="flex flex-col gap-2 rounded-[2px] border border-paper-warm/12 bg-[#161411] px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                    className="art-row market-row"
                   >
+                    <ItemIcon showArtwork={artworkVisible} itemId={offer.itemId} category={def.category} lang={lang} size="sm" />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-2">
-                        <span className="font-display text-sm font-medium text-paper-light break-words">
+                        <span className="relic-name break-words">
                           {def.name[lang]}
                         </span>
                         <span className="font-ledger text-[10.5px] text-mist-mid">
@@ -190,7 +193,7 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
               <div className="mb-2 font-ledger text-[11px] font-semibold text-mist-mid">
                 {lang === 'zh' ? '出售随身物品与武器（单件卖价）' : 'Sell Items & Weapons (Per Unit)'}
               </div>
-              <div className="flex max-h-44 flex-col gap-1.5 overflow-y-auto pr-1">
+              <div className="flex max-h-80 flex-col gap-1.5 overflow-y-auto pr-1">
                 {state.inventory.map((it) => {
                   const sellPrice = getItemSellPrice(it);
                   if (!sellPrice) return null;
@@ -199,10 +202,11 @@ export function TradePanel({ lang, state, world, onBuy, onSell, onClose }: Trade
                   return (
                     <div
                       key={it.instanceId}
-                      className="flex flex-col gap-1.5 rounded-[2px] border border-paper-warm/10 bg-ink-surface px-2.5 py-1.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+                      className="art-row market-row"
                     >
+                      <ItemIcon showArtwork={artworkVisible} itemId={it.itemId} category={def.category} lang={lang} size="sm" />
                       <div className="min-w-0 text-[#e8e1d5]">
-                        <div className="break-words font-medium">
+                        <div className="relic-name break-words">
                           {def.name[lang]}
                           {it.quantity > 1 ? ` ×${it.quantity}` : ''}
                         </div>

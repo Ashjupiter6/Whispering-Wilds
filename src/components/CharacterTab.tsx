@@ -1,3 +1,4 @@
+import { Insignia } from './Insignia.tsx';
 import { Flame, Flower2, Shield, Skull, Sparkles, Sprout, Sword, Users } from 'lucide-react';
 import { computePhysicalDamagePreview, getEquippedWeapon, getSatietyMultiplier } from '../game/combat.ts';
 import { getModifierDefinition, STATUS_CONFIG } from '../game/config.ts';
@@ -236,6 +237,7 @@ export function CharacterTab({
                   <li key={mod.id} className="rounded-[2px] border border-paper-warm/10 bg-[#151310] px-2.5 py-2">
                     <div className="flex justify-between font-semibold">
                       <span className={colorClass}>
+                        <Insignia glyph={mod.kind === 'blessing' ? 'angel-wings' : mod.kind === 'potion' ? 'potion-ball' : 'skull-crossed-bones'} />{' '}
                         {lang === 'zh' ? def.nameZh : def.nameEn}
                       </span>
                       <span className="font-ledger text-[10.5px] text-mist-mid">

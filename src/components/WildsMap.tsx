@@ -225,7 +225,7 @@ export const WildsMap = memo(function WildsMap({
                 )}
                 <text y={here || linked ? 6.8 : 5.6} textAnchor="middle"
                   fontSize={lang === 'zh' ? 3.45 : 3.12} fontWeight={here || linked ? 800 : 600}
-                  textLength={lang === 'en' && label.length > 15 ? (node.type === 'core' ? 38 : 25) : undefined}
+                  textLength={lang === 'en' && label.length > 12 ? (node.type === 'core' ? 38 : 23) : undefined}
                   lengthAdjust="spacingAndGlyphs" fill={color} stroke="#faedcf"
                   strokeWidth="1.25" paintOrder="stroke" strokeLinejoin="round">
                   {label}
@@ -250,8 +250,8 @@ export const WildsMap = memo(function WildsMap({
       <div className="flex flex-col gap-2.5 border-t border-paper-ink/15 pt-2.5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="font-display text-sm font-bold text-paper-ink">
-            <span aria-hidden="true" className="mr-1 inline-block h-5 w-5 bg-contain align-middle"
-              style={{ backgroundImage: `url(${UI_ART_ASSETS.mapPin})` }} />
+            {artworkVisible && <span aria-hidden="true" className="mr-1 inline-block h-5 w-5 bg-contain align-middle"
+              style={{ backgroundImage: `url(${UI_ART_ASSETS.mapPin})` }} />}
             {currentNode.name[lang]}
           </span>
           <span className="shrink-0 font-ledger text-[10.5px] text-[#6d542d]">
@@ -374,6 +374,9 @@ export const WildsMap = memo(function WildsMap({
               const target = MAP_NODES[targetId];
               const isBacktrack = state.visitedNodeIds.includes(targetId);
               const obscured = isLowSanity && !world.chartedNodes[targetId];
+              // A bearing keeps hidden destinations distinguishable without revealing their names.
+              const bearing = Math.round(Math.atan2(target.xPercent - currentNode.xPercent,
+                currentNode.yPercent - target.yPercent) * 180 / Math.PI + 360) % 360;
               const hasCorpse = known(targetId) && !obscured && hasRelics(targetId);
               return (
                 <button
@@ -384,7 +387,7 @@ export const WildsMap = memo(function WildsMap({
                   onClick={() => onMoveNode(targetId)}
                   className="inline-flex min-h-[30px] items-center gap-1 rounded-[2px] border border-paper-ink/25 bg-paper-light/85 px-2 py-1 font-ledger text-[11px] font-medium text-paper-ink transition-colors hover:bg-[#dfc896] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  <span>{obscured ? '?' : target.name[lang]}</span>
+                  <span>{obscured ? '? · ' + bearing + '°' : target.name[lang]}</span>
                   <span className="text-[10px] text-paper-ink-muted">
                     {obscured ? '' : `(${
                       isBacktrack

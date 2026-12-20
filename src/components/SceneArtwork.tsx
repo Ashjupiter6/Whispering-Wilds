@@ -152,6 +152,7 @@ export function SceneArtwork({
           <img
             src={src}
             alt={altText}
+            fetchPriority={hero ? 'high' : 'auto'}
             loading={hero ? 'eager' : 'lazy'}
             decoding="async"
             referrerPolicy="no-referrer"
@@ -173,7 +174,7 @@ export function SceneArtwork({
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                'linear-gradient(180deg, rgba(21,19,16,0.22) 0%, rgba(21,19,16,0.06) 44%, rgba(24,22,19,0.92) 96%, #181613 100%)',
+                'linear-gradient(180deg, rgba(21,19,16,0.05) 0%, transparent 47%, rgba(24,22,19,0.92) 99%, #181613 100%)',
             }}
             aria-hidden="true"
           />

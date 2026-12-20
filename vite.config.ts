@@ -33,6 +33,7 @@ export default defineConfig(() => {
         output: {
           manualChunks(id) {
             if (id.includes('node_modules')) {
+              if (id.includes('/howler/') || id.includes('\\howler\\')) return 'howler';
               if (id.includes('lucide-react')) {
                 return 'lucide-icons';
               }

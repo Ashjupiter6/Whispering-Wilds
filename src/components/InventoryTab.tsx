@@ -195,7 +195,7 @@ export function InventoryTab({
                       <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} showArtwork={artworkVisible} />
                       <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-2">
-                        <span className="font-display text-sm font-semibold text-paper-light">
+                        <span className="relic-name">
                           {def.name[lang]}
                           {(item.enhanceLevel ?? 0) > 0 ? ` +${item.enhanceLevel}` : ''}
                         </span>
@@ -367,7 +367,7 @@ export function InventoryTab({
                   <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} showArtwork={artworkVisible} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="font-display text-sm font-medium text-paper-light">
+                      <span className="relic-name">
                         {def.name[lang]}
                         {item.quantity > 1 ? ` ×${item.quantity}` : ''}
                       </span>
@@ -447,7 +447,7 @@ export function InventoryTab({
                   <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} showArtwork={artworkVisible} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="font-display text-sm font-medium text-paper-light">
+                      <span className="relic-name">
                         {def.name[lang]}
                         {item.quantity > 1 ? ` ×${item.quantity}` : ''}
                       </span>
@@ -525,7 +525,7 @@ export function InventoryTab({
                   <ItemIcon itemId={item.itemId} category={def.category} lang={lang} alt={def.name[lang]} showArtwork={artworkVisible} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="font-display text-sm font-medium text-paper-light">
+                      <span className="relic-name">
                         {def.name[lang]}
                         {item.quantity > 1 ? ` ×${item.quantity}` : ''}
                       </span>

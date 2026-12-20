@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { getUiCopy } from '../game/i18n.ts';
 import {
-  DEFAULT_PRESENTATION_SETTINGS,
   type HitShakeLevel,
   type PresentationSettings,
 } from '../game/presentationSettings.ts';
@@ -424,10 +423,7 @@ export function SettingsTab({
           </p>
           <button
             type="button"
-            onClick={() => {
-              onResetPresentation();
-              void DEFAULT_PRESENTATION_SETTINGS;
-            }}
+            onClick={onResetPresentation}
             className="ink-btn rounded-[2px] border border-paper-warm/18 bg-[#201d18] px-2.5 py-1 font-ledger text-[11px] text-mist-soft hover:border-gold-base/45 hover:text-paper-light"
           >
             {lang === 'zh' ? '恢复默认表现设置' : 'Reset Defaults'}
@@ -511,6 +507,9 @@ export function SettingsTab({
           </span>
         </button>
       </section>
+      <a href="/credits.txt" className="text-xs text-gold-bright underline underline-offset-4" target="_blank" rel="noreferrer">
+        {lang === 'zh' ? '图标署名与开源许可' : 'Artwork credits and licenses'}
+      </a>
     </div>
   );
 }

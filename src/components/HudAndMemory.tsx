@@ -1,3 +1,4 @@
+import { Insignia } from './Insignia.tsx';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Heart,
@@ -76,7 +77,7 @@ function VitalCell({
 
   return (
     <div
-      className={`relative flex min-w-0 items-center gap-2 bg-[#141311] px-2.5 py-1.5 sm:px-3 transition-colors duration-200 ${
+      className={`vital-cell relative flex min-w-0 items-center gap-2 bg-[#141311] px-2.5 py-1.5 sm:px-3 transition-colors duration-200 ${
         showDelta
           ? isGain
             ? 'vital-flash-gain'
@@ -100,7 +101,7 @@ function VitalCell({
                   initial={animationsEnabled ? { opacity: 0, y: 4 } : false}
                   animate={{ opacity: 1, y: 0 }}
                   exit={animationsEnabled ? { opacity: 0, y: -4 } : { opacity: 0 }}
-                  transition={{ duration: animationsEnabled ? 0.2 : 0.01 }}
+                  transition={{ duration: animationsEnabled ? 0.18 : 0 }}
                   className={`font-ledger text-[10px] font-bold tabular-nums ${
                     isGain ? 'text-gold-bright' : 'text-[#e5877b]'
                   }`}
@@ -238,7 +239,7 @@ export function HudAndMemory({
   }
 
   return (
-    <header className="border-b border-gold-base/22 bg-[#141311]">
+    <header className="folio-hud border-b border-gold-base/22 bg-[#141311]">
       {/* Top Concept-Art Vital Ribbon: Brand Crest + 5 Vitals */}
       <div className="flex flex-col lg:flex-row lg:items-stretch border-b border-paper-warm/10">
         {/* Brand Crest */}
@@ -276,7 +277,7 @@ export function HudAndMemory({
         </div>
 
         {/* 5 Core Vitals with Bars */}
-        <div className="grid flex-1 grid-cols-1 min-[330px]:grid-cols-2 gap-px bg-paper-warm/10 min-[420px]:grid-cols-3 md:grid-cols-5">
+        <div className="vital-row grid flex-1 grid-cols-1 min-[330px]:grid-cols-2 gap-px bg-paper-warm/10 min-[420px]:grid-cols-3 md:grid-cols-5">
           <VitalCell
             icon={<Heart className="h-3.5 w-3.5 text-[#c75c4f]" />}
             label={copy.hp}
@@ -387,7 +388,7 @@ export function HudAndMemory({
                   initial={animationsEnabled ? { opacity: 0, y: 3 } : false}
                   animate={{ opacity: 1, y: 0 }}
                   exit={animationsEnabled ? { opacity: 0, y: -3 } : { opacity: 0 }}
-                  transition={{ duration: animationsEnabled ? 0.2 : 0.01 }}
+                  transition={{ duration: animationsEnabled ? 0.18 : 0 }}
                   className={`font-ledger text-[10px] font-bold ${
                     goldDelta > 0 ? 'text-gold-bright' : 'text-[#e5877b]'
                   }`}
@@ -414,7 +415,7 @@ export function HudAndMemory({
                     : 'border-gold-base/40 bg-gold-base/14 text-[#e5cb96]'
               }`}
             >
-              {chip.label}
+              <Insignia glyph={chip.tone === 'bad' ? 'skull-crossed-bones' : chip.tone === 'flower' ? 'lotus' : 'angel-wings'} /> {chip.label}
             </span>
           ))}
         </div>
@@ -437,7 +438,7 @@ export function HudAndMemory({
           )}
           {isLowSanity && (
             <div className="flex items-center gap-1.5 rounded-[2px] border border-vital-mana/45 bg-vital-mana/14 px-2.5 py-1 font-ledger text-[11px] text-[#d9c8ec]">
-              <Eye className="h-3.5 w-3.5 shrink-0 text-[#b197cf]" />
+              <Insignia glyph="bleeding-eye" />
               <span>{copy.lowSanityWarning}</span>
             </div>
           )}
@@ -455,7 +456,7 @@ export function HudAndMemory({
         >
           <div className="flex items-center gap-2 text-[11px]">
             <Bookmark className="h-3.5 w-3.5 shrink-0 text-gold-base" />
-            <span className="truncate font-prose">
+            <span className="break-words font-prose">
               {state.worldMemory
                 .slice(-3)
                 .reverse()

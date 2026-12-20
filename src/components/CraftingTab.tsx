@@ -156,7 +156,7 @@ export function CraftingTab({ lang, state, onCook, onCraft, artworkVisible = tru
                         {inDef.name[lang]}
                       </span>
                       <span className="mx-1.5 text-mist-dim">→</span>
-                      <span>{outDef.name[lang]}</span>
+                      <span className="relic-name">{outDef.name[lang]}</span>
                     </div>
                     <p className="mt-0.5 font-prose text-xs text-mist-mid">{recipe.note[lang]}</p>
                     {cookReasonLines.length > 0 && (
@@ -246,7 +246,7 @@ export function CraftingTab({ lang, state, onCook, onCraft, artworkVisible = tru
                         </span>
                       ))}
                       <span className="mx-1 text-mist-dim">→</span>
-                      <strong className="font-display text-sm text-paper-light">
+                      <strong className="relic-name">
                         {ITEMS_CATALOG[recipe.result].name[lang]}
                       </strong>
                       {costTags.length > 0 && (
@@ -310,7 +310,7 @@ export function CraftingTab({ lang, state, onCook, onCraft, artworkVisible = tru
                         </span>
                       ))}
                       <span className="mx-1 text-mist-dim">→</span>
-                      <strong className="font-display text-sm text-paper-light">
+                      <strong className="relic-name">
                         {ITEMS_CATALOG[recipe.result].name[lang]}
                       </strong>
                     </div>
@@ -382,7 +382,7 @@ export function CraftingTab({ lang, state, onCook, onCraft, artworkVisible = tru
                         </span>
                       ))}
                       <span className="mx-1 text-mist-dim">→</span>
-                      <strong className="font-display text-sm text-paper-light">
+                      <strong className="relic-name">
                         {ITEMS_CATALOG[recipe.result].name[lang]}
                       </strong>
                       <span className="ml-1 font-ledger text-[10.5px] text-[#8eb2c7]">

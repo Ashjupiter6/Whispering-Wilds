@@ -69,8 +69,6 @@ export function ItemFeedbackToast({
   artworkVisible,
   onDismiss,
 }: ItemFeedbackToastProps) {
-  if (items.length === 0) return null;
-
   return (
     <div
       aria-live="polite"
@@ -91,12 +89,12 @@ export function ItemFeedbackToast({
               initial={animationsEnabled ? { opacity: 0, y: -8, scale: 0.98 } : false}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={animationsEnabled ? { opacity: 0, y: -6, scale: 0.98 } : { opacity: 0 }}
-              transition={{ duration: animationsEnabled ? 0.18 : 0.01, ease: [0.22, 1, 0.36, 1] }}
-              className={`pointer-events-auto flex items-center gap-2.5 rounded-[2px] border px-2.5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.6)] backdrop-blur-[2px] ${
+              transition={{ duration: animationsEnabled ? 0.18 : 0, ease: [0.22, 1, 0.36, 1] }}
+              className={`flex items-center gap-2.5 rounded-[2px] border px-2.5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.6)] ${
                 isBroken
                   ? 'border-vital-hp/65 bg-[#251514]/95 text-[#f3c6c0]'
                   : item.isRare
-                    ? 'border-gold-bright/75 bg-[#211c14]/96 text-paper-light shadow-[0_0_16px_rgba(201,166,107,0.18)]'
+                    ? 'border-gold-bright/75 bg-[#211c14]/96 text-paper-light'
                     : 'border-gold-base/35 bg-[#1a1815]/95 text-paper-warm'
               }`}
             >
@@ -128,7 +126,7 @@ export function ItemFeedbackToast({
                     </span>
                   )}
                 </div>
-                <div className="truncate font-display text-xs font-semibold text-paper-light">
+                <div className="relic-name break-words">
                   {item.name[lang]}
                   {showQty && (
                     <span className="ml-1.5 font-ledger text-[11px] font-semibold text-gold-bright">
@@ -142,7 +140,7 @@ export function ItemFeedbackToast({
                 type="button"
                 onClick={() => onDismiss(item.id)}
                 aria-label={lang === 'zh' ? '关闭提示' : 'Dismiss notification'}
-                className="ink-btn shrink-0 rounded-[2px] p-1 text-mist-mid hover:text-paper-light"
+                className="pointer-events-auto ink-btn shrink-0 rounded-[2px] p-1 text-mist-mid hover:text-paper-light"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

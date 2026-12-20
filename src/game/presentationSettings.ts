@@ -65,6 +65,8 @@ export function createDefaultPresentationSettings(
   };
 }
 
+export const DEFAULT_PRESENTATION_SETTINGS = Object.freeze(createDefaultPresentationSettings(false));
+
 function normalizeHitShake(value: unknown, fallback: HitShakeLevel): HitShakeLevel {
   if (value === 'off' || value === 'light' || value === 'standard') return value;
   return fallback;
@@ -162,13 +164,14 @@ export function savePresentationSettings(
 /**
  * Effective visual flags derived from settings + system preference.
  */
-export function resolveEffectiveVisuals(settings: PresentationSettings) {
-  const effectiveReducedMotion = settings.reducedMotion;
+export function resolveEffectiveVisuals(settings: PresentationSettings, systemPrefersReducedMotion = detectSystemReducedMotion()) {
+  const effectiveReducedMotion = settings.reducedMotion || systemPrefersReducedMotion;
   const animationsEnabled = settings.uiAnimations && !effectiveReducedMotion;
   const artworkVisible = settings.showArtwork && !settings.textOnlyMode;
-  const effectiveHitShake: HitShakeLevel = effectiveReducedMotion ? 'off' : settings.hitShake;
+  const effectiveHitShake: HitShakeLevel = animationsEnabled ? settings.hitShake : 'off';
 
   return {
+    systemPrefersReducedMotion,
     effectiveReducedMotion,
     animationsEnabled,
     artworkVisible,

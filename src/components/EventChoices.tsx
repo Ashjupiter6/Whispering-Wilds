@@ -38,7 +38,7 @@ export const EventChoices = memo(function EventChoices({
       ).join(' · ');
       const base = spend && delta !== -(choice.staminaCost ?? 0) &&
         detail && /体力|stamina/i.test(detail);
-      const costLabel = av.disabledReason ? undefined : [
+      const costLabel = [
         spend,
         base ? (zh ? '基础说明：' : 'Base hint: ') + detail : detail,
       ].filter(Boolean).join(' · ');
@@ -50,6 +50,7 @@ export const EventChoices = memo(function EventChoices({
         <DiamondChoiceButton
           key={choice.id}
           index={displayIndex}
+          picked={pickedBefore}
           label={choice.label[lang]}
           costLabel={costLabel}
           subLabel={subLabel}

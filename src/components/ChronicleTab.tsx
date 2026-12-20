@@ -1,3 +1,5 @@
+import { UI_ART_ASSETS } from '../assets/art/manifest.ts';
+import { InkMark } from './InkStrokes.tsx';
 import { BookOpen, Compass, History, Skull, Sparkles } from 'lucide-react';
 import { MAP_NODES, MAP_NODE_LIST } from '../game/data/map.ts';
 import { NPCS_CATALOG } from '../game/data/npcs.ts';
@@ -50,7 +52,7 @@ export function ChronicleTab({ lang, state, world }: ChronicleTabProps) {
       />
 
       {/* World Summary Metrics */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div className="archive-index grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div className="rounded-[2px] border border-gold-base/22 bg-[#1a1815] p-3">
           <div className="font-ledger text-[10.5px] text-mist-mid">
             {lang === 'zh' ? '当前世代' : 'Generation'}
@@ -118,7 +120,7 @@ export function ChronicleTab({ lang, state, world }: ChronicleTabProps) {
               const hasRelics = !c.looted && availableItems.length > 0;
               return (
                 <div
-                  key={c.id}
+                  key={c.id} data-hand={c.generation % 3} data-relics={hasRelics}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-paper-warm/12 bg-[#1a1815] px-3 py-2 text-xs"
                 >
                   <div className="text-[#e8e1d5]">
@@ -127,7 +129,7 @@ export function ChronicleTab({ lang, state, world }: ChronicleTabProps) {
                         ? `第 ${c.generation} 代 · ${c.originName.zh}`
                         : `Gen ${c.generation} · ${c.originName.en}`}
                     </span>
-                    <span className="mx-1.5 text-mist-dim">@</span>
+                    <span className="mx-1.5 text-mist-dim">·</span>
                     <span className="text-gold-bright">
                       {MAP_NODES[c.nodeId]?.name[lang] ?? c.nodeId}
                     </span>
@@ -235,27 +237,27 @@ export function ChronicleTab({ lang, state, world }: ChronicleTabProps) {
             {lang === 'zh' ? '你正书写第一代旅人的开篇。' : 'You are writing the first generation.'}
           </p>
         ) : (
-          <div className="flex flex-col gap-1.5">
+          <div className="archive-roll" style={{ '--archive-grain': 'url(' + UI_ART_ASSETS.parchmentGrain + ')' } as React.CSSProperties}>
             {world.pastRuns
               .slice()
               .reverse()
               .map((r) => (
                 <div
-                  key={r.generation}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-paper-warm/12 bg-[#1a1815] px-3 py-2 text-xs"
+                  key={r.generation} data-hand={r.generation % 3}
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
                 >
-                  <div className="text-[#e8e1d5]">
-                    <span className="font-display font-medium text-paper-light">
+                  <div>
+                    <span className="font-display font-semibold">
                       {lang === 'zh'
                         ? `第 ${r.generation} 代 · ${r.originName.zh}`
                         : `Gen ${r.generation} · ${r.originName.en}`}
                     </span>
                     <span className="mx-1.5 text-mist-dim">·</span>
-                    <span className="text-mist-soft">{r.deepestNodeName[lang]}</span>
+                    <span>{r.deepestNodeName[lang]}</span>
+                    <span className="ml-2 text-xs">{lang === 'zh' ? r.turns + ' 回合' : r.turns + ' turns'}</span>
                   </div>
-                  <span className="font-ledger text-[11px] text-gold-bright">
-                    {formatEndingLabel(r.ending, lang)}
-                  </span>
+                  <span className="marginal-note">{formatEndingLabel(r.ending, lang)}<InkMark kind="line" /></span>
+                  {r.notableDeed?.[lang] && <p className="archive-deed">{r.notableDeed[lang]}</p>}
                 </div>
               ))}
           </div>
@@ -273,7 +275,7 @@ export function ChronicleTab({ lang, state, world }: ChronicleTabProps) {
             {lang === 'zh' ? '雪地尚无足迹，荒野还未记住你的名字。' : 'No deeds recorded yet.'}
           </p>
         ) : (
-          <ul className="flex flex-col gap-1.5 text-xs">
+          <ul className="archive-memory flex flex-col gap-1.5 text-xs">
             {state.worldMemory.map((m) => (
               <li
                 key={m.flag}

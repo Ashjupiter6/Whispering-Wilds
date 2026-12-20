@@ -164,9 +164,7 @@ export default function App() {
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
-  const visuals = resolveEffectiveVisuals({
-    ...presentation, reducedMotion: presentation.reducedMotion || systemReduce,
-  });
+  const visuals = resolveEffectiveVisuals(presentation, systemReduce);
   const soundEnabled = !presentation.muted && presentation.masterVolume > 0;
   const reducedMotion = presentation.reducedMotion;
   const [activeTab, setActiveTab] = useState<ActiveTab>('adventure');
@@ -1393,6 +1391,7 @@ export default function App() {
                       />
                     ) : state.trade ? (
                       <TradePanel
+                        artworkVisible={visuals.artworkVisible}
                         lang={lang}
                         state={state}
                         world={world}
@@ -1542,17 +1541,21 @@ export default function App() {
                           className="border-t border-gold-base/18 pt-3.5"
                         >
                           <div className="flex gap-2">
-                            <input
-                              type="text"
-                              value={improviseInput}
-                              maxLength={MAX_IMPROVISE_CHARS}
-                              disabled={freezeActions}
-                              onChange={(e) => setImproviseInput(e.target.value)}
-                              onCompositionStart={() => setIsComposing(true)}
-                              onCompositionEnd={() => setIsComposing(false)}
-                              placeholder={copy.improvisePlaceholder}
-                              className="min-w-0 flex-1 rounded-[2px] border border-gold-base/28 bg-ink-void px-3.5 py-2 text-sm text-[#f3ece0] placeholder:text-[#7e776b] focus:border-gold-base/70 focus:outline-none"
-                            />
+                            <label className="improvise-field">
+                              <input
+                                type="text"
+                                value={improviseInput}
+                                maxLength={MAX_IMPROVISE_CHARS}
+                                disabled={freezeActions}
+                                onChange={(e) => setImproviseInput(e.target.value)}
+                                onCompositionStart={() => setIsComposing(true)}
+                                onCompositionEnd={() => setIsComposing(false)}
+                                aria-label={copy.improvisePlaceholder}
+                                placeholder={copy.improvisePlaceholder}
+                                className="min-w-0 flex-1 rounded-[2px] border border-gold-base/28 bg-ink-void px-3.5 py-2 text-sm text-[#f3ece0] placeholder:text-[#7e776b] focus:border-gold-base/70 focus:outline-none"
+                              />
+                              <span aria-hidden="true">{copy.improvisePlaceholder}</span>
+                            </label>
                             <button
                               type="submit"
                               disabled={freezeActions || !improviseInput.trim()}

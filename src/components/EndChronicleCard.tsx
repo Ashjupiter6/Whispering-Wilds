@@ -40,7 +40,7 @@ export function EndChronicleCard({
 
   useEffect(() => {
     if (!deathVeilVisible) return;
-    const timer = window.setTimeout(() => setDeathVeilVisible(false), 680);
+    const timer = window.setTimeout(() => setDeathVeilVisible(false), 480);
     const skip = () => setDeathVeilVisible(false);
     window.addEventListener('keydown', skip, { once: true });
     return () => {
@@ -117,14 +117,14 @@ export function EndChronicleCard({
   };
 
   return (
-    <div className="relative animate-ink-reveal flex flex-col bg-[#161411] text-[#f3ece0]">
+    <div data-ending={state.ending} className="last-leaf relative animate-ink-reveal flex flex-col bg-[#161411] text-[#f3ece0]">
       {/* Skippable non-blocking death transition veil (save already committed) */}
-      {deathVeilVisible && (
+      {deathVeilVisible && animationsEnabled && (
         <button
           type="button"
           onClick={() => setDeathVeilVisible(false)}
           aria-label={lang === 'zh' ? '跳过终局过渡' : 'Skip death transition'}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0d0a0a]/82 px-6 text-center backdrop-blur-[1px] cursor-pointer"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0d0a0a]/82 px-6 text-center cursor-pointer"
         >
           <Skull className="h-7 w-7 text-[#c75c4f]" aria-hidden="true" />
           <span className="mt-2 font-display text-lg tracking-[0.18em] text-paper-light">
@@ -195,7 +195,7 @@ export function EndChronicleCard({
                     ? `已在【${currentNodeName}】留下未知遗体（后续旅人探索至此可拾取遗留物）：`
                     : `Unknown Corpse left at [${currentNodeName}]:`}
                 </p>
-                <p className="mt-1.5 font-ledger text-xs text-gold-base">
+                <p className={state.generatedCorpse.items.length ? 'relic-name mt-1.5' : 'mt-1.5 font-ledger text-xs text-gold-base'}>
                   {state.generatedCorpse.items.length > 0
                     ? state.generatedCorpse.items
                         .map((item) => {
